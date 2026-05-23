@@ -1,4 +1,29 @@
-export type Screen = 'splash' | 'login' | 'home' | 'explore' | 'hotels' | 'ai-planner' | 'itinerary' | 'chat' | 'profile';
+export type Screen =
+  | 'splash'
+  | 'onboarding'
+  | 'login'
+  | 'home'
+  | 'explore'
+  | 'destination-detail'
+  | 'hotels'
+  | 'hotel-detail'
+  | 'packages'
+  | 'package-detail'
+  | 'ai-planner'
+  | 'itinerary'
+  | 'chat'
+  | 'profile';
+
+export type AuthMode = 'login' | 'signup';
+export type FavoriteType = 'destination' | 'hotel' | 'package';
+
+export interface OnboardingSlide {
+  id: string;
+  title: string;
+  subtitle: string;
+  image: string;
+  badge: string;
+}
 
 export interface Destination {
   id: string;
@@ -8,6 +33,11 @@ export interface Destination {
   rating: number;
   image: string;
   description: string;
+  highlights: string[];
+  bestTime: string;
+  duration: string;
+  nearby: string[];
+  emoji: string;
 }
 
 export interface Hotel {
@@ -17,7 +47,33 @@ export interface Hotel {
   price: number;
   rating: number;
   image: string;
+  category: string;
   amenities: string[];
+  roomTypes: string[];
+  gallery: string[];
+  special: string;
+}
+
+export interface TourPackage {
+  id: string;
+  title: string;
+  category: string;
+  image: string;
+  days: string;
+  priceFrom: number;
+  rating: number;
+  tag: string;
+  itinerary: string[];
+  inclusions: string[];
+  exclusions: string[];
+  hotelClass: string;
+  vehicleType: string;
+  mealPlan: string;
+}
+
+export interface FavoriteItem {
+  id: string;
+  type: FavoriteType;
 }
 
 export interface Message {
