@@ -12,7 +12,8 @@ export type Screen =
   | 'ai-planner'
   | 'itinerary'
   | 'chat'
-  | 'profile';
+  | 'profile'
+  | 'admin';
 
 export type AuthMode = 'login' | 'signup';
 export type FavoriteType = 'destination' | 'hotel' | 'package';
