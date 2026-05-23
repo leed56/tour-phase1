@@ -12,6 +12,9 @@ export type Screen =
   | 'ai-planner'
   | 'itinerary'
   | 'chat'
+  | 'vehicles'
+  | 'map'
+  | 'feed'
   | 'profile'
   | 'admin';
 
