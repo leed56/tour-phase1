@@ -3,6 +3,9 @@ import { affiliateLinks, vehicleRentals } from '../data/travelBusinessData';
 import { hotels, tourPackages } from '../data/premiumContent';
 import { premiumPOIs } from '../data/poiData';
 import AdminHotelManager from './AdminHotelManager';
+import AdminPackageManager from './AdminPackageManager';
+import AdminPOIManager from './AdminPOIManager';
+import AdminVehicleManager from './AdminVehicleManager';
 
 interface Props {
   onBack: () => void;
@@ -24,7 +27,7 @@ export default function AdminDashboardScreen({ onBack }: Props) {
           Tourism inventory manager
         </h1>
         <p className="mt-4 text-sm leading-7 text-white/60">
-          Mock admin dashboard for managing hotels, packages, POIs, vehicles, affiliate links, and booking settings.
+          Local admin CMS for managing hotels, packages, POIs, vehicles, affiliate links, and booking settings.
         </p>
       </div>
 
@@ -38,11 +41,11 @@ export default function AdminDashboardScreen({ onBack }: Props) {
       </div>
 
       <AdminHotelManager />
+      <AdminPackageManager />
+      <AdminPOIManager />
+      <AdminVehicleManager />
 
       <div className="mt-6 space-y-4">
-        <AdminAction title="Add / edit tour packages" subtitle="Manage itineraries, prices, inclusions, and booking CTA." />
-        <AdminAction title="Add / edit POIs" subtitle="Upload exact images, set category, region, crowd level, and map pin." />
-        <AdminAction title="Vehicle rental manager" subtitle="Manage cars, vans, SUV prices, features, and WhatsApp booking text." />
         <AdminAction title="Affiliate link manager" subtitle="Add Booking.com, hotel partner, and travel insurance links." />
         <AdminAction title="Booking settings" subtitle="Set WhatsApp number, email, deposit rules, and inquiry form text." />
       </div>
