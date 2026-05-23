@@ -1,6 +1,6 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
-import AppPremium from './AppPremium.tsx';
+import AppIntegrated from './AppIntegrated.tsx';
 import AdminDashboardScreen from './components/AdminDashboardScreen.tsx';
 import AdminLoginScreen from './components/AdminLoginScreen.tsx';
 import './index.css';
@@ -17,7 +17,7 @@ createRoot(document.getElementById('root')!).render(
         <AdminLoginScreen onLogin={() => window.location.reload()} />
       )
     ) : (
-      <AppPremium />
+      <AppIntegrated />
     )}
   </StrictMode>,
 );
