@@ -2,6 +2,7 @@ import { Hotel, Link, MapPin, MessageCircle, Package, Settings, Shield, Users } 
 import { affiliateLinks, vehicleRentals } from '../data/travelBusinessData';
 import { hotels, tourPackages } from '../data/premiumContent';
 import { premiumPOIs } from '../data/poiData';
+import AdminHotelManager from './AdminHotelManager';
 
 interface Props {
   onBack: () => void;
@@ -36,8 +37,9 @@ export default function AdminDashboardScreen({ onBack }: Props) {
         <AdminStat icon={<MessageCircle size={20} />} label="WhatsApp" value={1} />
       </div>
 
+      <AdminHotelManager />
+
       <div className="mt-6 space-y-4">
-        <AdminAction title="Add / edit hotels" subtitle="Manage photos, room types, Booking.com links, and prices." />
         <AdminAction title="Add / edit tour packages" subtitle="Manage itineraries, prices, inclusions, and booking CTA." />
         <AdminAction title="Add / edit POIs" subtitle="Upload exact images, set category, region, crowd level, and map pin." />
         <AdminAction title="Vehicle rental manager" subtitle="Manage cars, vans, SUV prices, features, and WhatsApp booking text." />
