@@ -3,6 +3,7 @@ import { ArrowLeft, Heart, Hotel, MapPin, Package, Share2, Sparkles, Star } from
 import OnboardingScreen from './components/OnboardingScreen';
 import AuthScreen from './components/AuthScreen';
 import PremiumToast from './components/PremiumToast';
+import PremiumBottomNav from './components/PremiumBottomNav';
 import { destinations, hotels, onboardingSlides, tourPackages } from './data/premiumContent';
 import { Destination, FavoriteItem, Hotel as HotelType, Screen, TourPackage } from './types';
 
@@ -70,6 +71,8 @@ export default function AppPremium() {
     );
   }
 
+  const showBottomNav = ['home', 'explore', 'hotels', 'packages', 'profile'].includes(screen);
+
   return (
     <Frame>
       {screen === 'home' && <Home onNavigate={setScreen} />}
@@ -79,6 +82,9 @@ export default function AppPremium() {
       {screen === 'hotel-detail' && <HotelDetail item={selectedHotel} onBack={() => setScreen('hotels')} favorite={isFavorite(selectedHotel.id, 'hotel')} onFavorite={() => toggleFavorite(selectedHotel.id, 'hotel')} onShare={() => shareText(selectedHotel.name)} />}
       {screen === 'packages' && <Packages onBack={() => setScreen('home')} onOpen={(item) => { setSelectedPackage(item); setScreen('package-detail'); }} />}
       {screen === 'package-detail' && <PackageDetail item={selectedPackage} onBack={() => setScreen('packages')} favorite={isFavorite(selectedPackage.id, 'package')} onFavorite={() => toggleFavorite(selectedPackage.id, 'package')} onShare={() => shareText(selectedPackage.title)} />}
+
+      {showBottomNav && <PremiumBottomNav active={screen} onNavigate={setScreen} />}
+
       <PremiumToast message={toast} />
     </Frame>
   );
@@ -131,9 +137,9 @@ function PackageDetail(props: DetailProps<TourPackage>) { return <Detail title={
 type DetailProps<T> = { item: T; onBack: () => void; favorite: boolean; onFavorite: () => void; onShare: () => void };
 
 function Detail({ title, image, sub, body, points, onBack, favorite, onFavorite, onShare }: { title: string; image: string; sub: string; body: string; points: string[]; onBack: () => void; favorite: boolean; onFavorite: () => void; onShare: () => void }) {
-  return <div className="h-full overflow-y-auto pb-10"><div className="relative h-80"><img src={image} className="h-full w-full object-cover" /><div className="absolute inset-0 bg-gradient-to-t from-bg-deep to-black/10" /><div className="absolute left-6 right-6 top-8 flex justify-between"><Back onClick={onBack} /><div className="flex gap-3"><Round onClick={onFavorite}><Heart className={favorite ? 'fill-gold text-gold' : ''} size={18} /></Round><Round onClick={onShare}><Share2 size={18} /></Round></div></div></div><div className="px-6"><p className="text-sm text-gold">{sub}</p><h1 className="serif-heading mt-2 text-4xl font-bold">{title}</h1><p className="mt-5 text-sm leading-7 text-white/60">{body}</p><div className="mt-6 space-y-3">{points.map((point) => <div key={point} className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-white/75">{point}</div>)}</div><button className="mt-8 w-full rounded-2xl bg-gold py-4 font-bold text-black">Book / Customize</button></div></div>;
+  return <div className="h-full overflow-y-auto pb-28"><div className="relative h-80"><img src={image} className="h-full w-full object-cover" /><div className="absolute inset-0 bg-gradient-to-t from-bg-deep to-black/10" /><div className="absolute left-6 right-6 top-8 flex justify-between"><Back onClick={onBack} /><div className="flex gap-3"><Round onClick={onFavorite}><Heart className={favorite ? 'fill-gold text-gold' : ''} size={18} /></Round><Round onClick={onShare}><Share2 size={18} /></Round></div></div></div><div className="px-6"><p className="text-sm text-gold">{sub}</p><h1 className="serif-heading mt-2 text-4xl font-bold">{title}</h1><p className="mt-5 text-sm leading-7 text-white/60">{body}</p><div className="mt-6 space-y-3">{points.map((point) => <div key={point} className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-white/75">{point}</div>)}</div><button className="mt-8 w-full rounded-2xl bg-gold py-4 font-bold text-black">Book / Customize</button></div></div>;
 }
 
 function Back({ onClick }: { onClick: () => void }) { return <Round onClick={onClick}><ArrowLeft size={18} /></Round>; }
 function Round({ onClick, children }: { onClick: () => void; children: React.ReactNode }) { return <button onClick={onClick} className="flex h-11 w-11 items-center justify-center rounded-full border border-white/10 bg-black/50 backdrop-blur-xl">{children}</button>; }
-function Scroll({ children }: { children: React.ReactNode }) { return <div className="h-full overflow-y-auto px-6 pt-14 pb-10">{children}</div>; }
+function Scroll({ children }: { children: React.ReactNode }) { return <div className="h-full overflow-y-auto px-6 pt-14 pb-32">{children}</div>; }
