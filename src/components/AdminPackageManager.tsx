@@ -1,17 +1,20 @@
-import { useState } from 'react';
-import { tourPackages } from '../data/premiumContent';
+import { useEffect, useState } from 'react';
 import { TourPackage } from '../types';
-import { adminStoreKeys, readAdminData, writeAdminData } from '../services/adminStore';
+import { adminRepository } from '../services/adminRepository';
 import AdminImageUpload from './AdminImageUpload';
 
 export default function AdminPackageManager() {
-  const [items, setItems] = useState<TourPackage[]>(() => readAdminData(adminStoreKeys.packages, tourPackages));
+  const [items, setItems] = useState<TourPackage[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('Luxury');
   const [days, setDays] = useState('5 Days / 4 Nights');
   const [price, setPrice] = useState('');
   const [image, setImage] = useState('');
+
+  useEffect(() => {
+    adminRepository.getPackages().then(setItems);
+  }, []);
 
   const resetForm = () => {
     setEditingId(null);
@@ -22,9 +25,9 @@ export default function AdminPackageManager() {
     setImage('');
   };
 
-  const saveItems = (next: TourPackage[]) => {
+  const saveItems = async (next: TourPackage[]) => {
     setItems(next);
-    writeAdminData(adminStoreKeys.packages, next);
+    await adminRepository.savePackages(next);
   };
 
   const submitPackage = () => {
@@ -48,9 +51,9 @@ export default function AdminPackageManager() {
     };
 
     if (editingId) {
-      saveItems(items.map((existing) => (existing.id === editingId ? { ...existing, ...item } : existing)));
+      void saveItems(items.map((existing) => (existing.id === editingId ? { ...existing, ...item } : existing)));
     } else {
-      saveItems([item, ...items]);
+      void saveItems([item, ...items]);
     }
     resetForm();
   };
@@ -65,7 +68,7 @@ export default function AdminPackageManager() {
   };
 
   const deletePackage = (id: string) => {
-    saveItems(items.filter((item) => item.id !== id));
+    void saveItems(items.filter((item) => item.id !== id));
     if (editingId === id) resetForm();
   };
 
