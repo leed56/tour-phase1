@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ImageBackground, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LoginPreviewScreen, OnboardingScreen, SplashScreen } from './src/IntroScreens';
 import { ItineraryPreview } from './src/ItineraryPreview';
 import { MobileDetail } from './src/MobileDetail';
 import { POIScreen } from './src/POIScreen';
+import { loadMobileFavorites, saveMobileFavorites } from './src/MobileStorage';
 import { MobileFavorite, isSaved, toggleSaved } from './src/favorites';
 
 type Stage = 'splash' | 'onboarding' | 'login' | 'app';
@@ -44,12 +45,30 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>('home');
   const [selected, setSelected] = useState<Item | null>(null);
   const [favorites, setFavorites] = useState<MobileFavorite[]>([]);
+  const favoritesLoaded = useRef(false);
 
   useEffect(() => {
     if (stage !== 'splash') return;
     const timer = setTimeout(() => setStage('onboarding'), 1300);
     return () => clearTimeout(timer);
   }, [stage]);
+
+  useEffect(() => {
+    let active = true;
+    loadMobileFavorites().then((saved) => {
+      if (!active) return;
+      setFavorites(saved);
+      favoritesLoaded.current = true;
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!favoritesLoaded.current) return;
+    saveMobileFavorites(favorites);
+  }, [favorites]);
 
   const save = (item: Item) => setFavorites((list) => toggleSaved(list, { id: item.id, title: item.title, type: item.type }));
 
