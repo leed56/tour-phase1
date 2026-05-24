@@ -2,9 +2,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
 import { ImageBackground, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MobileFavorite, isSaved } from './favorites';
+import { MobileTranslationKey } from './mobileI18n';
 import { POICategory, categoryImages, poiCategories, premiumPOIs } from './poiCatalog';
 
 type CategoryFilter = 'All' | POICategory;
+type T = (key: MobileTranslationKey) => string;
 
 type POIListItem = {
   id: string;
@@ -15,19 +17,15 @@ type POIListItem = {
   image: string;
 };
 
-const categoryGuides: Record<CategoryFilter, string> = {
-  All: 'A curated island-wide collection across culture, coast, hills, wildlife, food, shopping and spiritual routes.',
-  Heritage: 'Ancient kingdoms, UNESCO sites, forts, ruins and royal history experiences.',
-  Beach: 'Luxury coastlines, family swimming beaches, surf bays and sunset villa routes.',
-  'Hill Country': 'Tea estates, misty mountain viewpoints, railway icons and cool-climate escapes.',
-  Wildlife: 'Safari parks, elephants, leopards, rainforest trails and nature-focused route stops.',
-  Adventure: 'Soft adventure, rafting, whale watching, surfing, boat trips and scenic hikes.',
-  Religious: 'Sacred temples, mosques, churches and multi-faith pilgrimage places.',
-  Food: 'Local food trails, tea tasting, seafood dining, markets and cultural cuisine.',
-  Shopping: 'Premium malls, gem stops, souvenirs, crafts, city precincts and boutique shopping.',
-};
+function categoryKey(category: CategoryFilter): MobileTranslationKey {
+  return `poi.cat.${category}` as MobileTranslationKey;
+}
 
-export function POIScreen({ favorites, onOpen, onSave }: { favorites: MobileFavorite[]; onOpen: (item: POIListItem) => void; onSave: (item: POIListItem) => void }) {
+function guideKey(category: CategoryFilter): MobileTranslationKey {
+  return `poi.guide.${category}` as MobileTranslationKey;
+}
+
+export function POIScreen({ favorites, onOpen, onSave, t }: { favorites: MobileFavorite[]; onOpen: (item: POIListItem) => void; onSave: (item: POIListItem) => void; t: T }) {
   const [active, setActive] = useState<CategoryFilter>('All');
   const [query, setQuery] = useState('');
   const categories: CategoryFilter[] = ['All', ...poiCategories];
@@ -45,13 +43,13 @@ export function POIScreen({ favorites, onOpen, onSave }: { favorites: MobileFavo
 
   return (
     <View>
-      <Text style={styles.intro}>Discover Sri Lanka by premium travel category, location, family suitability and luxury route value.</Text>
+      <Text style={styles.intro}>{t('poi.intro')}</Text>
 
       <View style={styles.guideBox}>
         <View style={styles.guideIcon}><Ionicons name={iconForCategory(active)} size={23} color="#d4af37" /></View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.guideTitle}>{active === 'All' ? 'All premium POIs' : active}</Text>
-          <Text style={styles.guideText}>{categoryGuides[active]}</Text>
+          <Text style={styles.guideTitle}>{active === 'All' ? t('poi.allPremium') : t(categoryKey(active))}</Text>
+          <Text style={styles.guideText}>{t(guideKey(active))}</Text>
         </View>
       </View>
 
@@ -60,7 +58,7 @@ export function POIScreen({ favorites, onOpen, onSave }: { favorites: MobileFavo
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="Search POI, city, district, category..."
+          placeholder={t('poi.searchPlaceholder')}
           placeholderTextColor="rgba(255,255,255,0.34)"
           style={styles.searchInput}
         />
@@ -71,7 +69,7 @@ export function POIScreen({ favorites, onOpen, onSave }: { favorites: MobileFavo
           const count = category === 'All' ? premiumPOIs.length : premiumPOIs.filter((poi) => poi.category === category).length;
           return (
             <Pressable key={category} onPress={() => setActive(category)} style={[styles.chip, active === category && styles.chipActive]}>
-              <Text style={[styles.chipText, active === category && styles.chipTextActive]}>{category}</Text>
+              <Text style={[styles.chipText, active === category && styles.chipTextActive]}>{t(categoryKey(category))}</Text>
               <Text style={[styles.chipCount, active === category && styles.chipCountActive]}>{count}</Text>
             </Pressable>
           );
@@ -79,12 +77,12 @@ export function POIScreen({ favorites, onOpen, onSave }: { favorites: MobileFavo
       </ScrollView>
 
       <View style={styles.summaryRow}>
-        <SummaryBox value={String(visible.length)} label="Curated places" />
-        <SummaryBox value={String(familyCount)} label="Family friendly" />
-        <SummaryBox value={active === 'All' ? '8' : '1'} label="Categories" />
+        <SummaryBox value={String(visible.length)} label={t('poi.curatedPlaces')} />
+        <SummaryBox value={String(familyCount)} label={t('poi.familyFriendly')} />
+        <SummaryBox value={active === 'All' ? '8' : '1'} label={t('poi.categories')} />
       </View>
 
-      <Text style={styles.count}>{visible.length} matching POIs</Text>
+      <Text style={styles.count}>{visible.length} {t('poi.matching')}</Text>
       <View style={styles.cards}>
         {visible.map((poi) => {
           const item: POIListItem = {
@@ -106,13 +104,13 @@ export function POIScreen({ favorites, onOpen, onSave }: { favorites: MobileFavo
                 <View style={styles.rating}><Text style={styles.ratingText}>{poi.rating} ★</Text></View>
               </ImageBackground>
               <View style={styles.body}>
-                <Text style={styles.category}>{poi.category}</Text>
+                <Text style={styles.category}>{t(categoryKey(poi.category))}</Text>
                 <Text style={styles.title}>{poi.title}</Text>
                 <Text style={styles.sub}>{poi.location} · {poi.subtitle}</Text>
                 <View style={styles.metaRow}>
                   <Text style={styles.meta}>{poi.bestTime}</Text>
                   <Text style={styles.meta}>{poi.duration}</Text>
-                  {poi.familyFriendly && <Text style={styles.meta}>Family</Text>}
+                  {poi.familyFriendly && <Text style={styles.meta}>{t('poi.family')}</Text>}
                 </View>
                 <Text style={styles.luxury}>{poi.luxuryTag}</Text>
               </View>
@@ -124,8 +122,8 @@ export function POIScreen({ favorites, onOpen, onSave }: { favorites: MobileFavo
       {visible.length === 0 && (
         <View style={styles.emptyBox}>
           <Ionicons name="compass" size={30} color="#d4af37" />
-          <Text style={styles.emptyTitle}>No POIs found</Text>
-          <Text style={styles.emptyText}>Try another category or search by city, district, beach, safari, temple, tea, food or shopping.</Text>
+          <Text style={styles.emptyTitle}>{t('poi.emptyTitle')}</Text>
+          <Text style={styles.emptyText}>{t('poi.emptyText')}</Text>
         </View>
       )}
     </View>
