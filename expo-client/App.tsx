@@ -2,16 +2,17 @@ import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ImageBackground, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { LoginPreviewScreen, OnboardingScreen, SplashScreen } from './src/IntroScreens';
+import { LanguageSelectScreen, LoginPreviewScreen, OnboardingScreen, SplashScreen } from './src/IntroScreens';
 import { ItineraryPreview } from './src/ItineraryPreview';
 import { MobileDetail } from './src/MobileDetail';
 import { POIScreen } from './src/POIScreen';
 import { loadMobileFavorites, saveMobileFavorites } from './src/MobileStorage';
 import { MobileFavorite, isSaved, toggleSaved } from './src/favorites';
-import { categoryImages, premiumPOIs } from './src/poiCatalog';
+import { MobileLanguage, createMobileTranslator, loadMobileLanguage, mobileLanguages, saveMobileLanguage } from './src/mobileI18n';
+import { categoryImages } from './src/poiCatalog';
 import { buildLuxuryRouteSuggestions, getTopPOIsForLuxuryHome } from './src/TravelRecommendation';
 
-type Stage = 'splash' | 'onboarding' | 'login' | 'app';
+type Stage = 'splash' | 'language' | 'onboarding' | 'login' | 'app';
 type Screen = 'home' | 'destinations' | 'hotels' | 'packages' | 'vehicles' | 'pois' | 'itinerary' | 'feed' | 'map' | 'ai' | 'profile';
 type ItemType = 'destination' | 'hotel' | 'package' | 'vehicle' | 'poi';
 type Item = { id: string; type: ItemType; title: string; subtitle: string; rating: string; image: string };
@@ -43,6 +44,8 @@ const items: Item[] = [
 
 export default function App() {
   const [stage, setStage] = useState<Stage>('splash');
+  const [language, setLanguage] = useState<MobileLanguage>('en');
+  const t = useMemo(() => createMobileTranslator(language), [language]);
   const [slide, setSlide] = useState(0);
   const [screen, setScreen] = useState<Screen>('home');
   const [selected, setSelected] = useState<Item | null>(null);
@@ -50,8 +53,16 @@ export default function App() {
   const favoritesLoaded = useRef(false);
 
   useEffect(() => {
+    let active = true;
+    loadMobileLanguage().then((saved) => {
+      if (active) setLanguage(saved);
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
     if (stage !== 'splash') return;
-    const timer = setTimeout(() => setStage('onboarding'), 1300);
+    const timer = setTimeout(() => setStage('language'), 1300);
     return () => clearTimeout(timer);
   }, [stage]);
 
@@ -70,11 +81,18 @@ export default function App() {
     saveMobileFavorites(favorites);
   }, [favorites]);
 
+  const applyLanguage = (nextLanguage: MobileLanguage, nextStage?: Stage) => {
+    setLanguage(nextLanguage);
+    saveMobileLanguage(nextLanguage).catch((error) => console.warn('Failed to save language', error));
+    if (nextStage) setStage(nextStage);
+  };
+
   const save = (item: Item) => setFavorites((list) => toggleSaved(list, { id: item.id, title: item.title, type: item.type }));
 
   if (stage === 'splash') return <SplashScreen />;
-  if (stage === 'onboarding') return <OnboardingScreen index={slide} onSkip={() => setStage('login')} onNext={() => slide >= 2 ? setStage('login') : setSlide(slide + 1)} />;
-  if (stage === 'login') return <LoginPreviewScreen onContinue={() => setStage('app')} />;
+  if (stage === 'language') return <LanguageSelectScreen selected={language} onChoose={(code) => applyLanguage(code, 'onboarding')} t={t} />;
+  if (stage === 'onboarding') return <OnboardingScreen index={slide} onSkip={() => setStage('login')} onNext={() => slide >= 2 ? setStage('login') : setSlide(slide + 1)} t={t} />;
+  if (stage === 'login') return <LoginPreviewScreen onContinue={() => setStage('app')} t={t} />;
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -97,7 +115,7 @@ export default function App() {
           ) : screen === 'ai' ? (
             <Panel icon="sparkles" title="AI Concierge" text="Ask for beach stays, chauffeur tours, halal routes, safari and hill-country plans." />
           ) : screen === 'profile' ? (
-            <Profile favorites={favorites} />
+            <Profile favorites={favorites} language={language} onLanguageChange={applyLanguage} />
           ) : (
             <CardList data={items.filter((item) => item.type === typeFor(screen))} favorites={favorites} onOpen={setSelected} onSave={save} />
           )}
@@ -200,12 +218,14 @@ function CardList({ data, favorites, onOpen, onSave, compact = false }: { data: 
   return <View style={styles.cards}>{data.map((item) => <Pressable key={item.id} style={styles.card} onPress={() => onOpen(item)}><ImageBackground source={{ uri: item.image || heroImage }} style={[styles.cardImg, compact && styles.compactImg]} imageStyle={styles.cardImgRadius}><View style={styles.dark} /><Pressable style={styles.heart} onPress={() => onSave(item)}><Ionicons name="heart" size={18} color={isSaved(favorites, item.id) ? '#d4af37' : '#fff'} /></Pressable><View style={styles.rating}><Text style={styles.ratingText}>{item.rating} ★</Text></View></ImageBackground><View style={styles.cardBody}><Text style={styles.cardTitle}>{item.title}</Text><Text style={styles.cardSub}>{item.subtitle}</Text><Text style={styles.hint}>Tap to view premium detail</Text></View></Pressable>)}</View>;
 }
 
-function Profile({ favorites }: { favorites: MobileFavorite[] }) {
+function Profile({ favorites, language, onLanguageChange }: { favorites: MobileFavorite[]; language: MobileLanguage; onLanguageChange: (language: MobileLanguage) => void }) {
   const counts = (['destination', 'hotel', 'package', 'vehicle', 'poi'] as ItemType[]).map((type) => ({ type, count: favorites.filter((item) => item.type === type).length }));
   const grouped = (type: ItemType) => favorites.filter((item) => item.type === type);
   return (
     <Panel icon="heart" title="Your Collection" text={`${favorites.length} saved luxury picks across POIs, hotels, packages, vehicles and destinations.`}>
       <View style={styles.summaryRow}>{counts.map((item) => <SummaryPill key={item.type} value={String(item.count)} label={item.type === 'poi' ? 'POIs' : `${item.type}s`} />)}</View>
+      <Text style={styles.savedGroupTitle}>APP LANGUAGE</Text>
+      <View style={styles.languageMiniGrid}>{mobileLanguages.map((item) => <Pressable key={item.code} onPress={() => onLanguageChange(item.code)} style={[styles.languageMini, item.code === language && styles.languageMiniActive]}><Text style={[styles.languageMiniText, item.code === language && styles.languageMiniTextActive]}>{item.nativeName}</Text></Pressable>)}</View>
       {(['poi', 'hotel', 'package', 'vehicle', 'destination'] as ItemType[]).map((type) => grouped(type).length > 0 && (
         <View key={type} style={styles.savedGroup}>
           <Text style={styles.savedGroupTitle}>{type === 'poi' ? 'Saved POIs' : `Saved ${type}s`}</Text>
@@ -242,5 +262,5 @@ function Bottom({ active, setScreen }: { active: Screen; setScreen: (screen: Scr
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#000' }, app: { flex: 1, backgroundColor: '#080705' }, content: { padding: 22, paddingBottom: 112 }, header: { flexDirection: 'row', gap: 12 }, kicker: { color: '#d4af37', fontSize: 11, textTransform: 'uppercase', letterSpacing: 3, marginTop: 16 }, title: { color: '#fff', fontSize: 34, lineHeight: 40, fontWeight: '900', marginTop: 12, marginBottom: 22 }, logo: { fontSize: 24, marginTop: 18 }, hero: { height: 330, borderRadius: 34, overflow: 'hidden', marginBottom: 18 }, heroImg: { borderRadius: 34 }, dark: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.28)' }, heroText: { flex: 1, justifyContent: 'flex-end', padding: 22 }, goldSmall: { color: '#d4af37', fontSize: 12, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 2 }, heroTitle: { color: '#fff', fontSize: 32, lineHeight: 36, fontWeight: '900', marginTop: 8 }, goldBtn: { marginTop: 18, borderRadius: 18, backgroundColor: '#d4af37', paddingVertical: 14, alignItems: 'center' }, goldBtnText: { color: '#0b0905', fontWeight: '900' }, grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 }, tile: { width: '48%', minHeight: 116, borderRadius: 26, borderWidth: 1, borderColor: 'rgba(212,175,55,0.20)', backgroundColor: 'rgba(255,255,255,0.060)', padding: 18, justifyContent: 'space-between' }, tileText: { color: '#fff', fontSize: 15, fontWeight: '900' }, sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 24, marginBottom: 12 }, sectionTitle: { color: '#fff', fontSize: 22, fontWeight: '900' }, sectionAction: { color: '#d4af37', fontSize: 12, fontWeight: '900' }, recommendCard: { borderRadius: 28, borderWidth: 1, borderColor: 'rgba(212,175,55,0.20)', backgroundColor: 'rgba(212,175,55,0.08)', padding: 18 }, recommendKicker: { color: '#d4af37', fontSize: 11, letterSpacing: 2, textTransform: 'uppercase', fontWeight: '900' }, recommendTitle: { color: '#fff', fontSize: 23, fontWeight: '900', marginTop: 8 }, recommendText: { color: 'rgba(255,255,255,0.62)', fontSize: 13, lineHeight: 20, marginTop: 6 }, recommendGold: { color: '#d4af37', fontSize: 12, fontWeight: '900', marginTop: 10 }, cards: { gap: 18 }, card: { borderRadius: 30, borderWidth: 1, borderColor: 'rgba(212,175,55,0.16)', backgroundColor: 'rgba(255,255,255,0.055)', overflow: 'hidden' }, cardImg: { height: 230 }, compactImg: { height: 180 }, cardImgRadius: { borderTopLeftRadius: 30, borderTopRightRadius: 30 }, heart: { position: 'absolute', top: 14, left: 14, width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(0,0,0,0.62)', alignItems: 'center', justifyContent: 'center' }, rating: { position: 'absolute', top: 14, right: 14, borderRadius: 99, backgroundColor: 'rgba(0,0,0,0.62)', paddingHorizontal: 10, paddingVertical: 6 }, ratingText: { color: '#fff', fontSize: 12, fontWeight: '700' }, cardBody: { padding: 18 }, cardTitle: { color: '#fff', fontSize: 24, fontWeight: '800' }, cardSub: { color: 'rgba(255,255,255,0.58)', fontSize: 13, lineHeight: 20, marginTop: 6 }, hint: { color: '#d4af37', fontSize: 12, fontWeight: '800', marginTop: 10 }, panel: { borderRadius: 30, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', padding: 22 }, panelTitle: { color: '#fff', fontSize: 28, fontWeight: '800', marginTop: 16 }, panelText: { color: 'rgba(255,255,255,0.62)', fontSize: 14, lineHeight: 22, marginTop: 10, marginBottom: 10 }, saved: { marginTop: 12, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.06)', padding: 14 }, savedTitle: { color: '#fff', fontWeight: '800' }, savedType: { color: '#d4af37', fontSize: 11, marginTop: 4, textTransform: 'uppercase', fontWeight: '900' }, savedGroup: { marginTop: 16 }, savedGroupTitle: { color: '#d4af37', fontSize: 12, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 1 }, emptySaved: { color: 'rgba(255,255,255,0.55)', lineHeight: 21, marginTop: 16 }, summaryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }, summaryPill: { flexGrow: 1, minWidth: '30%', borderRadius: 18, borderWidth: 1, borderColor: 'rgba(212,175,55,0.14)', backgroundColor: 'rgba(255,255,255,0.055)', padding: 12 }, summaryPillValue: { color: '#fff', fontSize: 20, fontWeight: '900' }, summaryPillLabel: { color: 'rgba(255,255,255,0.48)', fontSize: 10, textTransform: 'uppercase', marginTop: 3 }, tab: { position: 'absolute', left: 18, right: 18, bottom: 18, borderRadius: 30, borderWidth: 1, borderColor: 'rgba(212,175,55,0.16)', backgroundColor: 'rgba(8,7,5,0.96)', flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 12 }, tabItem: { alignItems: 'center', gap: 3, minWidth: 54 }, tabText: { color: 'rgba(255,255,255,0.35)', fontSize: 10 }, tabActive: { color: '#d4af37' }
+  safe: { flex: 1, backgroundColor: '#000' }, app: { flex: 1, backgroundColor: '#080705' }, content: { padding: 22, paddingBottom: 112 }, header: { flexDirection: 'row', gap: 12 }, kicker: { color: '#d4af37', fontSize: 11, textTransform: 'uppercase', letterSpacing: 3, marginTop: 16 }, title: { color: '#fff', fontSize: 34, lineHeight: 40, fontWeight: '900', marginTop: 12, marginBottom: 22 }, logo: { fontSize: 24, marginTop: 18 }, hero: { height: 330, borderRadius: 34, overflow: 'hidden', marginBottom: 18 }, heroImg: { borderRadius: 34 }, dark: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.28)' }, heroText: { flex: 1, justifyContent: 'flex-end', padding: 22 }, goldSmall: { color: '#d4af37', fontSize: 12, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 2 }, heroTitle: { color: '#fff', fontSize: 32, lineHeight: 36, fontWeight: '900', marginTop: 8 }, goldBtn: { marginTop: 18, borderRadius: 18, backgroundColor: '#d4af37', paddingVertical: 14, alignItems: 'center' }, goldBtnText: { color: '#0b0905', fontWeight: '900' }, grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 }, tile: { width: '48%', minHeight: 116, borderRadius: 26, borderWidth: 1, borderColor: 'rgba(212,175,55,0.20)', backgroundColor: 'rgba(255,255,255,0.060)', padding: 18, justifyContent: 'space-between' }, tileText: { color: '#fff', fontSize: 15, fontWeight: '900' }, sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 24, marginBottom: 12 }, sectionTitle: { color: '#fff', fontSize: 22, fontWeight: '900' }, sectionAction: { color: '#d4af37', fontSize: 12, fontWeight: '900' }, recommendCard: { borderRadius: 28, borderWidth: 1, borderColor: 'rgba(212,175,55,0.20)', backgroundColor: 'rgba(212,175,55,0.08)', padding: 18 }, recommendKicker: { color: '#d4af37', fontSize: 11, letterSpacing: 2, textTransform: 'uppercase', fontWeight: '900' }, recommendTitle: { color: '#fff', fontSize: 23, fontWeight: '900', marginTop: 8 }, recommendText: { color: 'rgba(255,255,255,0.62)', fontSize: 13, lineHeight: 20, marginTop: 6 }, recommendGold: { color: '#d4af37', fontSize: 12, fontWeight: '900', marginTop: 10 }, cards: { gap: 18 }, card: { borderRadius: 30, borderWidth: 1, borderColor: 'rgba(212,175,55,0.16)', backgroundColor: 'rgba(255,255,255,0.055)', overflow: 'hidden' }, cardImg: { height: 230 }, compactImg: { height: 180 }, cardImgRadius: { borderTopLeftRadius: 30, borderTopRightRadius: 30 }, heart: { position: 'absolute', top: 14, left: 14, width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(0,0,0,0.62)', alignItems: 'center', justifyContent: 'center' }, rating: { position: 'absolute', top: 14, right: 14, borderRadius: 99, backgroundColor: 'rgba(0,0,0,0.62)', paddingHorizontal: 10, paddingVertical: 6 }, ratingText: { color: '#fff', fontSize: 12, fontWeight: '700' }, cardBody: { padding: 18 }, cardTitle: { color: '#fff', fontSize: 24, fontWeight: '800' }, cardSub: { color: 'rgba(255,255,255,0.58)', fontSize: 13, lineHeight: 20, marginTop: 6 }, hint: { color: '#d4af37', fontSize: 12, fontWeight: '800', marginTop: 10 }, panel: { borderRadius: 30, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', padding: 22 }, panelTitle: { color: '#fff', fontSize: 28, fontWeight: '800', marginTop: 16 }, panelText: { color: 'rgba(255,255,255,0.62)', fontSize: 14, lineHeight: 22, marginTop: 10, marginBottom: 10 }, saved: { marginTop: 12, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.06)', padding: 14 }, savedTitle: { color: '#fff', fontWeight: '800' }, savedType: { color: '#d4af37', fontSize: 11, marginTop: 4, textTransform: 'uppercase', fontWeight: '900' }, savedGroup: { marginTop: 16 }, savedGroupTitle: { color: '#d4af37', fontSize: 12, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 1, marginTop: 14 }, emptySaved: { color: 'rgba(255,255,255,0.55)', lineHeight: 21, marginTop: 16 }, languageMiniGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }, languageMini: { borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', backgroundColor: 'rgba(255,255,255,0.05)', paddingHorizontal: 10, paddingVertical: 7 }, languageMiniActive: { borderColor: 'rgba(212,175,55,0.65)', backgroundColor: 'rgba(212,175,55,0.12)' }, languageMiniText: { color: 'rgba(255,255,255,0.58)', fontSize: 11, fontWeight: '800' }, languageMiniTextActive: { color: '#d4af37' }, summaryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }, summaryPill: { flexGrow: 1, minWidth: '30%', borderRadius: 18, borderWidth: 1, borderColor: 'rgba(212,175,55,0.14)', backgroundColor: 'rgba(255,255,255,0.055)', padding: 12 }, summaryPillValue: { color: '#fff', fontSize: 20, fontWeight: '900' }, summaryPillLabel: { color: 'rgba(255,255,255,0.48)', fontSize: 10, textTransform: 'uppercase', marginTop: 3 }, tab: { position: 'absolute', left: 18, right: 18, bottom: 18, borderRadius: 30, borderWidth: 1, borderColor: 'rgba(212,175,55,0.16)', backgroundColor: 'rgba(8,7,5,0.96)', flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 12 }, tabItem: { alignItems: 'center', gap: 3, minWidth: 54 }, tabText: { color: 'rgba(255,255,255,0.35)', fontSize: 10 }, tabActive: { color: '#d4af37' }
 });
