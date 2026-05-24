@@ -1,9 +1,9 @@
-import { collection, getDocs, orderBy, query, setDoc, doc, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDocs, orderBy, query, writeBatch } from 'firebase/firestore';
 import { Hotel, TourPackage } from '../types';
 import { POI } from '../data/poiData';
 import { VehicleRental } from '../data/travelBusinessData';
 import { adminStoreKeys, readAdminData, writeAdminData } from './adminStore';
-import { firebaseDb } from './firebase';
+import { getFirebaseDb } from './firebase';
 import { hotels as defaultHotels, tourPackages as defaultPackages } from '../data/premiumContent';
 import { premiumPOIs } from '../data/poiData';
 import { vehicleRentals } from '../data/travelBusinessData';
@@ -63,7 +63,10 @@ class LocalStorageAdminRepository implements AdminRepository {
 class FirebaseAdminRepository implements AdminRepository {
   private async getCollection<T>(name: AdminCollection, fallback: T[]): Promise<T[]> {
     try {
-      const snapshot = await getDocs(query(collection(firebaseDb, name), orderBy('updatedAt', 'desc')));
+      const db = getFirebaseDb();
+      if (!db) return fallback;
+
+      const snapshot = await getDocs(query(collection(db, name), orderBy('updatedAt', 'desc')));
       const items = snapshot.docs.map((entry) => {
         const data = entry.data();
         const { createdAt: _createdAt, updatedAt: _updatedAt, ...rest } = data;
@@ -77,10 +80,13 @@ class FirebaseAdminRepository implements AdminRepository {
   }
 
   private async saveCollection<T extends { id: string }>(name: AdminCollection, items: T[]): Promise<void> {
-    const batch = writeBatch(firebaseDb);
+    const db = getFirebaseDb();
+    if (!db) throw new Error('Firebase Firestore is not configured.');
+
+    const batch = writeBatch(db);
     const now = new Date().toISOString();
     items.forEach((item) => {
-      batch.set(doc(firebaseDb, name, item.id), {
+      batch.set(doc(db, name, item.id), {
         ...item,
         updatedAt: now,
       }, { merge: true });
