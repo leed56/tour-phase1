@@ -1,5 +1,5 @@
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
-import { firebaseStorage } from './firebase';
+import { getFirebaseStorage } from './firebase';
 
 export type ImageUploadFolder = 'hotels' | 'packages' | 'pois' | 'vehicles' | 'general';
 export type ImageStorageBackend = 'local-preview' | 'firebase' | 'supabase';
@@ -47,8 +47,11 @@ class LocalPreviewImageStorageAdapter implements ImageStorageAdapter {
 
 class FirebaseImageStorageAdapter implements ImageStorageAdapter {
   async uploadImage(file: File, folder: ImageUploadFolder): Promise<ImageUploadResult> {
+    const storage = getFirebaseStorage();
+    if (!storage) throw new Error('Firebase Storage is not configured.');
+
     const storagePath = buildStoragePath(file, folder);
-    const imageRef = ref(firebaseStorage, storagePath);
+    const imageRef = ref(storage, storagePath);
     await uploadBytes(imageRef, file, {
       contentType: file.type || 'image/jpeg',
     });
