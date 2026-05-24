@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
 import { ImageBackground, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MobileFavorite, isSaved } from './favorites';
+import { getSafeImageUri } from './mobileImages';
 import { MobileTranslationKey, createMobileTranslator } from './mobileI18n';
 import { POICategory, categoryImages, poiCategories, premiumPOIs } from './poiCatalog';
 
@@ -93,7 +94,7 @@ export function POIScreen({ favorites, onOpen, onSave, t = fallbackT }: { favori
             title: poi.title,
             subtitle: `${poi.location} · ${poi.subtitle}`,
             rating: poi.rating,
-            image: categoryImages[poi.category],
+            image: getSafeImageUri(categoryImages[poi.category]),
           };
           const saved = isSaved(favorites, item.id);
           return (
