@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { ImageBackground, Pressable, StyleSheet, Text, View } from 'react-native';
+import { getSafeImageUri } from './mobileImages';
 import { premiumPOIs } from './poiCatalog';
 
 export type MobileDetailItem = {
@@ -12,6 +13,7 @@ export type MobileDetailItem = {
 
 export function MobileDetail({ item, saved, onBack, onSave }: { item: MobileDetailItem; saved: boolean; onBack: () => void; onSave: () => void }) {
   const poi = premiumPOIs.find((entry) => entry.id === item.id || entry.title === item.title);
+  const safeImage = getSafeImageUri(item.image);
 
   return (
     <View style={styles.card}>
@@ -20,7 +22,7 @@ export function MobileDetail({ item, saved, onBack, onSave }: { item: MobileDeta
         <Text style={styles.backText}>Back</Text>
       </Pressable>
 
-      <ImageBackground source={{ uri: item.image }} style={styles.image} imageStyle={styles.imageRadius}>
+      <ImageBackground source={{ uri: safeImage }} style={styles.image} imageStyle={styles.imageRadius}>
         <View style={styles.overlay} />
         <Pressable onPress={onSave} style={styles.heart}>
           <Ionicons name="heart" size={20} color={saved ? '#d4af37' : '#fff'} />
