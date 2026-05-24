@@ -61,8 +61,8 @@ export default function AppIntegrated() {
 
   if (screen === 'splash') return <Frame><Splash /></Frame>;
   if (screen === 'language') return <Frame><LanguageSelect selected={language} onChoose={chooseLanguage} t={t} /></Frame>;
-  if (screen === 'onboarding') return <Frame><OnboardingScreen slide={onboardingSlides[onboardingIndex]} index={onboardingIndex} total={onboardingSlides.length} onSkip={() => setScreen('login')} onNext={() => onboardingIndex === onboardingSlides.length - 1 ? setScreen('login') : setOnboardingIndex(onboardingIndex + 1)} /><PremiumToast message={toast} /></Frame>;
-  if (screen === 'login') return <Frame><AuthScreen onSuccess={(message) => { setToast(message); setScreen('home'); }} /><PremiumToast message={toast} /></Frame>;
+  if (screen === 'onboarding') return <Frame><OnboardingScreen slide={onboardingSlides[onboardingIndex]} index={onboardingIndex} total={onboardingSlides.length} onSkip={() => setScreen('login')} onNext={() => onboardingIndex === onboardingSlides.length - 1 ? setScreen('login') : setOnboardingIndex(onboardingIndex + 1)} t={t} /><PremiumToast message={toast} /></Frame>;
+  if (screen === 'login') return <Frame><AuthScreen onSuccess={(message) => { setToast(message); setScreen('home'); }} t={t} /><PremiumToast message={toast} /></Frame>;
 
   return (
     <Frame>
