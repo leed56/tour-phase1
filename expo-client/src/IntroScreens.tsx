@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { MobileTranslationKey } from './mobileI18n';
 
 export function SplashScreen() {
   return (
@@ -22,33 +23,33 @@ const slides = [
   { icon: 'sparkles', title: 'AI Concierge', text: 'Ask for premium routes, beach stays, hill country and safari plans.' },
 ] as const;
 
-export function OnboardingScreen({ index, onNext, onSkip }: { index: number; onNext: () => void; onSkip: () => void }) {
+export function OnboardingScreen({ index, onNext, onSkip, t }: { index: number; onNext: () => void; onSkip: () => void; t: (key: MobileTranslationKey) => string }) {
   const slide = slides[index];
   return (
     <View style={styles.fullPadded}>
-      <Pressable onPress={onSkip} style={styles.skipButton}><Text style={styles.skipText}>Skip</Text></Pressable>
+      <Pressable onPress={onSkip} style={styles.skipButton}><Text style={styles.skipText}>{t('onboarding.skip')}</Text></Pressable>
       <View style={styles.onboardIcon}><Ionicons name={slide.icon} size={42} color="#d4af37" /></View>
       <Text style={styles.eyebrow}>Premium Travel App</Text>
       <Text style={styles.onboardTitle}>{slide.title}</Text>
       <Text style={styles.onboardText}>{slide.text}</Text>
       <View style={styles.dots}>{slides.map((_, i) => <View key={i} style={[styles.dot, i === index && styles.dotActive]} />)}</View>
-      <Pressable onPress={onNext} style={styles.goldButton}><Text style={styles.goldText}>{index === slides.length - 1 ? 'Start Journey' : 'Next'}</Text></Pressable>
+      <Pressable onPress={onNext} style={styles.goldButton}><Text style={styles.goldText}>{index === slides.length - 1 ? t('onboarding.start') : t('onboarding.next')}</Text></Pressable>
     </View>
   );
 }
 
-export function LoginPreviewScreen({ onContinue }: { onContinue: () => void }) {
+export function LoginPreviewScreen({ onContinue, t }: { onContinue: () => void; t: (key: MobileTranslationKey) => string }) {
   return (
     <View style={styles.fullPadded}>
       <View style={styles.logoRingSmall}><Text style={styles.logoSmall}>🦁</Text></View>
-      <Text style={styles.eyebrow}>Welcome Back</Text>
-      <Text style={styles.onboardTitle}>Your royal travel companion</Text>
-      <Text style={styles.onboardText}>Preview as guest now. Later we can connect Firebase login, saved trips and booking history.</Text>
+      <Text style={styles.eyebrow}>{t('login.kicker')}</Text>
+      <Text style={styles.onboardTitle}>{t('login.title')}</Text>
+      <Text style={styles.onboardText}>{t('login.text')}</Text>
       <View style={styles.loginCard}>
-        <Text style={styles.loginLabel}>Demo access</Text>
+        <Text style={styles.loginLabel}>{t('login.demo')}</Text>
         <Text style={styles.loginValue}>guest@ceylonroyaltravels.com</Text>
       </View>
-      <Pressable onPress={onContinue} style={styles.goldButton}><Text style={styles.goldText}>Continue as Guest</Text></Pressable>
+      <Pressable onPress={onContinue} style={styles.goldButton}><Text style={styles.goldText}>{t('login.continue')}</Text></Pressable>
     </View>
   );
 }
