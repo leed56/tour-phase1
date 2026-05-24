@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Mail, MessageCircle, Phone, RefreshCw, Users } from 'lucide-react';
-import { BookingInquiry, BookingInquiryStatus, listBookingInquiries } from '../services/bookingInquiryService';
+import { Mail, MessageCircle, Phone, Plus, RefreshCw, Users } from 'lucide-react';
+import { BookingInquiry, BookingInquiryStatus, listBookingInquiries, seedDemoBookingInquiry, updateBookingInquiryStatus } from '../services/bookingInquiryService';
 import { ADMIN_STORE_CHANGED_EVENT } from '../services/adminStore';
 
 const statusLabels: BookingInquiryStatus[] = ['new', 'contacted', 'quoted', 'confirmed', 'cancelled'];
@@ -16,6 +16,7 @@ export default function AdminInquiryInbox() {
   const [items, setItems] = useState<BookingInquiry[]>([]);
   const [activeStatus, setActiveStatus] = useState<BookingInquiryStatus | 'all'>('all');
   const [isLoading, setIsLoading] = useState(false);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   const loadInquiries = async () => {
     setIsLoading(true);
@@ -46,6 +47,26 @@ export default function AdminInquiryInbox() {
     }, { new: 0, contacted: 0, quoted: 0, confirmed: 0, cancelled: 0 });
   }, [items]);
 
+  const changeStatus = async (id: string, status: BookingInquiryStatus) => {
+    setUpdatingId(id);
+    try {
+      await updateBookingInquiryStatus(id, status);
+      await loadInquiries();
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const addDemoInquiry = async () => {
+    setIsLoading(true);
+    try {
+      await seedDemoBookingInquiry();
+      await loadInquiries();
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <div className="luxury-card mt-6 rounded-[2rem] p-5 xl:col-span-2">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -54,9 +75,14 @@ export default function AdminInquiryInbox() {
           <h2 className="serif-heading mt-2 text-2xl font-bold text-white">Booking Inquiries</h2>
           <p className="mt-2 text-sm text-white/50">View customer leads from WhatsApp, AI concierge, packages, hotels, and vehicle rental forms.</p>
         </div>
-        <button onClick={() => { void loadInquiries(); }} className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold text-white/70 hover:border-gold/30">
-          <RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} /> Refresh
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={addDemoInquiry} className="flex items-center gap-2 rounded-full border border-gold/30 bg-gold/10 px-4 py-2 text-xs font-semibold text-gold hover:bg-gold/20">
+            <Plus size={14} /> Demo Inquiry
+          </button>
+          <button onClick={() => { void loadInquiries(); }} className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold text-white/70 hover:border-gold/30">
+            <RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} /> Refresh
+          </button>
+        </div>
       </div>
 
       <div className="mt-5 grid gap-3 md:grid-cols-6">
@@ -75,7 +101,7 @@ export default function AdminInquiryInbox() {
       <div className="mt-5 space-y-3">
         {!isLoading && filteredItems.length === 0 && (
           <div className="rounded-2xl border border-white/10 bg-white/5 p-5 text-sm text-white/50">
-            No inquiries yet. When booking forms are connected, customer leads will appear here.
+            No inquiries yet. Use Demo Inquiry to test the CRM inbox, or connect booking forms later.
           </div>
         )}
 
@@ -103,6 +129,19 @@ export default function AdminInquiryInbox() {
               {item.email && <a href={`mailto:${item.email}`} className="flex items-center gap-2 rounded-full border border-white/10 px-3 py-2 hover:border-gold/30"><Mail size={13} /> {item.email}</a>}
               {item.preferredDate && <span className="rounded-full border border-white/10 px-3 py-2">Travel date: {item.preferredDate}</span>}
               {item.budget && <span className="rounded-full border border-white/10 px-3 py-2">Budget: {item.budget}</span>}
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2 border-t border-white/10 pt-4">
+              {statusLabels.map((status) => (
+                <button
+                  key={status}
+                  disabled={item.status === status || updatingId === item.id}
+                  onClick={() => { void changeStatus(item.id, status); }}
+                  className={`rounded-full border px-3 py-2 text-[10px] font-semibold uppercase tracking-widest disabled:cursor-not-allowed disabled:opacity-40 ${item.status === status ? statusClass(status) : 'border-white/10 bg-black/20 text-white/45 hover:border-gold/30 hover:text-gold'}`}
+                >
+                  {status}
+                </button>
+              ))}
             </div>
           </div>
         ))}
