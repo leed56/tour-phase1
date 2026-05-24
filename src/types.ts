@@ -22,6 +22,10 @@ export type Screen =
 export type AuthMode = 'login' | 'signup';
 export type FavoriteType = 'destination' | 'hotel' | 'package';
 export type AppLanguage = 'ar' | 'zh' | 'ru' | 'ja' | 'fr' | 'pl' | 'en' | 'ta' | 'si' | 'de' | 'nl' | 'it' | 'hi';
+export type PublishStatus = 'draft' | 'published' | 'hidden';
+export type POICategory = 'Heritage' | 'Beach' | 'Hill Country' | 'Wildlife' | 'Adventure' | 'Religious' | 'Food' | 'Shopping';
+export type MultilingualText = Partial<Record<AppLanguage, string>>;
+export type MultilingualStringArray = Partial<Record<AppLanguage, string[]>>;
 
 export interface OnboardingSlide {
   id: string;
@@ -44,6 +48,15 @@ export interface Destination {
   duration: string;
   nearby: string[];
   emoji: string;
+  translations?: {
+    name?: MultilingualText;
+    region?: MultilingualText;
+    category?: MultilingualText;
+    description?: MultilingualText;
+    highlights?: MultilingualStringArray;
+  };
+  status?: PublishStatus;
+  featured?: boolean;
 }
 
 export interface Hotel {
@@ -58,6 +71,16 @@ export interface Hotel {
   roomTypes: string[];
   gallery: string[];
   special: string;
+  translations?: {
+    name?: MultilingualText;
+    location?: MultilingualText;
+    category?: MultilingualText;
+    amenities?: MultilingualStringArray;
+    roomTypes?: MultilingualStringArray;
+    special?: MultilingualText;
+  };
+  status?: PublishStatus;
+  featured?: boolean;
 }
 
 export interface TourPackage {
@@ -75,6 +98,72 @@ export interface TourPackage {
   hotelClass: string;
   vehicleType: string;
   mealPlan: string;
+  translations?: {
+    title?: MultilingualText;
+    category?: MultilingualText;
+    tag?: MultilingualText;
+    itinerary?: MultilingualStringArray;
+    inclusions?: MultilingualStringArray;
+    exclusions?: MultilingualStringArray;
+    hotelClass?: MultilingualText;
+    vehicleType?: MultilingualText;
+    mealPlan?: MultilingualText;
+  };
+  status?: PublishStatus;
+  featured?: boolean;
+}
+
+export interface TourismPOI {
+  id: string;
+  title: string;
+  category: POICategory;
+  location: string;
+  district: string;
+  province: string;
+  subtitle: string;
+  description: string;
+  bestTime: string;
+  duration: string;
+  luxuryTag: string;
+  familyFriendly: boolean;
+  halalFriendly: boolean;
+  rating: string;
+  imageUrl: string;
+  latitude?: number;
+  longitude?: number;
+  nearbyHotelIds?: string[];
+  nearbyPackageIds?: string[];
+  status?: PublishStatus;
+  featured?: boolean;
+  translations?: {
+    title?: MultilingualText;
+    location?: MultilingualText;
+    district?: MultilingualText;
+    province?: MultilingualText;
+    subtitle?: MultilingualText;
+    description?: MultilingualText;
+    bestTime?: MultilingualText;
+    duration?: MultilingualText;
+    luxuryTag?: MultilingualText;
+  };
+}
+
+export interface TourismVehicle {
+  id: string;
+  name: string;
+  type: string;
+  seats: number;
+  pricePerDay: number;
+  image: string;
+  features: string[];
+  chauffeurIncluded: boolean;
+  status?: PublishStatus;
+  featured?: boolean;
+  translations?: {
+    name?: MultilingualText;
+    type?: MultilingualText;
+    features?: MultilingualStringArray;
+  };
 }
 
 export interface FavoriteItem {
