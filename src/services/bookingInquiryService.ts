@@ -35,6 +35,15 @@ export interface NewBookingInquiryInput {
   itemTitle?: string;
 }
 
+export interface BookingInquiryStats {
+  total: number;
+  new: number;
+  contacted: number;
+  quoted: number;
+  confirmed: number;
+  cancelled: number;
+}
+
 const LOCAL_INQUIRY_KEY = 'crt_admin_booking_inquiries';
 
 function getInquiryBackendMode() {
@@ -111,6 +120,18 @@ export async function listBookingInquiries(): Promise<BookingInquiry[]> {
   }
 
   return readAdminData<BookingInquiry[]>(LOCAL_INQUIRY_KEY, []);
+}
+
+export async function getBookingInquiryStats(): Promise<BookingInquiryStats> {
+  const inquiries = await listBookingInquiries();
+  return {
+    total: inquiries.length,
+    new: inquiries.filter((item) => item.status === 'new').length,
+    contacted: inquiries.filter((item) => item.status === 'contacted').length,
+    quoted: inquiries.filter((item) => item.status === 'quoted').length,
+    confirmed: inquiries.filter((item) => item.status === 'confirmed').length,
+    cancelled: inquiries.filter((item) => item.status === 'cancelled').length,
+  };
 }
 
 export async function updateBookingInquiryStatus(id: string, status: BookingInquiryStatus): Promise<void> {
