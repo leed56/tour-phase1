@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Hotel, Link, LogOut, MapPin, MessageCircle, Package, Settings, Shield, Users } from 'lucide-react';
+import { Hotel, Languages, Link, LogOut, MapPin, MessageCircle, Package, Settings, Shield, Sparkles, Users } from 'lucide-react';
 import { affiliateLinks, vehicleRentals } from '../data/travelBusinessData';
 import { hotels, tourPackages } from '../data/premiumContent';
 import { premiumPOIs } from '../data/poiData';
+import { getDashboardHealthLabel, getAdminDashboardSummary, type AdminDashboardSummary } from '../services/adminDashboardStats';
 import { ADMIN_STORE_CHANGED_EVENT, adminStoreKeys, readAdminData } from '../services/adminStore';
 import { getBookingInquiryStats } from '../services/bookingInquiryService';
 import AdminHotelManager from './AdminHotelManager';
@@ -15,14 +16,30 @@ interface Props {
   onBack: () => void;
 }
 
-function getInventoryStats() {
+function getInventoryCollections() {
+  const adminHotels = readAdminData(adminStoreKeys.hotels, hotels);
+  const adminPackages = readAdminData(adminStoreKeys.packages, tourPackages);
+  const adminPois = readAdminData(adminStoreKeys.pois, premiumPOIs);
+  const adminVehicles = readAdminData(adminStoreKeys.vehicles, vehicleRentals);
+
   return {
-    hotels: readAdminData(adminStoreKeys.hotels, hotels).length,
-    packages: readAdminData(adminStoreKeys.packages, tourPackages).length,
-    pois: readAdminData(adminStoreKeys.pois, premiumPOIs).length,
-    vehicles: readAdminData(adminStoreKeys.vehicles, vehicleRentals).length,
+    Hotels: adminHotels,
+    Packages: adminPackages,
+    POIs: adminPois,
+    Vehicles: adminVehicles,
+  };
+}
+
+function getInventoryStats() {
+  const collections = getInventoryCollections();
+  return {
+    hotels: collections.Hotels.length,
+    packages: collections.Packages.length,
+    pois: collections.POIs.length,
+    vehicles: collections.Vehicles.length,
     affiliates: affiliateLinks.length,
     whatsapp: 1,
+    cms: getAdminDashboardSummary(collections),
   };
 }
 
@@ -36,9 +53,20 @@ async function getAdminStats() {
   };
 }
 
+const emptyCmsSummary: AdminDashboardSummary = {
+  totalItems: 0,
+  totalPublished: 0,
+  totalDraft: 0,
+  totalHidden: 0,
+  totalFeatured: 0,
+  averageTranslationPercent: 0,
+  collections: [],
+};
+
 export default function AdminDashboardScreen({ onBack }: Props) {
   const [stats, setStats] = useState({
     ...getInventoryStats(),
+    cms: getInventoryStats().cms || emptyCmsSummary,
     inquiries: 0,
     newInquiries: 0,
     confirmedInquiries: 0,
@@ -55,6 +83,8 @@ export default function AdminDashboardScreen({ onBack }: Props) {
     sessionStorage.removeItem('crt_admin_logged_in');
     window.location.href = '/admin';
   };
+
+  const cmsHealth = getDashboardHealthLabel(stats.cms);
 
   return (
     <div className="no-scrollbar h-full overflow-y-auto bg-bg-deep px-4 pt-8 pb-32 md:px-8 lg:px-10">
@@ -85,8 +115,18 @@ export default function AdminDashboardScreen({ onBack }: Props) {
             <div className="rounded-[1.5rem] border border-gold/20 bg-gold/10 p-5 text-sm leading-6 text-white/70">
               <p className="font-semibold text-gold">Current mode</p>
               <p className="mt-2">Local storage CMS. Images can be uploaded as browser previews or pasted as URLs.</p>
+              <p className="mt-3 rounded-full border border-gold/20 bg-black/20 px-3 py-2 text-xs font-semibold text-gold">CMS health: {cmsHealth}</p>
             </div>
           </div>
+        </div>
+
+        <div className="mb-4 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+          <AdminStat icon={<Sparkles size={20} />} label="CMS Items" value={stats.cms.totalItems} />
+          <AdminStat icon={<Shield size={20} />} label="Published" value={stats.cms.totalPublished} />
+          <AdminStat icon={<Settings size={20} />} label="Draft" value={stats.cms.totalDraft} />
+          <AdminStat icon={<Users size={20} />} label="Hidden" value={stats.cms.totalHidden} />
+          <AdminStat icon={<Sparkles size={20} />} label="Featured" value={stats.cms.totalFeatured} />
+          <AdminStat icon={<Languages size={20} />} label="Translation %" value={stats.cms.averageTranslationPercent} suffix="%" />
         </div>
 
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
@@ -99,6 +139,19 @@ export default function AdminDashboardScreen({ onBack }: Props) {
           <AdminStat icon={<Users size={20} />} label="Vehicles" value={stats.vehicles} />
           <AdminStat icon={<Link size={20} />} label="Affiliate" value={stats.affiliates} />
           <AdminStat icon={<MessageCircle size={20} />} label="WhatsApp" value={stats.whatsapp} />
+        </div>
+
+        <div className="mt-5 grid gap-4 lg:grid-cols-4">
+          {stats.cms.collections.map((collection) => (
+            <div key={collection.label} className="luxury-card rounded-[1.6rem] p-4">
+              <p className="font-semibold text-white">{collection.label}</p>
+              <p className="mt-2 text-xs text-white/50">{collection.published} published · {collection.draft} draft · {collection.featured} featured</p>
+              <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/10">
+                <div className="h-full rounded-full bg-gold" style={{ width: `${collection.averageTranslationPercent}%` }} />
+              </div>
+              <p className="mt-2 text-[10px] uppercase tracking-widest text-gold">{collection.averageTranslationPercent}% translation coverage</p>
+            </div>
+          ))}
         </div>
 
         <AdminInquiryInbox />
@@ -119,11 +172,11 @@ export default function AdminDashboardScreen({ onBack }: Props) {
   );
 }
 
-function AdminStat({ icon, label, value }: { icon: ReactNode; label: string; value: number }) {
+function AdminStat({ icon, label, value, suffix = '' }: { icon: ReactNode; label: string; value: number; suffix?: string }) {
   return (
     <div className="luxury-card rounded-[1.6rem] p-4">
       <div className="mb-3 text-gold">{icon}</div>
-      <p className="text-3xl font-bold text-white">{value}</p>
+      <p className="text-3xl font-bold text-white">{value}{suffix}</p>
       <p className="mt-1 text-[10px] uppercase tracking-widest text-white/45">{label}</p>
     </div>
   );
