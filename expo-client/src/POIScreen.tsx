@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
 import { ImageBackground, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MobileFavorite, isSaved } from './favorites';
-import { MobileTranslationKey } from './mobileI18n';
+import { MobileTranslationKey, createMobileTranslator } from './mobileI18n';
 import { POICategory, categoryImages, poiCategories, premiumPOIs } from './poiCatalog';
 
 type CategoryFilter = 'All' | POICategory;
@@ -25,7 +25,9 @@ function guideKey(category: CategoryFilter): MobileTranslationKey {
   return `poi.guide.${category}` as MobileTranslationKey;
 }
 
-export function POIScreen({ favorites, onOpen, onSave, t }: { favorites: MobileFavorite[]; onOpen: (item: POIListItem) => void; onSave: (item: POIListItem) => void; t: T }) {
+const fallbackT = createMobileTranslator('en');
+
+export function POIScreen({ favorites, onOpen, onSave, t = fallbackT }: { favorites: MobileFavorite[]; onOpen: (item: POIListItem) => void; onSave: (item: POIListItem) => void; t?: T }) {
   const [active, setActive] = useState<CategoryFilter>('All');
   const [query, setQuery] = useState('');
   const categories: CategoryFilter[] = ['All', ...poiCategories];
