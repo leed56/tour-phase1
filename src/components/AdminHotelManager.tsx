@@ -83,7 +83,7 @@ export default function AdminHotelManager() {
       </div>
 
       <div className="mt-4">
-        <AdminImageUpload label="Hotel image" value={image} onChange={setImage} />
+        <AdminImageUpload label="Hotel image" value={image} onChange={setImage} folder="hotels" />
       </div>
 
       <div className="mt-4 flex flex-wrap gap-3">
