@@ -91,7 +91,7 @@ export default function AdminPOIManager() {
       </div>
 
       <div className="mt-4">
-        <AdminImageUpload label="POI image" value={image} onChange={setImage} />
+        <AdminImageUpload label="POI image" value={image} onChange={setImage} folder="pois" />
       </div>
 
       <div className="mt-4 flex flex-wrap gap-3">
