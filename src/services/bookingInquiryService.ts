@@ -1,5 +1,5 @@
 import { addDoc, collection, doc, getDocs, orderBy, query, serverTimestamp, updateDoc } from 'firebase/firestore';
-import { firebaseDb } from './firebase';
+import { getFirebaseDb } from './firebase';
 import { ADMIN_STORE_CHANGED_EVENT, readAdminData, writeAdminData } from './adminStore';
 
 export type BookingInquiryStatus = 'new' | 'contacted' | 'quoted' | 'confirmed' | 'cancelled';
@@ -78,8 +78,11 @@ export async function submitBookingInquiry(input: NewBookingInquiryInput): Promi
   const inquiry = createInquiry(input);
 
   if (getInquiryBackendMode() === 'firebase') {
+    const db = getFirebaseDb();
+    if (!db) throw new Error('Firebase Firestore is not configured.');
+
     const { id: _id, ...firestoreData } = inquiry;
-    const docRef = await addDoc(collection(firebaseDb, 'booking_inquiries'), {
+    const docRef = await addDoc(collection(db, 'booking_inquiries'), {
       ...firestoreData,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -97,7 +100,10 @@ export async function submitBookingInquiry(input: NewBookingInquiryInput): Promi
 
 export async function listBookingInquiries(): Promise<BookingInquiry[]> {
   if (getInquiryBackendMode() === 'firebase') {
-    const snapshot = await getDocs(query(collection(firebaseDb, 'booking_inquiries'), orderBy('updatedAt', 'desc')));
+    const db = getFirebaseDb();
+    if (!db) return [];
+
+    const snapshot = await getDocs(query(collection(db, 'booking_inquiries'), orderBy('updatedAt', 'desc')));
     return snapshot.docs.map((entry) => {
       const data = entry.data();
       return {
@@ -136,7 +142,10 @@ export async function getBookingInquiryStats(): Promise<BookingInquiryStats> {
 
 export async function updateBookingInquiryStatus(id: string, status: BookingInquiryStatus): Promise<void> {
   if (getInquiryBackendMode() === 'firebase') {
-    await updateDoc(doc(firebaseDb, 'booking_inquiries', id), {
+    const db = getFirebaseDb();
+    if (!db) throw new Error('Firebase Firestore is not configured.');
+
+    await updateDoc(doc(db, 'booking_inquiries', id), {
       status,
       updatedAt: serverTimestamp(),
     });
