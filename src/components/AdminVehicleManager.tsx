@@ -1,24 +1,36 @@
 import { useState } from 'react';
 import { VehicleRental, vehicleRentals } from '../data/travelBusinessData';
 import { adminStoreKeys, readAdminData, writeAdminData } from '../services/adminStore';
+import AdminImageUpload from './AdminImageUpload';
 
 export default function AdminVehicleManager() {
   const [items, setItems] = useState<VehicleRental[]>(() => readAdminData(adminStoreKeys.vehicles, vehicleRentals));
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [type, setType] = useState('SUV');
   const [price, setPrice] = useState('');
   const [seats, setSeats] = useState('4');
   const [image, setImage] = useState('');
 
+  const resetForm = () => {
+    setEditingId(null);
+    setName('');
+    setType('SUV');
+    setPrice('');
+    setSeats('4');
+    setImage('');
+  };
+
   const saveItems = (next: VehicleRental[]) => {
     setItems(next);
     writeAdminData(adminStoreKeys.vehicles, next);
   };
 
-  const addVehicle = () => {
+  const submitVehicle = () => {
     if (!name.trim()) return;
+
     const vehicle: VehicleRental = {
-      id: `vehicle-${Date.now()}`,
+      id: editingId || `vehicle-${Date.now()}`,
       name,
       type,
       seats: Number(seats) || 4,
@@ -27,39 +39,69 @@ export default function AdminVehicleManager() {
       features: ['Private chauffeur', 'Air conditioning', 'Airport pickup'],
       bestFor: 'Premium Sri Lanka tours',
     };
-    saveItems([vehicle, ...items]);
-    setName('');
-    setType('SUV');
-    setPrice('');
-    setSeats('4');
-    setImage('');
+
+    if (editingId) {
+      saveItems(items.map((item) => (item.id === editingId ? { ...item, ...vehicle } : item)));
+    } else {
+      saveItems([vehicle, ...items]);
+    }
+    resetForm();
   };
 
-  const deleteVehicle = (id: string) => saveItems(items.filter((item) => item.id !== id));
+  const beginEdit = (vehicle: VehicleRental) => {
+    setEditingId(vehicle.id);
+    setName(vehicle.name);
+    setType(vehicle.type);
+    setSeats(String(vehicle.seats));
+    setPrice(String(vehicle.pricePerDay));
+    setImage(vehicle.image);
+  };
+
+  const deleteVehicle = (id: string) => {
+    saveItems(items.filter((item) => item.id !== id));
+    if (editingId === id) resetForm();
+  };
 
   return (
     <div className="luxury-card mt-6 rounded-[2rem] p-5">
-      <h2 className="serif-heading text-2xl font-bold text-white">Vehicle Manager</h2>
-      <p className="mt-2 text-sm text-white/50">Manage rental vehicles, pricing, exact images, seats, and chauffeur packages.</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="serif-heading text-2xl font-bold text-white">Vehicle Manager</h2>
+          <p className="mt-2 text-sm text-white/50">Manage rental vehicles, pricing, exact images, seats, and chauffeur packages.</p>
+        </div>
+        {editingId && <span className="rounded-full bg-gold/15 px-3 py-1 text-xs font-semibold text-gold">Editing</span>}
+      </div>
 
-      <div className="mt-5 grid gap-3 md:grid-cols-5">
+      <div className="mt-5 grid gap-3 md:grid-cols-2">
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Vehicle name" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white" />
         <input value={type} onChange={(e) => setType(e.target.value)} placeholder="Type" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white" />
         <input value={seats} onChange={(e) => setSeats(e.target.value)} placeholder="Seats" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white" />
         <input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Price/day" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white" />
-        <input value={image} onChange={(e) => setImage(e.target.value)} placeholder="Image URL" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white" />
       </div>
 
-      <button onClick={addVehicle} className="gold-shimmer mt-4 rounded-2xl px-5 py-3 font-bold text-black">Add Vehicle</button>
+      <div className="mt-4">
+        <AdminImageUpload label="Vehicle image" value={image} onChange={setImage} />
+      </div>
+
+      <div className="mt-4 flex flex-wrap gap-3">
+        <button onClick={submitVehicle} className="gold-shimmer rounded-2xl px-5 py-3 font-bold text-black">{editingId ? 'Update Vehicle' : 'Add Vehicle'}</button>
+        {editingId && <button onClick={resetForm} className="rounded-2xl border border-white/10 px-5 py-3 text-sm font-semibold text-white/70">Cancel</button>}
+      </div>
 
       <div className="mt-5 space-y-3">
         {items.map((vehicle) => (
           <div key={vehicle.id} className="flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/5 p-4">
-            <div>
-              <p className="font-semibold text-white">{vehicle.name}</p>
-              <p className="text-xs text-white/50">{vehicle.type} · {vehicle.seats} seats · ${vehicle.pricePerDay}/day</p>
+            <div className="flex min-w-0 items-center gap-3">
+              <img src={vehicle.image} alt={vehicle.name} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+              <div className="min-w-0">
+                <p className="truncate font-semibold text-white">{vehicle.name}</p>
+                <p className="text-xs text-white/50">{vehicle.type} · {vehicle.seats} seats · ${vehicle.pricePerDay}/day</p>
+              </div>
             </div>
-            <button onClick={() => deleteVehicle(vehicle.id)} className="rounded-xl border border-red-400/30 px-3 py-2 text-xs text-red-300">Delete</button>
+            <div className="flex shrink-0 gap-2">
+              <button onClick={() => beginEdit(vehicle)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">Edit</button>
+              <button onClick={() => deleteVehicle(vehicle.id)} className="rounded-xl border border-red-400/30 px-3 py-2 text-xs text-red-300">Delete</button>
+            </div>
           </div>
         ))}
       </div>
