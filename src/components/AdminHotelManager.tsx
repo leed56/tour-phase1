@@ -1,16 +1,19 @@
-import { useState } from 'react';
-import { hotels as defaultHotels } from '../data/premiumContent';
+import { useEffect, useState } from 'react';
 import { Hotel } from '../types';
-import { adminStoreKeys, readAdminData, writeAdminData } from '../services/adminStore';
+import { adminRepository } from '../services/adminRepository';
 import AdminImageUpload from './AdminImageUpload';
 
 export default function AdminHotelManager() {
-  const [items, setItems] = useState<Hotel[]>(() => readAdminData(adminStoreKeys.hotels, defaultHotels));
+  const [items, setItems] = useState<Hotel[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [location, setLocation] = useState('');
   const [price, setPrice] = useState('');
   const [image, setImage] = useState('');
+
+  useEffect(() => {
+    adminRepository.getHotels().then(setItems);
+  }, []);
 
   const resetForm = () => {
     setEditingId(null);
@@ -20,9 +23,9 @@ export default function AdminHotelManager() {
     setImage('');
   };
 
-  const saveItems = (next: Hotel[]) => {
+  const saveItems = async (next: Hotel[]) => {
     setItems(next);
-    writeAdminData(adminStoreKeys.hotels, next);
+    await adminRepository.saveHotels(next);
   };
 
   const submitHotel = () => {
@@ -43,9 +46,9 @@ export default function AdminHotelManager() {
     };
 
     if (editingId) {
-      saveItems(items.map((item) => (item.id === editingId ? { ...item, ...hotel } : item)));
+      void saveItems(items.map((item) => (item.id === editingId ? { ...item, ...hotel } : item)));
     } else {
-      saveItems([hotel, ...items]);
+      void saveItems([hotel, ...items]);
     }
     resetForm();
   };
@@ -59,7 +62,7 @@ export default function AdminHotelManager() {
   };
 
   const deleteHotel = (id: string) => {
-    saveItems(items.filter((item) => item.id !== id));
+    void saveItems(items.filter((item) => item.id !== id));
     if (editingId === id) resetForm();
   };
 
