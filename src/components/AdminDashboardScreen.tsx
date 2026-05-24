@@ -1,11 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Hotel, Languages, Link, LogOut, MapPin, MessageCircle, Package, Settings, Shield, Sparkles, Users } from 'lucide-react';
+import { CloudUpload, Hotel, Languages, Link, LogOut, MapPin, MessageCircle, Package, Settings, Shield, Sparkles, Users } from 'lucide-react';
 import { affiliateLinks, vehicleRentals } from '../data/travelBusinessData';
 import { hotels, tourPackages } from '../data/premiumContent';
 import { premiumPOIs } from '../data/poiData';
 import { getDashboardHealthLabel, getAdminDashboardSummary, type AdminDashboardSummary } from '../services/adminDashboardStats';
 import { ADMIN_STORE_CHANGED_EVENT, adminStoreKeys, readAdminData } from '../services/adminStore';
 import { getBookingInquiryStats } from '../services/bookingInquiryService';
+import { syncInventoryToFirebase } from '../services/firebaseAdminSync';
+import { hasFirebaseConfig } from '../services/firebase';
 import AdminHotelManager from './AdminHotelManager';
 import AdminPackageManager from './AdminPackageManager';
 import AdminPOIManager from './AdminPOIManager';
@@ -64,6 +66,8 @@ const emptyCmsSummary: AdminDashboardSummary = {
 };
 
 export default function AdminDashboardScreen({ onBack }: Props) {
+  const [syncMessage, setSyncMessage] = useState('');
+  const [isSyncing, setIsSyncing] = useState(false);
   const [stats, setStats] = useState({
     ...getInventoryStats(),
     cms: getInventoryStats().cms || emptyCmsSummary,
@@ -82,6 +86,31 @@ export default function AdminDashboardScreen({ onBack }: Props) {
   const logout = () => {
     sessionStorage.removeItem('crt_admin_logged_in');
     window.location.href = '/admin';
+  };
+
+  const syncToFirebase = async () => {
+    if (!hasFirebaseConfig()) {
+      setSyncMessage('Firebase config is missing. Add VITE_FIREBASE_* values before syncing.');
+      return;
+    }
+
+    setIsSyncing(true);
+    setSyncMessage('Syncing inventory to Firebase...');
+    try {
+      const collections = getInventoryCollections();
+      await Promise.all([
+        syncInventoryToFirebase('hotels', collections.Hotels),
+        syncInventoryToFirebase('packages', collections.Packages),
+        syncInventoryToFirebase('pois', collections.POIs),
+        syncInventoryToFirebase('vehicles', collections.Vehicles),
+      ]);
+      setSyncMessage('Firebase sync completed for hotels, packages, POIs, and vehicles.');
+    } catch (error) {
+      console.error('Firebase sync failed', error);
+      setSyncMessage('Firebase sync failed. Check config, Firestore rules, and console logs.');
+    } finally {
+      setIsSyncing(false);
+    }
   };
 
   const cmsHealth = getDashboardHealthLabel(stats.cms);
@@ -109,13 +138,22 @@ export default function AdminDashboardScreen({ onBack }: Props) {
                 Tourism inventory manager
               </h1>
               <p className="mt-4 max-w-2xl text-sm leading-7 text-white/60">
-                Local admin CMS for hotels, packages, POIs, vehicles, affiliate links, and booking settings. This is ready for Firebase/Supabase connection later.
+                English-only admin CMS for hotels, packages, POIs, vehicles, affiliate links, and booking settings. This is ready for Firebase connection later.
               </p>
             </div>
             <div className="rounded-[1.5rem] border border-gold/20 bg-gold/10 p-5 text-sm leading-6 text-white/70">
               <p className="font-semibold text-gold">Current mode</p>
               <p className="mt-2">Local storage CMS. Images can be uploaded as browser previews or pasted as URLs.</p>
               <p className="mt-3 rounded-full border border-gold/20 bg-black/20 px-3 py-2 text-xs font-semibold text-gold">CMS health: {cmsHealth}</p>
+              <button
+                onClick={syncToFirebase}
+                disabled={isSyncing}
+                className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-gold/30 bg-black/30 px-4 py-3 text-sm font-bold text-gold hover:bg-gold/10 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <CloudUpload size={17} />
+                {isSyncing ? 'Syncing...' : 'Sync to Firebase'}
+              </button>
+              {syncMessage && <p className="mt-3 text-xs leading-5 text-white/60">{syncMessage}</p>}
             </div>
           </div>
         </div>
