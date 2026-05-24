@@ -1,5 +1,6 @@
 import { motion } from 'motion/react';
 import { OnboardingSlide } from '../types';
+import { TranslationKey } from '../i18n/translations';
 
 interface Props {
   slide: OnboardingSlide;
@@ -7,9 +8,10 @@ interface Props {
   total: number;
   onNext: () => void;
   onSkip: () => void;
+  t: (key: TranslationKey) => string;
 }
 
-export default function OnboardingScreen({ slide, index, total, onNext, onSkip }: Props) {
+export default function OnboardingScreen({ slide, index, total, onNext, onSkip, t }: Props) {
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -22,7 +24,7 @@ export default function OnboardingScreen({ slide, index, total, onNext, onSkip }
       }}
     >
       <button onClick={onSkip} className="absolute right-6 top-8 text-sm text-white/80">
-        Skip
+        {t('onboarding.skip')}
       </button>
 
       <div className="space-y-4 p-8">
@@ -52,7 +54,7 @@ export default function OnboardingScreen({ slide, index, total, onNext, onSkip }
             onClick={onNext}
             className="rounded-2xl bg-gold px-5 py-3 text-sm font-semibold text-black"
           >
-            {index === total - 1 ? 'Start Journey' : 'Next'}
+            {index === total - 1 ? t('onboarding.start') : t('onboarding.next')}
           </button>
         </div>
       </div>
