@@ -1,10 +1,18 @@
 import { useEffect, useState } from 'react';
 import { VehicleRental } from '../data/travelBusinessData';
+import { PublishStatus } from '../types';
+import { draftItem, getPublishBadge, hideItem, publishItem, toggleFeatured } from '../services/adminPublish';
 import { adminRepository } from '../services/adminRepository';
 import AdminImageUpload from './AdminImageUpload';
 
+type AdminVehicleRental = VehicleRental & {
+  status?: PublishStatus;
+  featured?: boolean;
+  updatedAt?: string;
+};
+
 export default function AdminVehicleManager() {
-  const [items, setItems] = useState<VehicleRental[]>([]);
+  const [items, setItems] = useState<AdminVehicleRental[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [type, setType] = useState('SUV');
@@ -13,7 +21,7 @@ export default function AdminVehicleManager() {
   const [image, setImage] = useState('');
 
   useEffect(() => {
-    adminRepository.getVehicles().then(setItems);
+    adminRepository.getVehicles().then((data) => setItems(data as AdminVehicleRental[]));
   }, []);
 
   const resetForm = () => {
@@ -25,15 +33,20 @@ export default function AdminVehicleManager() {
     setImage('');
   };
 
-  const saveItems = async (next: VehicleRental[]) => {
+  const saveItems = async (next: AdminVehicleRental[]) => {
     setItems(next);
-    await adminRepository.saveVehicles(next);
+    await adminRepository.saveVehicles(next as VehicleRental[]);
+  };
+
+  const updateVehicle = (id: string, updater: (item: AdminVehicleRental) => AdminVehicleRental) => {
+    void saveItems(items.map((item) => (item.id === id ? updater(item) : item)));
   };
 
   const submitVehicle = () => {
     if (!name.trim()) return;
+    const existing = editingId ? items.find((item) => item.id === editingId) : undefined;
 
-    const vehicle: VehicleRental = {
+    const vehicle: AdminVehicleRental = {
       id: editingId || `vehicle-${Date.now()}`,
       name,
       type,
@@ -42,6 +55,8 @@ export default function AdminVehicleManager() {
       pricePerDay: Number(price) || 120,
       features: ['Private chauffeur', 'Air conditioning', 'Airport pickup'],
       bestFor: 'Premium Sri Lanka tours',
+      status: existing?.status || 'draft',
+      featured: existing?.featured || false,
     };
 
     if (editingId) {
@@ -52,7 +67,7 @@ export default function AdminVehicleManager() {
     resetForm();
   };
 
-  const beginEdit = (vehicle: VehicleRental) => {
+  const beginEdit = (vehicle: AdminVehicleRental) => {
     setEditingId(vehicle.id);
     setName(vehicle.name);
     setType(vehicle.type);
@@ -71,7 +86,7 @@ export default function AdminVehicleManager() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="serif-heading text-2xl font-bold text-white">Vehicle Manager</h2>
-          <p className="mt-2 text-sm text-white/50">Manage rental vehicles, pricing, exact images, seats, and chauffeur packages.</p>
+          <p className="mt-2 text-sm text-white/50">Manage rental vehicles, pricing, images, seats, publish status, and chauffeur packages.</p>
         </div>
         {editingId && <span className="rounded-full bg-gold/15 px-3 py-1 text-xs font-semibold text-gold">Editing</span>}
       </div>
@@ -93,21 +108,36 @@ export default function AdminVehicleManager() {
       </div>
 
       <div className="mt-5 space-y-3">
-        {items.map((vehicle) => (
-          <div key={vehicle.id} className="flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/5 p-4">
-            <div className="flex min-w-0 items-center gap-3">
-              <img src={vehicle.image} alt={vehicle.name} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
-              <div className="min-w-0">
-                <p className="truncate font-semibold text-white">{vehicle.name}</p>
-                <p className="text-xs text-white/50">{vehicle.type} · {vehicle.seats} seats · ${vehicle.pricePerDay}/day</p>
+        {items.map((vehicle) => {
+          const badge = getPublishBadge(vehicle.status);
+          return (
+            <div key={vehicle.id} className="rounded-2xl border border-white/10 bg-white/5 p-4">
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex min-w-0 items-center gap-3">
+                  <img src={vehicle.image} alt={vehicle.name} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="truncate font-semibold text-white">{vehicle.name}</p>
+                      <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badge.className}`}>{badge.label}</span>
+                      {vehicle.featured && <span className="rounded-full border border-gold/30 bg-gold/10 px-2 py-0.5 text-[10px] font-semibold text-gold">Featured</span>}
+                    </div>
+                    <p className="text-xs text-white/50">{vehicle.type} · {vehicle.seats} seats · ${vehicle.pricePerDay}/day</p>
+                  </div>
+                </div>
+                <div className="flex shrink-0 gap-2">
+                  <button onClick={() => beginEdit(vehicle)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">Edit</button>
+                  <button onClick={() => deleteVehicle(vehicle.id)} className="rounded-xl border border-red-400/30 px-3 py-2 text-xs text-red-300">Delete</button>
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2 border-t border-white/10 pt-3">
+                <button onClick={() => updateVehicle(vehicle.id, publishItem)} className="rounded-xl border border-emerald-400/30 px-3 py-2 text-xs text-emerald-200">Publish</button>
+                <button onClick={() => updateVehicle(vehicle.id, draftItem)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">Draft</button>
+                <button onClick={() => updateVehicle(vehicle.id, hideItem)} className="rounded-xl border border-white/15 px-3 py-2 text-xs text-white/60">Hide</button>
+                <button onClick={() => updateVehicle(vehicle.id, toggleFeatured)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">{vehicle.featured ? 'Unfeature' : 'Feature'}</button>
               </div>
             </div>
-            <div className="flex shrink-0 gap-2">
-              <button onClick={() => beginEdit(vehicle)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">Edit</button>
-              <button onClick={() => deleteVehicle(vehicle.id)} className="rounded-xl border border-red-400/30 px-3 py-2 text-xs text-red-300">Delete</button>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
