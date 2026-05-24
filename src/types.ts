@@ -1,5 +1,6 @@
 export type Screen =
   | 'splash'
+  | 'language'
   | 'onboarding'
   | 'login'
   | 'home'
@@ -20,6 +21,7 @@ export type Screen =
 
 export type AuthMode = 'login' | 'signup';
 export type FavoriteType = 'destination' | 'hotel' | 'package';
+export type AppLanguage = 'en' | 'si' | 'ta' | 'ar';
 
 export interface OnboardingSlide {
   id: string;
