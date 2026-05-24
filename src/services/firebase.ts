@@ -1,7 +1,7 @@
-import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
-import { getStorage } from 'firebase/storage';
+import { initializeApp, type FirebaseApp } from 'firebase/app';
+import { getAuth, type Auth } from 'firebase/auth';
+import { getFirestore, type Firestore } from 'firebase/firestore';
+import { getStorage, type FirebaseStorage } from 'firebase/storage';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -12,17 +12,54 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
-export const firebaseApp = initializeApp(firebaseConfig);
+let firebaseApp: FirebaseApp | null = null;
+let firebaseAuth: Auth | null = null;
+let firebaseDb: Firestore | null = null;
+let firebaseStorage: FirebaseStorage | null = null;
 
-export const firebaseAuth = getAuth(firebaseApp);
-export const firebaseDb = getFirestore(firebaseApp);
-export const firebaseStorage = getStorage(firebaseApp);
+export function hasFirebaseConfig() {
+  return Boolean(
+    firebaseConfig.apiKey &&
+    firebaseConfig.authDomain &&
+    firebaseConfig.projectId &&
+    firebaseConfig.storageBucket &&
+    firebaseConfig.messagingSenderId &&
+    firebaseConfig.appId,
+  );
+}
+
+export function getFirebaseApp() {
+  if (!hasFirebaseConfig()) return null;
+  if (!firebaseApp) firebaseApp = initializeApp(firebaseConfig);
+  return firebaseApp;
+}
+
+export function getFirebaseAuth() {
+  const app = getFirebaseApp();
+  if (!app) return null;
+  if (!firebaseAuth) firebaseAuth = getAuth(app);
+  return firebaseAuth;
+}
+
+export function getFirebaseDb() {
+  const app = getFirebaseApp();
+  if (!app) return null;
+  if (!firebaseDb) firebaseDb = getFirestore(app);
+  return firebaseDb;
+}
+
+export function getFirebaseStorage() {
+  const app = getFirebaseApp();
+  if (!app) return null;
+  if (!firebaseStorage) firebaseStorage = getStorage(app);
+  return firebaseStorage;
+}
 
 export function getFirebaseProjectInfo() {
   return {
-    projectId: firebaseConfig.projectId,
-    authDomain: firebaseConfig.authDomain,
-    storageBucket: firebaseConfig.storageBucket,
-    backend: 'firebase',
+    projectId: firebaseConfig.projectId || 'not-configured',
+    authDomain: firebaseConfig.authDomain || 'not-configured',
+    storageBucket: firebaseConfig.storageBucket || 'not-configured',
+    backend: hasFirebaseConfig() ? 'firebase' : 'not-configured',
   };
 }
