@@ -1,9 +1,9 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Hotel, Link, LogOut, MapPin, MessageCircle, Package, Settings, Shield, Users } from 'lucide-react';
 import { affiliateLinks, vehicleRentals } from '../data/travelBusinessData';
 import { hotels, tourPackages } from '../data/premiumContent';
 import { premiumPOIs } from '../data/poiData';
-import { adminStoreKeys, readAdminData } from '../services/adminStore';
+import { ADMIN_STORE_CHANGED_EVENT, adminStoreKeys, readAdminData } from '../services/adminStore';
 import AdminHotelManager from './AdminHotelManager';
 import AdminPackageManager from './AdminPackageManager';
 import AdminPOIManager from './AdminPOIManager';
@@ -13,11 +13,25 @@ interface Props {
   onBack: () => void;
 }
 
+function getAdminStats() {
+  return {
+    hotels: readAdminData(adminStoreKeys.hotels, hotels).length,
+    packages: readAdminData(adminStoreKeys.packages, tourPackages).length,
+    pois: readAdminData(adminStoreKeys.pois, premiumPOIs).length,
+    vehicles: readAdminData(adminStoreKeys.vehicles, vehicleRentals).length,
+    affiliates: affiliateLinks.length,
+    whatsapp: 1,
+  };
+}
+
 export default function AdminDashboardScreen({ onBack }: Props) {
-  const storedHotels = readAdminData(adminStoreKeys.hotels, hotels);
-  const storedPackages = readAdminData(adminStoreKeys.packages, tourPackages);
-  const storedPOIs = readAdminData(adminStoreKeys.pois, premiumPOIs);
-  const storedVehicles = readAdminData(adminStoreKeys.vehicles, vehicleRentals);
+  const [stats, setStats] = useState(getAdminStats);
+
+  useEffect(() => {
+    const refreshStats = () => setStats(getAdminStats());
+    window.addEventListener(ADMIN_STORE_CHANGED_EVENT, refreshStats);
+    return () => window.removeEventListener(ADMIN_STORE_CHANGED_EVENT, refreshStats);
+  }, []);
 
   const logout = () => {
     sessionStorage.removeItem('crt_admin_logged_in');
@@ -58,12 +72,12 @@ export default function AdminDashboardScreen({ onBack }: Props) {
         </div>
 
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
-          <AdminStat icon={<Hotel size={20} />} label="Hotels" value={storedHotels.length} />
-          <AdminStat icon={<Package size={20} />} label="Packages" value={storedPackages.length} />
-          <AdminStat icon={<MapPin size={20} />} label="POIs" value={storedPOIs.length} />
-          <AdminStat icon={<Users size={20} />} label="Vehicles" value={storedVehicles.length} />
-          <AdminStat icon={<Link size={20} />} label="Affiliate" value={affiliateLinks.length} />
-          <AdminStat icon={<MessageCircle size={20} />} label="WhatsApp" value={1} />
+          <AdminStat icon={<Hotel size={20} />} label="Hotels" value={stats.hotels} />
+          <AdminStat icon={<Package size={20} />} label="Packages" value={stats.packages} />
+          <AdminStat icon={<MapPin size={20} />} label="POIs" value={stats.pois} />
+          <AdminStat icon={<Users size={20} />} label="Vehicles" value={stats.vehicles} />
+          <AdminStat icon={<Link size={20} />} label="Affiliate" value={stats.affiliates} />
+          <AdminStat icon={<MessageCircle size={20} />} label="WhatsApp" value={stats.whatsapp} />
         </div>
 
         <div className="grid gap-6 xl:grid-cols-2">
