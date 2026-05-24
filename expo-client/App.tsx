@@ -1,9 +1,11 @@
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ImageBackground, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { LoginPreviewScreen, OnboardingScreen, SplashScreen } from './src/IntroScreens';
 
 type Screen = 'home' | 'destinations' | 'hotels' | 'packages' | 'vehicles' | 'map' | 'ai' | 'profile';
+type AppStage = 'splash' | 'onboarding' | 'login' | 'app';
 
 type CardItem = {
   id: string;
@@ -43,7 +45,15 @@ const tabs: { key: Screen; label: string; icon: keyof typeof Ionicons.glyphMap }
 ];
 
 export default function App() {
+  const [stage, setStage] = useState<AppStage>('splash');
+  const [onboardingIndex, setOnboardingIndex] = useState(0);
   const [screen, setScreen] = useState<Screen>('home');
+
+  useEffect(() => {
+    if (stage !== 'splash') return;
+    const timer = setTimeout(() => setStage('onboarding'), 1300);
+    return () => clearTimeout(timer);
+  }, [stage]);
 
   const title = useMemo(() => {
     if (screen === 'home') return 'Plan your royal Sri Lanka journey';
@@ -55,6 +65,18 @@ export default function App() {
     if (screen === 'ai') return 'AI Concierge';
     return 'Your Luxury Profile';
   }, [screen]);
+
+  if (stage === 'splash') return <SplashScreen />;
+  if (stage === 'onboarding') {
+    return (
+      <OnboardingScreen
+        index={onboardingIndex}
+        onSkip={() => setStage('login')}
+        onNext={() => onboardingIndex >= 2 ? setStage('login') : setOnboardingIndex((value) => value + 1)}
+      />
+    );
+  }
+  if (stage === 'login') return <LoginPreviewScreen onContinue={() => setStage('app')} />;
 
   return (
     <SafeAreaView style={styles.safe}>
