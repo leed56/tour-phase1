@@ -1,13 +1,29 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MapPin } from 'lucide-react';
-import { poiMapPoints } from '../data/poiMapData';
+import { POIMapPoint, poiMapPoints } from '../data/poiMapData';
+import { getPublicPOIMapPoints } from '../services/publicPoiMapAdapter';
 
 interface Props {
   onBack: () => void;
 }
 
 export default function SriLankaMapScreen({ onBack }: Props) {
-  const [selected, setSelected] = useState(poiMapPoints[0]);
+  const [points, setPoints] = useState<POIMapPoint[]>(poiMapPoints);
+  const [selected, setSelected] = useState<POIMapPoint>(poiMapPoints[0]);
+
+  useEffect(() => {
+    let mounted = true;
+    getPublicPOIMapPoints()
+      .then((items) => {
+        if (!mounted || !items.length) return;
+        setPoints(items);
+        setSelected(items[0]);
+      })
+      .catch((error) => {
+        console.warn('Using fallback POI map points', error);
+      });
+    return () => { mounted = false; };
+  }, []);
 
   return (
     <div className="no-scrollbar h-full overflow-y-auto bg-bg-deep px-6 pt-14 pb-32">
@@ -30,7 +46,7 @@ export default function SriLankaMapScreen({ onBack }: Props) {
             className="absolute inset-0 h-full w-full object-contain opacity-80"
           />
 
-          {poiMapPoints.map((poi) => (
+          {points.map((poi) => (
             <button
               key={poi.id}
               onClick={() => setSelected(poi)}
