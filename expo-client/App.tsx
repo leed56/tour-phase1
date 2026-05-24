@@ -8,7 +8,7 @@ import { MobileDetail } from './src/MobileDetail';
 import { POIScreen } from './src/POIScreen';
 import { loadMobileFavorites, saveMobileFavorites } from './src/MobileStorage';
 import { MobileFavorite, isSaved, toggleSaved } from './src/favorites';
-import { MobileLanguage, createMobileTranslator, loadMobileLanguage, mobileLanguages, saveMobileLanguage } from './src/mobileI18n';
+import { MobileLanguage, MobileTranslationKey, createMobileTranslator, loadMobileLanguage, mobileLanguages, saveMobileLanguage } from './src/mobileI18n';
 import { categoryImages } from './src/poiCatalog';
 import { buildLuxuryRouteSuggestions, getTopPOIsForLuxuryHome } from './src/TravelRecommendation';
 
@@ -16,6 +16,7 @@ type Stage = 'splash' | 'language' | 'onboarding' | 'login' | 'app';
 type Screen = 'home' | 'destinations' | 'hotels' | 'packages' | 'vehicles' | 'pois' | 'itinerary' | 'feed' | 'map' | 'ai' | 'profile';
 type ItemType = 'destination' | 'hotel' | 'package' | 'vehicle' | 'poi';
 type Item = { id: string; type: ItemType; title: string; subtitle: string; rating: string; image: string };
+type T = (key: MobileTranslationKey) => string;
 
 const heroImage = 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?q=80&w=1200&auto=format&fit=crop';
 const beachImage = 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?q=80&w=1200&auto=format&fit=crop';
@@ -99,11 +100,11 @@ export default function App() {
       <StatusBar style="light" />
       <View style={styles.app}>
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          <Header title={selected ? 'Premium Detail' : titleFor(screen)} />
+          <Header title={selected ? t('header.premiumDetail') : titleFor(screen, t)} />
           {selected ? (
             <MobileDetail item={selected} saved={isSaved(favorites, selected.id)} onBack={() => setSelected(null)} onSave={() => save(selected)} />
           ) : screen === 'home' ? (
-            <Home setScreen={setScreen} favorites={favorites} onOpen={setSelected} onSave={save} />
+            <Home setScreen={setScreen} favorites={favorites} onOpen={setSelected} onSave={save} t={t} />
           ) : screen === 'pois' ? (
             <POIScreen favorites={favorites} onOpen={setSelected} onSave={save} />
           ) : screen === 'itinerary' ? (
@@ -111,47 +112,48 @@ export default function App() {
           ) : screen === 'feed' ? (
             <CrowdFeed />
           ) : screen === 'map' ? (
-            <Panel icon="map" title="Luxury Route Map" text="Preview Colombo, Sigiriya, Kandy, Ella and Galle as a premium route." />
+            <Panel icon="map" title={t('header.map')} text="Preview Colombo, Sigiriya, Kandy, Ella and Galle as a premium route." />
           ) : screen === 'ai' ? (
-            <Panel icon="sparkles" title="AI Concierge" text="Ask for beach stays, chauffeur tours, halal routes, safari and hill-country plans." />
+            <Panel icon="sparkles" title={t('header.ai')} text="Ask for beach stays, chauffeur tours, halal routes, safari and hill-country plans." />
           ) : screen === 'profile' ? (
-            <Profile favorites={favorites} language={language} onLanguageChange={applyLanguage} />
+            <Profile favorites={favorites} language={language} onLanguageChange={applyLanguage} t={t} />
           ) : (
             <CardList data={items.filter((item) => item.type === typeFor(screen))} favorites={favorites} onOpen={setSelected} onSave={save} />
           )}
         </ScrollView>
-        {!selected && <Bottom active={screen} setScreen={setScreen} />}
+        {!selected && <Bottom active={screen} setScreen={setScreen} t={t} />}
       </View>
     </SafeAreaView>
   );
 }
 
-function titleFor(screen: Screen) {
-  if (screen === 'home') return 'Plan your royal Sri Lanka journey';
-  if (screen === 'destinations') return 'Luxury Destinations';
-  if (screen === 'hotels') return 'Handpicked Hotels';
-  if (screen === 'packages') return 'Curated Packages';
-  if (screen === 'vehicles') return 'Private Chauffeur Fleet';
-  if (screen === 'pois') return 'Premium POIs';
-  if (screen === 'itinerary') return 'AI Itinerary';
-  if (screen === 'feed') return 'Crowd Feed';
-  if (screen === 'map') return 'Sri Lanka Journey Map';
-  if (screen === 'ai') return 'AI Concierge';
-  return 'Your Luxury Profile';
+function titleFor(screen: Screen, t: T) {
+  if (screen === 'home') return t('header.home');
+  if (screen === 'destinations') return t('header.destinations');
+  if (screen === 'hotels') return t('header.hotels');
+  if (screen === 'packages') return t('header.packages');
+  if (screen === 'vehicles') return t('header.vehicles');
+  if (screen === 'pois') return t('header.pois');
+  if (screen === 'itinerary') return t('header.itinerary');
+  if (screen === 'feed') return t('header.feed');
+  if (screen === 'map') return t('header.map');
+  if (screen === 'ai') return t('header.ai');
+  return t('header.profile');
 }
 
-function shortTitleFor(screen: Screen) {
-  if (screen === 'destinations') return 'Explore';
-  if (screen === 'hotels') return 'Hotels';
-  if (screen === 'packages') return 'Trips';
-  if (screen === 'vehicles') return 'Vehicles';
-  if (screen === 'pois') return 'POIs';
-  if (screen === 'itinerary') return 'Itinerary';
-  if (screen === 'feed') return 'Feed';
-  if (screen === 'map') return 'Map';
-  if (screen === 'ai') return 'Concierge';
-  if (screen === 'profile') return 'Profile';
-  return 'Home';
+function shortTitleFor(screen: Screen, t: T) {
+  if (screen === 'destinations') return t('tab.explore');
+  if (screen === 'packages') return t('tab.trips');
+  if (screen === 'pois') return t('tab.pois');
+  if (screen === 'profile') return t('tab.profile');
+  if (screen === 'home') return t('tab.home');
+  if (screen === 'hotels') return t('header.hotels');
+  if (screen === 'vehicles') return t('header.vehicles');
+  if (screen === 'itinerary') return t('header.itinerary');
+  if (screen === 'feed') return t('header.feed');
+  if (screen === 'map') return t('header.map');
+  if (screen === 'ai') return t('header.ai');
+  return t('tab.home');
 }
 
 function typeFor(screen: Screen): ItemType {
@@ -165,7 +167,7 @@ function Header({ title }: { title: string }) {
   return <View style={styles.header}><View style={{ flex: 1 }}><Text style={styles.kicker}>Ceylon Royal Travels</Text><Text style={styles.title}>{title}</Text></View><Text style={styles.logo}>🦁</Text></View>;
 }
 
-function Home({ setScreen, favorites, onOpen, onSave }: { setScreen: (screen: Screen) => void; favorites: MobileFavorite[]; onOpen: (item: Item) => void; onSave: (item: Item) => void }) {
+function Home({ setScreen, favorites, onOpen, onSave, t }: { setScreen: (screen: Screen) => void; favorites: MobileFavorite[]; onOpen: (item: Item) => void; onSave: (item: Item) => void; t: T }) {
   const tiles: Screen[] = ['destinations', 'hotels', 'packages', 'vehicles', 'pois', 'itinerary', 'feed', 'map', 'ai'];
   const route = useMemo(() => buildLuxuryRouteSuggestions(favorites)[0], [favorites]);
   const topPOIs = useMemo(() => getTopPOIsForLuxuryHome(4).map((poi) => ({ id: poi.id, type: 'poi' as const, title: poi.title, subtitle: `${poi.category} · ${poi.location} · ${poi.luxuryTag}`, rating: poi.rating, image: categoryImages[poi.category] })), []);
@@ -175,23 +177,23 @@ function Home({ setScreen, favorites, onOpen, onSave }: { setScreen: (screen: Sc
       <ImageBackground source={{ uri: heroImage }} style={styles.hero} imageStyle={styles.heroImg}>
         <View style={styles.dark} />
         <View style={styles.heroText}>
-          <Text style={styles.goldSmall}>Sri Lanka luxury super app</Text>
-          <Text style={styles.heroTitle}>Private journeys, royal comfort</Text>
-          <Pressable onPress={() => setScreen('packages')} style={styles.goldBtn}><Text style={styles.goldBtnText}>Explore premium trips</Text></Pressable>
+          <Text style={styles.goldSmall}>{t('home.kicker')}</Text>
+          <Text style={styles.heroTitle}>{t('home.heroTitle')}</Text>
+          <Pressable onPress={() => setScreen('packages')} style={styles.goldBtn}><Text style={styles.goldBtnText}>{t('home.heroButton')}</Text></Pressable>
         </View>
       </ImageBackground>
 
-      <View style={styles.grid}>{tiles.map((screen) => <Pressable key={screen} style={styles.tile} onPress={() => setScreen(screen)}><Ionicons name={iconFor(screen)} color="#d4af37" size={27} /><Text style={styles.tileText}>{shortTitleFor(screen)}</Text></Pressable>)}</View>
+      <View style={styles.grid}>{tiles.map((screen) => <Pressable key={screen} style={styles.tile} onPress={() => setScreen(screen)}><Ionicons name={iconFor(screen)} color="#d4af37" size={27} /><Text style={styles.tileText}>{shortTitleFor(screen, t)}</Text></Pressable>)}</View>
 
-      <SectionTitle title="Recommended for you" action="Open itinerary" onPress={() => setScreen('itinerary')} />
+      <SectionTitle title={t('home.recommended')} action={t('home.openItinerary')} onPress={() => setScreen('itinerary')} />
       <Pressable style={styles.recommendCard} onPress={() => setScreen('itinerary')}>
         <Text style={styles.recommendKicker}>{route.theme} · {route.days} days</Text>
         <Text style={styles.recommendTitle}>{route.title}</Text>
         <Text style={styles.recommendText}>{route.subtitle}</Text>
-        <Text style={styles.recommendGold}>{route.matchingPOIs.length} matched premium POIs from your saved collection</Text>
+        <Text style={styles.recommendGold}>{route.matchingPOIs.length} {t('home.matchedPois')}</Text>
       </Pressable>
 
-      <SectionTitle title="Top Sri Lanka POIs" action="See all" onPress={() => setScreen('pois')} />
+      <SectionTitle title={t('home.topPois')} action={t('home.seeAll')} onPress={() => setScreen('pois')} />
       <CardList data={topPOIs} favorites={favorites} onOpen={onOpen} onSave={onSave} compact />
     </View>
   );
@@ -218,13 +220,13 @@ function CardList({ data, favorites, onOpen, onSave, compact = false }: { data: 
   return <View style={styles.cards}>{data.map((item) => <Pressable key={item.id} style={styles.card} onPress={() => onOpen(item)}><ImageBackground source={{ uri: item.image || heroImage }} style={[styles.cardImg, compact && styles.compactImg]} imageStyle={styles.cardImgRadius}><View style={styles.dark} /><Pressable style={styles.heart} onPress={() => onSave(item)}><Ionicons name="heart" size={18} color={isSaved(favorites, item.id) ? '#d4af37' : '#fff'} /></Pressable><View style={styles.rating}><Text style={styles.ratingText}>{item.rating} ★</Text></View></ImageBackground><View style={styles.cardBody}><Text style={styles.cardTitle}>{item.title}</Text><Text style={styles.cardSub}>{item.subtitle}</Text><Text style={styles.hint}>Tap to view premium detail</Text></View></Pressable>)}</View>;
 }
 
-function Profile({ favorites, language, onLanguageChange }: { favorites: MobileFavorite[]; language: MobileLanguage; onLanguageChange: (language: MobileLanguage) => void }) {
+function Profile({ favorites, language, onLanguageChange, t }: { favorites: MobileFavorite[]; language: MobileLanguage; onLanguageChange: (language: MobileLanguage) => void; t: T }) {
   const counts = (['destination', 'hotel', 'package', 'vehicle', 'poi'] as ItemType[]).map((type) => ({ type, count: favorites.filter((item) => item.type === type).length }));
   const grouped = (type: ItemType) => favorites.filter((item) => item.type === type);
   return (
     <Panel icon="heart" title="Your Collection" text={`${favorites.length} saved luxury picks across POIs, hotels, packages, vehicles and destinations.`}>
       <View style={styles.summaryRow}>{counts.map((item) => <SummaryPill key={item.type} value={String(item.count)} label={item.type === 'poi' ? 'POIs' : `${item.type}s`} />)}</View>
-      <Text style={styles.savedGroupTitle}>APP LANGUAGE</Text>
+      <Text style={styles.savedGroupTitle}>{t('profile.languageTitle')}</Text>
       <View style={styles.languageMiniGrid}>{mobileLanguages.map((item) => <Pressable key={item.code} onPress={() => onLanguageChange(item.code)} style={[styles.languageMini, item.code === language && styles.languageMiniActive]}><Text style={[styles.languageMiniText, item.code === language && styles.languageMiniTextActive]}>{item.nativeName}</Text></Pressable>)}</View>
       {(['poi', 'hotel', 'package', 'vehicle', 'destination'] as ItemType[]).map((type) => grouped(type).length > 0 && (
         <View key={type} style={styles.savedGroup}>
@@ -250,13 +252,13 @@ function CrowdFeed() {
   return <Panel icon="radio" title="Luxury Crowd Feed" text="Live-style guest tips and destination updates. Real community feed can connect later.">{posts.map((post) => <View key={post} style={styles.saved}><Text style={styles.savedTitle}>{post}</Text><Text style={styles.savedType}>LIVE TIP</Text></View>)}</Panel>;
 }
 
-function Bottom({ active, setScreen }: { active: Screen; setScreen: (screen: Screen) => void }) {
+function Bottom({ active, setScreen, t }: { active: Screen; setScreen: (screen: Screen) => void; t: T }) {
   const nav: { screen: Screen; label: string }[] = [
-    { screen: 'home', label: 'Home' },
-    { screen: 'destinations', label: 'Explore' },
-    { screen: 'packages', label: 'Trips' },
-    { screen: 'pois', label: 'POIs' },
-    { screen: 'profile', label: 'Profile' },
+    { screen: 'home', label: t('tab.home') },
+    { screen: 'destinations', label: t('tab.explore') },
+    { screen: 'packages', label: t('tab.trips') },
+    { screen: 'pois', label: t('tab.pois') },
+    { screen: 'profile', label: t('tab.profile') },
   ];
   return <View style={styles.tab}>{nav.map((item) => <Pressable key={item.screen} onPress={() => setScreen(item.screen)} style={styles.tabItem}><Ionicons name={iconFor(item.screen)} size={22} color={active === item.screen ? '#d4af37' : 'rgba(255,255,255,0.35)'} /><Text style={[styles.tabText, active === item.screen && styles.tabActive]}>{item.label}</Text></Pressable>)}</View>;
 }
