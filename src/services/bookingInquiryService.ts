@@ -1,4 +1,4 @@
-import { addDoc, collection, getDocs, orderBy, query, serverTimestamp } from 'firebase/firestore';
+import { addDoc, collection, doc, getDocs, orderBy, query, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { firebaseDb } from './firebase';
 import { ADMIN_STORE_CHANGED_EVENT, readAdminData, writeAdminData } from './adminStore';
 
@@ -111,6 +111,37 @@ export async function listBookingInquiries(): Promise<BookingInquiry[]> {
   }
 
   return readAdminData<BookingInquiry[]>(LOCAL_INQUIRY_KEY, []);
+}
+
+export async function updateBookingInquiryStatus(id: string, status: BookingInquiryStatus): Promise<void> {
+  if (getInquiryBackendMode() === 'firebase') {
+    await updateDoc(doc(firebaseDb, 'booking_inquiries', id), {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+    notifyInquiryChanged();
+    return;
+  }
+
+  const current = readAdminData<BookingInquiry[]>(LOCAL_INQUIRY_KEY, []);
+  const now = new Date().toISOString();
+  const next = current.map((item) => item.id === id ? { ...item, status, updatedAt: now } : item);
+  writeAdminData(LOCAL_INQUIRY_KEY, next);
+  notifyInquiryChanged();
+}
+
+export async function seedDemoBookingInquiry(): Promise<BookingInquiry> {
+  return submitBookingInquiry({
+    customerName: 'Demo Guest',
+    phone: '+94770000000',
+    email: 'guest@example.com',
+    message: 'Interested in a 7-day luxury Sri Lanka tour with private vehicle, beach stay, and hill country route.',
+    source: 'general',
+    preferredDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+    guestCount: 2,
+    budget: 'USD 1,500 - 2,500',
+    itemTitle: 'Luxury Sri Lanka Tour',
+  });
 }
 
 export function getBookingInquiryBackendMode() {
