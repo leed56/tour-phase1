@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { TourPackage } from '../types';
+import { draftItem, getPublishBadge, hideItem, publishItem, toggleFeatured } from '../services/adminPublish';
 import { adminRepository } from '../services/adminRepository';
 import AdminImageUpload from './AdminImageUpload';
 
@@ -30,9 +31,14 @@ export default function AdminPackageManager() {
     await adminRepository.savePackages(next);
   };
 
+  const updatePackage = (id: string, updater: (item: TourPackage) => TourPackage) => {
+    void saveItems(items.map((item) => (item.id === id ? updater(item) : item)));
+  };
+
   const submitPackage = () => {
     if (!title.trim()) return;
 
+    const existing = editingId ? items.find((item) => item.id === editingId) : undefined;
     const item: TourPackage = {
       id: editingId || `package-${Date.now()}`,
       title,
@@ -48,6 +54,8 @@ export default function AdminPackageManager() {
       hotelClass: '4-star / 5-star',
       vehicleType: 'Private chauffeur vehicle',
       mealPlan: 'Breakfast included',
+      status: existing?.status || 'draft',
+      featured: existing?.featured || false,
     };
 
     if (editingId) {
@@ -77,7 +85,7 @@ export default function AdminPackageManager() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="serif-heading text-2xl font-bold text-white">Package Manager</h2>
-          <p className="mt-2 text-sm text-white/50">Manage tour packages, prices, images, durations, and itinerary presets.</p>
+          <p className="mt-2 text-sm text-white/50">Manage tour packages, prices, images, durations, publish status, and featured routes.</p>
         </div>
         {editingId && <span className="rounded-full bg-gold/15 px-3 py-1 text-xs font-semibold text-gold">Editing</span>}
       </div>
@@ -99,21 +107,36 @@ export default function AdminPackageManager() {
       </div>
 
       <div className="mt-5 space-y-3">
-        {items.map((item) => (
-          <div key={item.id} className="flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/5 p-4">
-            <div className="flex min-w-0 items-center gap-3">
-              <img src={item.image} alt={item.title} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
-              <div className="min-w-0">
-                <p className="truncate font-semibold text-white">{item.title}</p>
-                <p className="text-xs text-white/50">{item.category} · {item.days} · From ${item.priceFrom}</p>
+        {items.map((item) => {
+          const badge = getPublishBadge(item.status);
+          return (
+            <div key={item.id} className="rounded-2xl border border-white/10 bg-white/5 p-4">
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex min-w-0 items-center gap-3">
+                  <img src={item.image} alt={item.title} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="truncate font-semibold text-white">{item.title}</p>
+                      <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badge.className}`}>{badge.label}</span>
+                      {item.featured && <span className="rounded-full border border-gold/30 bg-gold/10 px-2 py-0.5 text-[10px] font-semibold text-gold">Featured</span>}
+                    </div>
+                    <p className="text-xs text-white/50">{item.category} · {item.days} · From ${item.priceFrom}</p>
+                  </div>
+                </div>
+                <div className="flex shrink-0 gap-2">
+                  <button onClick={() => beginEdit(item)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">Edit</button>
+                  <button onClick={() => deletePackage(item.id)} className="rounded-xl border border-red-400/30 px-3 py-2 text-xs text-red-300">Delete</button>
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2 border-t border-white/10 pt-3">
+                <button onClick={() => updatePackage(item.id, publishItem)} className="rounded-xl border border-emerald-400/30 px-3 py-2 text-xs text-emerald-200">Publish</button>
+                <button onClick={() => updatePackage(item.id, draftItem)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">Draft</button>
+                <button onClick={() => updatePackage(item.id, hideItem)} className="rounded-xl border border-white/15 px-3 py-2 text-xs text-white/60">Hide</button>
+                <button onClick={() => updatePackage(item.id, toggleFeatured)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">{item.featured ? 'Unfeature' : 'Feature'}</button>
               </div>
             </div>
-            <div className="flex shrink-0 gap-2">
-              <button onClick={() => beginEdit(item)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">Edit</button>
-              <button onClick={() => deletePackage(item.id)} className="rounded-xl border border-red-400/30 px-3 py-2 text-xs text-red-300">Delete</button>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
