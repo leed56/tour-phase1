@@ -1,6 +1,6 @@
 import { collection, getDocs, orderBy, query, where } from 'firebase/firestore';
 import { getFirebaseDb } from './firebase';
-import { PublicInventoryCollection } from './firebaseCollections';
+import type { PublicInventoryCollection } from './firebaseCollections';
 
 export async function getPublishedFirebaseItems<T>(collectionName: PublicInventoryCollection): Promise<T[]> {
   const db = getFirebaseDb();
