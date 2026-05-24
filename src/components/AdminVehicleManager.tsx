@@ -84,7 +84,7 @@ export default function AdminVehicleManager() {
       </div>
 
       <div className="mt-4">
-        <AdminImageUpload label="Vehicle image" value={image} onChange={setImage} />
+        <AdminImageUpload label="Vehicle image" value={image} onChange={setImage} folder="vehicles" />
       </div>
 
       <div className="mt-4 flex flex-wrap gap-3">
