@@ -9,13 +9,14 @@ import { POIScreen } from './src/POIScreen';
 import { loadMobileFavorites, saveMobileFavorites } from './src/MobileStorage';
 import { MobileFavorite, isSaved, toggleSaved } from './src/favorites';
 import { MobileLanguage, MobileTranslationKey, createMobileTranslator, loadMobileLanguage, mobileLanguages, saveMobileLanguage } from './src/mobileI18n';
-import { categoryImages } from './src/poiCatalog';
-import { buildLuxuryRouteSuggestions, getTopPOIsForLuxuryHome } from './src/TravelRecommendation';
+import { getProfileCollectionText, getSavedCountLabel, getSavedGroupTitle } from './src/profileLabels';
+import { getPublicMobileCards, getPublicMobilePOICards } from './src/publicMobileAdapters';
+import { buildLuxuryRouteSuggestions } from './src/TravelRecommendation';
 
 type Stage = 'splash' | 'language' | 'onboarding' | 'login' | 'app';
 type Screen = 'home' | 'destinations' | 'hotels' | 'packages' | 'vehicles' | 'pois' | 'itinerary' | 'feed' | 'map' | 'ai' | 'profile';
 type ItemType = 'destination' | 'hotel' | 'package' | 'vehicle' | 'poi';
-type Item = { id: string; type: ItemType; title: string; subtitle: string; rating: string; image: string };
+type Item = { id: string; type: ItemType; title: string; subtitle: string; rating: string; image: string; status?: 'draft' | 'published' | 'hidden'; featured?: boolean };
 type T = (key: MobileTranslationKey) => string;
 
 const heroImage = 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?q=80&w=1200&auto=format&fit=crop';
@@ -26,19 +27,19 @@ const safariImage = 'https://images.unsplash.com/photo-1549366021-9f761d040a94?q
 const carImage = 'https://images.unsplash.com/photo-1519641471654-76ce0107ad1b?q=80&w=1200&auto=format&fit=crop';
 
 const items: Item[] = [
-  { id: 'sigiriya', type: 'destination', title: 'Sigiriya Sky Palace', subtitle: 'Heritage · Private guide · Sunrise climb', rating: '4.9', image: heroImage },
+  { id: 'sigiriya', type: 'destination', title: 'Sigiriya Sky Palace', subtitle: 'Heritage · Private guide · Sunrise climb', rating: '4.9', image: heroImage, featured: true },
   { id: 'galle-fort', type: 'destination', title: 'Galle Fort Escape', subtitle: 'Boutique lanes · Ocean dining · Sunset walk', rating: '4.9', image: beachImage },
   { id: 'ella-hills', type: 'destination', title: 'Ella Hill Country', subtitle: 'Tea trails · Scenic train · Mountain villas', rating: '4.8', image: villaImage },
   { id: 'yala', type: 'destination', title: 'Yala Safari Edge', subtitle: 'Wildlife · Luxury camp · Private jeep', rating: '4.8', image: safariImage },
-  { id: 'resort', type: 'hotel', title: 'Royal Coast Resort', subtitle: 'Bentota · Private pool villas · From $280', rating: '4.9', image: hotelImage },
+  { id: 'resort', type: 'hotel', title: 'Royal Coast Resort', subtitle: 'Bentota · Private pool villas · From $280', rating: '4.9', image: hotelImage, featured: true },
   { id: 'tea-bungalow', type: 'hotel', title: 'Ceylon Tea Bungalow', subtitle: 'Hatton · Butler service · From $420', rating: '5.0', image: villaImage },
   { id: 'fort-suite', type: 'hotel', title: 'Galle Fort Suite', subtitle: 'Heritage stay · Ocean view · From $240', rating: '4.8', image: beachImage },
   { id: 'safari-lodge', type: 'hotel', title: 'Yala Safari Lodge', subtitle: 'Luxury tented stay · From $310', rating: '4.8', image: safariImage },
-  { id: 'royal7', type: 'package', title: '7-Day Royal Ceylon', subtitle: 'Colombo · Sigiriya · Kandy · Galle', rating: '4.9', image: heroImage },
+  { id: 'royal7', type: 'package', title: '7-Day Royal Ceylon', subtitle: 'Colombo · Sigiriya · Kandy · Galle', rating: '4.9', image: heroImage, featured: true },
   { id: 'safari-coast', type: 'package', title: 'Wildlife & Coast Luxury', subtitle: 'Yala safari · South coast · Chauffeur', rating: '4.8', image: safariImage },
   { id: 'honeymoon', type: 'package', title: 'Honeymoon Island Luxe', subtitle: 'Beach villa · Spa · Private dining', rating: '4.9', image: beachImage },
   { id: 'family-comfort', type: 'package', title: 'Family Island Comfort', subtitle: 'Slow route · Halal-friendly · Private van', rating: '4.9', image: hotelImage },
-  { id: 'alphard', type: 'vehicle', title: 'Toyota Alphard VIP', subtitle: 'Luxury van · 6 seats · Chauffeur', rating: '4.9', image: carImage },
+  { id: 'alphard', type: 'vehicle', title: 'Toyota Alphard VIP', subtitle: 'Luxury van · 6 seats · Chauffeur', rating: '4.9', image: carImage, featured: true },
   { id: 'prado', type: 'vehicle', title: 'Land Cruiser Prado', subtitle: 'Premium SUV · Hill country comfort', rating: '4.8', image: carImage },
   { id: 'hiace', type: 'vehicle', title: 'Luxury HiAce Van', subtitle: 'Family groups · Airport pickup · Long tours', rating: '4.7', image: carImage },
 ];
@@ -92,7 +93,7 @@ export default function App() {
 
   if (stage === 'splash') return <SplashScreen />;
   if (stage === 'language') return <LanguageSelectScreen selected={language} onChoose={(code) => applyLanguage(code, 'onboarding')} t={t} />;
-  if (stage === 'onboarding') return <OnboardingScreen index={slide} onSkip={() => setStage('login')} onNext={() => slide >= 2 ? setStage('login') : setSlide(slide + 1)} t={t} />;
+  if (stage === 'onboarding') return <OnboardingScreen index={slide} language={language} onSkip={() => setStage('login')} onNext={() => slide >= 2 ? setStage('login') : setSlide(slide + 1)} t={t} />;
   if (stage === 'login') return <LoginPreviewScreen onContinue={() => setStage('app')} t={t} />;
 
   return (
@@ -106,7 +107,7 @@ export default function App() {
           ) : screen === 'home' ? (
             <Home setScreen={setScreen} favorites={favorites} onOpen={setSelected} onSave={save} t={t} />
           ) : screen === 'pois' ? (
-            <POIScreen favorites={favorites} onOpen={setSelected} onSave={save} />
+            <POIScreen favorites={favorites} onOpen={setSelected} onSave={save} t={t} />
           ) : screen === 'itinerary' ? (
             <ItineraryPreview favorites={favorites} />
           ) : screen === 'feed' ? (
@@ -118,7 +119,7 @@ export default function App() {
           ) : screen === 'profile' ? (
             <Profile favorites={favorites} language={language} onLanguageChange={applyLanguage} t={t} />
           ) : (
-            <CardList data={items.filter((item) => item.type === typeFor(screen))} favorites={favorites} onOpen={setSelected} onSave={save} />
+            <CardList data={getPublicMobileCards(items).filter((item) => item.type === typeFor(screen))} favorites={favorites} onOpen={setSelected} onSave={save} />
           )}
         </ScrollView>
         {!selected && <Bottom active={screen} setScreen={setScreen} t={t} />}
@@ -170,7 +171,7 @@ function Header({ title }: { title: string }) {
 function Home({ setScreen, favorites, onOpen, onSave, t }: { setScreen: (screen: Screen) => void; favorites: MobileFavorite[]; onOpen: (item: Item) => void; onSave: (item: Item) => void; t: T }) {
   const tiles: Screen[] = ['destinations', 'hotels', 'packages', 'vehicles', 'pois', 'itinerary', 'feed', 'map', 'ai'];
   const route = useMemo(() => buildLuxuryRouteSuggestions(favorites)[0], [favorites]);
-  const topPOIs = useMemo(() => getTopPOIsForLuxuryHome(4).map((poi) => ({ id: poi.id, type: 'poi' as const, title: poi.title, subtitle: `${poi.category} · ${poi.location} · ${poi.luxuryTag}`, rating: poi.rating, image: categoryImages[poi.category] })), []);
+  const topPOIs = useMemo(() => getPublicMobilePOICards(4), []);
 
   return (
     <View>
@@ -224,17 +225,17 @@ function Profile({ favorites, language, onLanguageChange, t }: { favorites: Mobi
   const counts = (['destination', 'hotel', 'package', 'vehicle', 'poi'] as ItemType[]).map((type) => ({ type, count: favorites.filter((item) => item.type === type).length }));
   const grouped = (type: ItemType) => favorites.filter((item) => item.type === type);
   return (
-    <Panel icon="heart" title="Your Collection" text={`${favorites.length} saved luxury picks across POIs, hotels, packages, vehicles and destinations.`}>
-      <View style={styles.summaryRow}>{counts.map((item) => <SummaryPill key={item.type} value={String(item.count)} label={item.type === 'poi' ? 'POIs' : `${item.type}s`} />)}</View>
+    <Panel icon="heart" title={t('profile.collectionTitle')} text={getProfileCollectionText(favorites.length, t)}>
+      <View style={styles.summaryRow}>{counts.map((item) => <SummaryPill key={item.type} value={String(item.count)} label={getSavedCountLabel(item.type)} />)}</View>
       <Text style={styles.savedGroupTitle}>{t('profile.languageTitle')}</Text>
       <View style={styles.languageMiniGrid}>{mobileLanguages.map((item) => <Pressable key={item.code} onPress={() => onLanguageChange(item.code)} style={[styles.languageMini, item.code === language && styles.languageMiniActive]}><Text style={[styles.languageMiniText, item.code === language && styles.languageMiniTextActive]}>{item.nativeName}</Text></Pressable>)}</View>
       {(['poi', 'hotel', 'package', 'vehicle', 'destination'] as ItemType[]).map((type) => grouped(type).length > 0 && (
         <View key={type} style={styles.savedGroup}>
-          <Text style={styles.savedGroupTitle}>{type === 'poi' ? 'Saved POIs' : `Saved ${type}s`}</Text>
+          <Text style={styles.savedGroupTitle}>{getSavedGroupTitle(type, t)}</Text>
           {grouped(type).map((item) => <View key={item.id} style={styles.saved}><Text style={styles.savedTitle}>{item.title}</Text><Text style={styles.savedType}>{item.type}</Text></View>)}
         </View>
       ))}
-      {favorites.length === 0 && <Text style={styles.emptySaved}>Tap the heart on hotels, packages, vehicles or POIs to build a personal Sri Lanka route.</Text>}
+      {favorites.length === 0 && <Text style={styles.emptySaved}>{t('profile.emptySaved')}</Text>}
     </Panel>
   );
 }
