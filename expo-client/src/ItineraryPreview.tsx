@@ -1,9 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 import { MobileFavorite } from './favorites';
+import { MobileLanguage } from './mobileI18n';
+import { getItineraryCopy } from './mobileScreenCopy';
 import { buildLuxuryRouteSuggestions } from './TravelRecommendation';
 
-export function ItineraryPreview({ favorites = [] }: { favorites?: MobileFavorite[] }) {
+export function ItineraryPreview({ favorites = [], language = 'en' }: { favorites?: MobileFavorite[]; language?: MobileLanguage }) {
+  const copy = getItineraryCopy(language);
   const days = [
     ['Day 1', 'Colombo VIP arrival', 'Airport pickup, luxury check-in, sunset dinner'],
     ['Day 2', 'Sigiriya heritage', 'Private guide, sunrise climb, boutique stay'],
@@ -14,23 +17,23 @@ export function ItineraryPreview({ favorites = [] }: { favorites?: MobileFavorit
   return (
     <View style={styles.panel}>
       <Ionicons name="route" size={32} color="#d4af37" />
-      <Text style={styles.title}>AI Luxury Itinerary</Text>
-      <Text style={styles.text}>Preview a premium Sri Lanka route. Later this will connect to Gemini itinerary generation.</Text>
+      <Text style={styles.title}>{copy.title}</Text>
+      <Text style={styles.text}>{copy.text}</Text>
 
-      <Text style={styles.sectionTitle}>Smart route suggestions</Text>
+      <Text style={styles.sectionTitle}>{copy.smartRoutes}</Text>
       {suggestions.map((route) => (
         <View key={route.id} style={styles.routeCard}>
           <View style={styles.routeTop}>
             <Text style={styles.routeTheme}>{route.theme}</Text>
-            <Text style={styles.routeDays}>{route.days} days</Text>
+            <Text style={styles.routeDays}>{route.days} {copy.days}</Text>
           </View>
           <Text style={styles.routeTitle}>{route.title}</Text>
           <Text style={styles.routeText}>{route.subtitle}</Text>
-          <Text style={styles.poiText}>{route.matchingPOIs.length} matched premium POIs</Text>
+          <Text style={styles.poiText}>{route.matchingPOIs.length} {copy.matchedPois}</Text>
         </View>
       ))}
 
-      <Text style={styles.sectionTitle}>Sample day-by-day preview</Text>
+      <Text style={styles.sectionTitle}>{copy.samplePreview}</Text>
       {days.map(([day, title, text]) => (
         <View key={day} style={styles.dayCard}>
           <Text style={styles.day}>{day}</Text>
