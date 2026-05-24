@@ -45,11 +45,11 @@ export default function AppIntegrated() {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const chooseLanguage = (code: AppLanguage) => {
+  const applyLanguage = (code: AppLanguage, nextScreen?: Screen) => {
     setLanguage(code);
     localStorage.setItem(LANGUAGE_STORAGE_KEY, code);
-    setToast(t('toast.languageSelected'));
-    setScreen('onboarding');
+    setToast(createTranslator(code)('toast.languageSelected'));
+    if (nextScreen) setScreen(nextScreen);
   };
 
   const isFav = (id: string, type: FavoriteItem['type']) => favorites.some((item) => item.id === id && item.type === type);
@@ -60,7 +60,7 @@ export default function AppIntegrated() {
   };
 
   if (screen === 'splash') return <Frame><Splash /></Frame>;
-  if (screen === 'language') return <Frame><LanguageSelect selected={language} onChoose={chooseLanguage} t={t} /></Frame>;
+  if (screen === 'language') return <Frame><LanguageSelect selected={language} onChoose={(code) => applyLanguage(code, 'onboarding')} t={t} /></Frame>;
   if (screen === 'onboarding') return <Frame><OnboardingScreen slide={onboardingSlides[onboardingIndex]} index={onboardingIndex} total={onboardingSlides.length} onSkip={() => setScreen('login')} onNext={() => onboardingIndex === onboardingSlides.length - 1 ? setScreen('login') : setOnboardingIndex(onboardingIndex + 1)} t={t} /><PremiumToast message={toast} /></Frame>;
   if (screen === 'login') return <Frame><AuthScreen onSuccess={(message) => { setToast(message); setScreen('home'); }} t={t} /><PremiumToast message={toast} /></Frame>;
 
@@ -78,7 +78,7 @@ export default function AppIntegrated() {
       {screen === 'vehicles' && <VehicleRentalScreen onBack={() => setScreen('home')} />}
       {screen === 'map' && <SriLankaMapScreen onBack={() => setScreen('home')} />}
       {screen === 'feed' && <CrowdFeedScreen onBack={() => setScreen('home')} />}
-      {screen === 'profile' && <ProfileScreen favorites={favorites} />}
+      {screen === 'profile' && <ProfileScreen favorites={favorites} language={language} onLanguageChange={(code) => applyLanguage(code)} t={t} />}
       <Bottom active={screen} onNavigate={setScreen} />
       <PremiumToast message={toast} />
     </Frame>
