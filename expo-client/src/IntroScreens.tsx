@@ -1,0 +1,80 @@
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+export function SplashScreen() {
+  return (
+    <LinearGradient colors={['#050403', '#120f08', '#000000']} style={styles.full}>
+      <View style={styles.aura} />
+      <View style={styles.logoRing}>
+        <Text style={styles.logo}>🦁</Text>
+      </View>
+      <Text style={styles.eyebrow}>Ceylon Royal Travels</Text>
+      <Text style={styles.splashTitle}>SRI LANKA</Text>
+      <Text style={styles.splashSub}>Luxury journeys, private comfort</Text>
+    </LinearGradient>
+  );
+}
+
+const slides = [
+  { icon: 'diamond', title: 'Luxury Sri Lanka', text: 'Explore handpicked hotels, destinations, vehicles and curated routes.' },
+  { icon: 'car-sport', title: 'Private Chauffeur', text: 'Plan comfortable family, VIP, business and holiday journeys.' },
+  { icon: 'sparkles', title: 'AI Concierge', text: 'Ask for premium routes, beach stays, hill country and safari plans.' },
+] as const;
+
+export function OnboardingScreen({ index, onNext, onSkip }: { index: number; onNext: () => void; onSkip: () => void }) {
+  const slide = slides[index];
+  return (
+    <View style={styles.fullPadded}>
+      <Pressable onPress={onSkip} style={styles.skipButton}><Text style={styles.skipText}>Skip</Text></Pressable>
+      <View style={styles.onboardIcon}><Ionicons name={slide.icon} size={42} color="#d4af37" /></View>
+      <Text style={styles.eyebrow}>Premium Travel App</Text>
+      <Text style={styles.onboardTitle}>{slide.title}</Text>
+      <Text style={styles.onboardText}>{slide.text}</Text>
+      <View style={styles.dots}>{slides.map((_, i) => <View key={i} style={[styles.dot, i === index && styles.dotActive]} />)}</View>
+      <Pressable onPress={onNext} style={styles.goldButton}><Text style={styles.goldText}>{index === slides.length - 1 ? 'Start Journey' : 'Next'}</Text></Pressable>
+    </View>
+  );
+}
+
+export function LoginPreviewScreen({ onContinue }: { onContinue: () => void }) {
+  return (
+    <View style={styles.fullPadded}>
+      <View style={styles.logoRingSmall}><Text style={styles.logoSmall}>🦁</Text></View>
+      <Text style={styles.eyebrow}>Welcome Back</Text>
+      <Text style={styles.onboardTitle}>Your royal travel companion</Text>
+      <Text style={styles.onboardText}>Preview as guest now. Later we can connect Firebase login, saved trips and booking history.</Text>
+      <View style={styles.loginCard}>
+        <Text style={styles.loginLabel}>Demo access</Text>
+        <Text style={styles.loginValue}>guest@ceylonroyaltravels.com</Text>
+      </View>
+      <Pressable onPress={onContinue} style={styles.goldButton}><Text style={styles.goldText}>Continue as Guest</Text></Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  full: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#050403' },
+  fullPadded: { flex: 1, backgroundColor: '#080705', padding: 26, justifyContent: 'center' },
+  aura: { position: 'absolute', width: 310, height: 310, borderRadius: 155, backgroundColor: 'rgba(212,175,55,0.14)', top: 130 },
+  logoRing: { width: 126, height: 126, borderRadius: 63, borderWidth: 1, borderColor: 'rgba(212,175,55,0.45)', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(212,175,55,0.10)' },
+  logo: { fontSize: 58 },
+  logoRingSmall: { width: 82, height: 82, borderRadius: 41, borderWidth: 1, borderColor: 'rgba(212,175,55,0.38)', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(212,175,55,0.10)', marginBottom: 28 },
+  logoSmall: { fontSize: 38 },
+  eyebrow: { color: '#d4af37', fontSize: 11, textTransform: 'uppercase', letterSpacing: 3, marginTop: 24, fontWeight: '800' },
+  splashTitle: { color: '#fff', fontSize: 48, fontWeight: '900', marginTop: 12, letterSpacing: 4 },
+  splashSub: { color: 'rgba(255,255,255,0.55)', fontSize: 14, marginTop: 10 },
+  skipButton: { position: 'absolute', right: 24, top: 56, padding: 10 },
+  skipText: { color: 'rgba(255,255,255,0.55)', fontWeight: '700' },
+  onboardIcon: { width: 96, height: 96, borderRadius: 48, borderWidth: 1, borderColor: 'rgba(212,175,55,0.30)', backgroundColor: 'rgba(255,255,255,0.055)', alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+  onboardTitle: { color: '#fff', fontSize: 38, lineHeight: 44, fontWeight: '900', marginTop: 14 },
+  onboardText: { color: 'rgba(255,255,255,0.62)', fontSize: 15, lineHeight: 24, marginTop: 16 },
+  dots: { flexDirection: 'row', gap: 8, marginTop: 34 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.20)' },
+  dotActive: { width: 26, backgroundColor: '#d4af37' },
+  goldButton: { marginTop: 34, borderRadius: 20, backgroundColor: '#d4af37', paddingVertical: 16, alignItems: 'center' },
+  goldText: { color: '#090805', fontWeight: '900', fontSize: 15 },
+  loginCard: { marginTop: 28, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', padding: 18 },
+  loginLabel: { color: '#d4af37', fontSize: 11, textTransform: 'uppercase', letterSpacing: 2, fontWeight: '800' },
+  loginValue: { color: '#fff', marginTop: 8, fontWeight: '800' },
+});
