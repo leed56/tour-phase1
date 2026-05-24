@@ -1,10 +1,18 @@
 import { useEffect, useState } from 'react';
 import { POI } from '../data/poiData';
+import { PublishStatus } from '../types';
+import { draftItem, getPublishBadge, hideItem, publishItem, toggleFeatured } from '../services/adminPublish';
 import { adminRepository } from '../services/adminRepository';
 import AdminImageUpload from './AdminImageUpload';
 
+type AdminPOI = POI & {
+  status?: PublishStatus;
+  featured?: boolean;
+  updatedAt?: string;
+};
+
 export default function AdminPOIManager() {
-  const [items, setItems] = useState<POI[]>([]);
+  const [items, setItems] = useState<AdminPOI[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [region, setRegion] = useState('');
@@ -13,7 +21,7 @@ export default function AdminPOIManager() {
   const [image, setImage] = useState('');
 
   useEffect(() => {
-    adminRepository.getPOIs().then(setItems);
+    adminRepository.getPOIs().then((data) => setItems(data as AdminPOI[]));
   }, []);
 
   const resetForm = () => {
@@ -25,15 +33,20 @@ export default function AdminPOIManager() {
     setImage('');
   };
 
-  const saveItems = async (next: POI[]) => {
+  const saveItems = async (next: AdminPOI[]) => {
     setItems(next);
-    await adminRepository.savePOIs(next);
+    await adminRepository.savePOIs(next as POI[]);
+  };
+
+  const updatePOI = (id: string, updater: (item: AdminPOI) => AdminPOI) => {
+    void saveItems(items.map((item) => (item.id === id ? updater(item) : item)));
   };
 
   const submitPOI = () => {
     if (!name.trim()) return;
+    const existing = editingId ? items.find((item) => item.id === editingId) : undefined;
 
-    const poi: POI = {
+    const poi: AdminPOI = {
       id: editingId || `poi-${Date.now()}`,
       name,
       region: region || 'Sri Lanka',
@@ -45,6 +58,8 @@ export default function AdminPOIManager() {
       imageCredit: 'Admin uploaded / linked image',
       shortDescription: 'Admin-managed premium point of interest.',
       tags: ['Premium', 'Admin', 'POI'],
+      status: existing?.status || 'draft',
+      featured: existing?.featured || false,
     };
 
     if (editingId) {
@@ -55,7 +70,7 @@ export default function AdminPOIManager() {
     resetForm();
   };
 
-  const beginEdit = (poi: POI) => {
+  const beginEdit = (poi: AdminPOI) => {
     setEditingId(poi.id);
     setName(poi.name);
     setRegion(poi.region);
@@ -74,7 +89,7 @@ export default function AdminPOIManager() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="serif-heading text-2xl font-bold text-white">POI Manager</h2>
-          <p className="mt-2 text-sm text-white/50">Manage premium places, exact images, crowd data, and map locations.</p>
+          <p className="mt-2 text-sm text-white/50">Manage premium places, exact images, crowd data, publish status, and map locations.</p>
         </div>
         {editingId && <span className="rounded-full bg-gold/15 px-3 py-1 text-xs font-semibold text-gold">Editing</span>}
       </div>
@@ -100,21 +115,36 @@ export default function AdminPOIManager() {
       </div>
 
       <div className="mt-5 space-y-3">
-        {items.map((poi) => (
-          <div key={poi.id} className="flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/5 p-4">
-            <div className="flex min-w-0 items-center gap-3">
-              <img src={poi.image} alt={poi.name} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
-              <div className="min-w-0">
-                <p className="truncate font-semibold text-white">{poi.name}</p>
-                <p className="text-xs text-white/50">{poi.region} · {poi.category} · Crowd {poi.crowdLevel}</p>
+        {items.map((poi) => {
+          const badge = getPublishBadge(poi.status);
+          return (
+            <div key={poi.id} className="rounded-2xl border border-white/10 bg-white/5 p-4">
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex min-w-0 items-center gap-3">
+                  <img src={poi.image} alt={poi.name} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="truncate font-semibold text-white">{poi.name}</p>
+                      <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badge.className}`}>{badge.label}</span>
+                      {poi.featured && <span className="rounded-full border border-gold/30 bg-gold/10 px-2 py-0.5 text-[10px] font-semibold text-gold">Featured</span>}
+                    </div>
+                    <p className="text-xs text-white/50">{poi.region} · {poi.category} · Crowd {poi.crowdLevel}</p>
+                  </div>
+                </div>
+                <div className="flex shrink-0 gap-2">
+                  <button onClick={() => beginEdit(poi)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">Edit</button>
+                  <button onClick={() => deletePOI(poi.id)} className="rounded-xl border border-red-400/30 px-3 py-2 text-xs text-red-300">Delete</button>
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2 border-t border-white/10 pt-3">
+                <button onClick={() => updatePOI(poi.id, publishItem)} className="rounded-xl border border-emerald-400/30 px-3 py-2 text-xs text-emerald-200">Publish</button>
+                <button onClick={() => updatePOI(poi.id, draftItem)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">Draft</button>
+                <button onClick={() => updatePOI(poi.id, hideItem)} className="rounded-xl border border-white/15 px-3 py-2 text-xs text-white/60">Hide</button>
+                <button onClick={() => updatePOI(poi.id, toggleFeatured)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">{poi.featured ? 'Unfeature' : 'Feature'}</button>
               </div>
             </div>
-            <div className="flex shrink-0 gap-2">
-              <button onClick={() => beginEdit(poi)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">Edit</button>
-              <button onClick={() => deletePOI(poi.id)} className="rounded-xl border border-red-400/30 px-3 py-2 text-xs text-red-300">Delete</button>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
