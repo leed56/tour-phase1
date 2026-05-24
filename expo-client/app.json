@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "Ceylon Royal Travels",
+    "slug": "ceylon-royal-travels",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "scheme": "ceylonroyaltravels",
+    "platforms": ["ios", "android", "web"],
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.ceylonroyaltravels.mobile"
+    },
+    "android": {
+      "package": "com.ceylonroyaltravels.mobile"
+    },
+    "extra": {
+      "appType": "tourism-mobile-client"
+    }
+  }
+}
