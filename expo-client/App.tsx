@@ -15,7 +15,7 @@ import { loadFirebaseMobileInventory } from './src/mobileFirebaseContent';
 import { MobileLanguage, MobileTranslationKey, createMobileTranslator, loadMobileLanguage, mobileLanguages, saveMobileLanguage } from './src/mobileI18n';
 import { getFeedCopy, getMapCopy } from './src/mobileScreenCopy';
 import { getProfileCollectionText, getSavedCountLabel, getSavedGroupTitle } from './src/profileLabels';
-import { getPublicMobileCards, getPublicMobilePOICards } from './src/publicMobileAdapters';
+import { getPublicMobileCards, getPublicMobilePOICards, type MobileCardItem } from './src/publicMobileAdapters';
 import { buildLuxuryRouteSuggestions } from './src/TravelRecommendation';
 
 type Stage = 'splash' | 'language' | 'onboarding' | 'login' | 'app';
@@ -65,6 +65,7 @@ export default function App() {
   const [selected, setSelected] = useState<Item | null>(null);
   const [favorites, setFavorites] = useState<MobileFavorite[]>([]);
   const [remoteCards, setRemoteCards] = useState<Item[]>([]);
+  const [remotePois, setRemotePois] = useState<MobileCardItem[]>([]);
   const favoritesLoaded = useRef(false);
   const mapCopy = useMemo(() => getMapCopy(language), [language]);
   const publicCards = useMemo(() => mergeRemoteCards(getPublicMobileCards(items), remoteCards), [remoteCards]);
@@ -86,6 +87,7 @@ export default function App() {
           .filter((item) => item.title)
           .map((item) => ({ ...item, type: item.type as ItemType }));
         setRemoteCards(loadedCards as Item[]);
+        setRemotePois(inventory.pois.filter((item) => item.title));
       })
       .catch((error) => {
         console.warn('Using local Expo inventory fallback', error);
@@ -138,7 +140,7 @@ export default function App() {
           ) : screen === 'home' ? (
             <Home setScreen={setScreen} favorites={favorites} onOpen={setSelected} onSave={save} t={t} />
           ) : screen === 'pois' ? (
-            <POIScreen favorites={favorites} onOpen={setSelected} onSave={save} t={t} />
+            <POIScreen favorites={favorites} onOpen={setSelected} onSave={save} t={t} extraPOIs={remotePois} />
           ) : screen === 'itinerary' ? (
             <ItineraryGeneratorPreview favorites={favorites} language={language} />
           ) : screen === 'feed' ? (
