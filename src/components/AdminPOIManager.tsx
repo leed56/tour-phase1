@@ -1,16 +1,20 @@
-import { useState } from 'react';
-import { premiumPOIs, POI } from '../data/poiData';
-import { adminStoreKeys, readAdminData, writeAdminData } from '../services/adminStore';
+import { useEffect, useState } from 'react';
+import { POI } from '../data/poiData';
+import { adminRepository } from '../services/adminRepository';
 import AdminImageUpload from './AdminImageUpload';
 
 export default function AdminPOIManager() {
-  const [items, setItems] = useState<POI[]>(() => readAdminData(adminStoreKeys.pois, premiumPOIs));
+  const [items, setItems] = useState<POI[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [region, setRegion] = useState('');
   const [category, setCategory] = useState<POI['category']>('Heritage');
   const [crowdLevel, setCrowdLevel] = useState<POI['crowdLevel']>('Medium');
   const [image, setImage] = useState('');
+
+  useEffect(() => {
+    adminRepository.getPOIs().then(setItems);
+  }, []);
 
   const resetForm = () => {
     setEditingId(null);
@@ -21,9 +25,9 @@ export default function AdminPOIManager() {
     setImage('');
   };
 
-  const saveItems = (next: POI[]) => {
+  const saveItems = async (next: POI[]) => {
     setItems(next);
-    writeAdminData(adminStoreKeys.pois, next);
+    await adminRepository.savePOIs(next);
   };
 
   const submitPOI = () => {
@@ -44,9 +48,9 @@ export default function AdminPOIManager() {
     };
 
     if (editingId) {
-      saveItems(items.map((item) => (item.id === editingId ? { ...item, ...poi } : item)));
+      void saveItems(items.map((item) => (item.id === editingId ? { ...item, ...poi } : item)));
     } else {
-      saveItems([poi, ...items]);
+      void saveItems([poi, ...items]);
     }
     resetForm();
   };
@@ -61,7 +65,7 @@ export default function AdminPOIManager() {
   };
 
   const deletePOI = (id: string) => {
-    saveItems(items.filter((item) => item.id !== id));
+    void saveItems(items.filter((item) => item.id !== id));
     if (editingId === id) resetForm();
   };
 
