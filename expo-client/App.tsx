@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ImageBackground, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LoginPreviewScreen, OnboardingScreen, SplashScreen } from './src/IntroScreens';
 import { ItineraryPreview } from './src/ItineraryPreview';
@@ -140,7 +140,7 @@ function Profile({ favorites }: { favorites: MobileFavorite[] }) {
   return <Panel icon="heart" title="Your Collection" text={`${favorites.length} saved luxury picks.`}>{favorites.map((item) => <View key={item.id} style={styles.saved}><Text style={styles.savedTitle}>{item.title}</Text><Text style={styles.savedType}>{item.type}</Text></View>)}</Panel>;
 }
 
-function Panel({ icon, title, text, children }: { icon: keyof typeof Ionicons.glyphMap; title: string; text: string; children?: React.ReactNode }) {
+function Panel({ icon, title, text, children }: { icon: keyof typeof Ionicons.glyphMap; title: string; text: string; children?: ReactNode }) {
   return <View style={styles.panel}><Ionicons name={icon} size={32} color="#d4af37" /><Text style={styles.panelTitle}>{title}</Text><Text style={styles.panelText}>{text}</Text>{children}</View>;
 }
 
