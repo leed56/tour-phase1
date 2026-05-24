@@ -1,6 +1,6 @@
 import { Destination, Hotel, TourPackage } from '../types';
 import { destinations as defaultDestinations, hotels as defaultHotels, tourPackages as defaultPackages } from '../data/premiumContent';
-import { adminRepository } from './adminRepository';
+import { getPublicHotelListings, getPublicPackageListings } from './publicContentRepository';
 
 export interface AppContent {
   destinations: Destination[];
@@ -10,8 +10,8 @@ export interface AppContent {
 
 export async function loadAppContent(): Promise<AppContent> {
   const [hotels, packages] = await Promise.all([
-    adminRepository.getHotels(),
-    adminRepository.getPackages(),
+    getPublicHotelListings(),
+    getPublicPackageListings(),
   ]);
 
   return {
