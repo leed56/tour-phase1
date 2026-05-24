@@ -12,14 +12,38 @@ type Screen = 'home' | 'destinations' | 'hotels' | 'packages' | 'vehicles' | 'po
 type ItemType = 'destination' | 'hotel' | 'package' | 'vehicle' | 'poi';
 type Item = { id: string; type: ItemType; title: string; subtitle: string; rating: string; image: string };
 
-const image = 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?q=80&w=1200&auto=format&fit=crop';
+const heroImage = 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?q=80&w=1200&auto=format&fit=crop';
+const beachImage = 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?q=80&w=1200&auto=format&fit=crop';
+const hotelImage = 'https://images.unsplash.com/photo-1566073771259-6a8506099945?q=80&w=1200&auto=format&fit=crop';
+const villaImage = 'https://images.unsplash.com/photo-1571896349842-33c89424de2d?q=80&w=1200&auto=format&fit=crop';
+const safariImage = 'https://images.unsplash.com/photo-1549366021-9f761d040a94?q=80&w=1200&auto=format&fit=crop';
+const carImage = 'https://images.unsplash.com/photo-1519641471654-76ce0107ad1b?q=80&w=1200&auto=format&fit=crop';
+
 const items: Item[] = [
-  { id: 'sigiriya', type: 'destination', title: 'Sigiriya Sky Palace', subtitle: 'Heritage · Private guide · Sunrise climb', rating: '4.9', image },
-  { id: 'resort', type: 'hotel', title: 'Royal Coast Resort', subtitle: 'Bentota · Private pool villas · From $280', rating: '4.9', image },
-  { id: 'royal7', type: 'package', title: '7-Day Royal Ceylon', subtitle: 'Colombo · Sigiriya · Kandy · Galle', rating: '4.9', image },
-  { id: 'alphard', type: 'vehicle', title: 'Toyota Alphard VIP', subtitle: 'Luxury van · 6 seats · Chauffeur', rating: '4.9', image },
-  { id: 'temple-tooth', type: 'poi', title: 'Temple of the Tooth', subtitle: 'Kandy · Sacred heritage POI · Guided visit', rating: '4.9', image },
-  { id: 'nine-arch', type: 'poi', title: 'Nine Arch Bridge', subtitle: 'Ella · Scenic viewpoint · Photo stop', rating: '4.8', image },
+  { id: 'sigiriya', type: 'destination', title: 'Sigiriya Sky Palace', subtitle: 'Heritage · Private guide · Sunrise climb', rating: '4.9', image: heroImage },
+  { id: 'galle-fort', type: 'destination', title: 'Galle Fort Escape', subtitle: 'Boutique lanes · Ocean dining · Sunset walk', rating: '4.9', image: beachImage },
+  { id: 'ella-hills', type: 'destination', title: 'Ella Hill Country', subtitle: 'Tea trails · Scenic train · Mountain villas', rating: '4.8', image: villaImage },
+  { id: 'yala', type: 'destination', title: 'Yala Safari Edge', subtitle: 'Wildlife · Luxury camp · Private jeep', rating: '4.8', image: safariImage },
+
+  { id: 'resort', type: 'hotel', title: 'Royal Coast Resort', subtitle: 'Bentota · Private pool villas · From $280', rating: '4.9', image: hotelImage },
+  { id: 'tea-bungalow', type: 'hotel', title: 'Ceylon Tea Bungalow', subtitle: 'Hatton · Butler service · From $420', rating: '5.0', image: villaImage },
+  { id: 'fort-suite', type: 'hotel', title: 'Galle Fort Suite', subtitle: 'Heritage stay · Ocean view · From $240', rating: '4.8', image: beachImage },
+  { id: 'safari-lodge', type: 'hotel', title: 'Yala Safari Lodge', subtitle: 'Luxury tented stay · From $310', rating: '4.8', image: safariImage },
+
+  { id: 'royal7', type: 'package', title: '7-Day Royal Ceylon', subtitle: 'Colombo · Sigiriya · Kandy · Galle', rating: '4.9', image: heroImage },
+  { id: 'safari-coast', type: 'package', title: 'Wildlife & Coast Luxury', subtitle: 'Yala safari · South coast · Chauffeur', rating: '4.8', image: safariImage },
+  { id: 'honeymoon', type: 'package', title: 'Honeymoon Island Luxe', subtitle: 'Beach villa · Spa · Private dining', rating: '4.9', image: beachImage },
+  { id: 'family-comfort', type: 'package', title: 'Family Island Comfort', subtitle: 'Slow route · Halal-friendly · Private van', rating: '4.9', image: hotelImage },
+
+  { id: 'alphard', type: 'vehicle', title: 'Toyota Alphard VIP', subtitle: 'Luxury van · 6 seats · Chauffeur', rating: '4.9', image: carImage },
+  { id: 'prado', type: 'vehicle', title: 'Land Cruiser Prado', subtitle: 'Premium SUV · Hill country comfort', rating: '4.8', image: carImage },
+  { id: 'hiace', type: 'vehicle', title: 'Luxury HiAce Van', subtitle: 'Family groups · Airport pickup · Long tours', rating: '4.7', image: carImage },
+
+  { id: 'temple-tooth', type: 'poi', title: 'Temple of the Tooth', subtitle: 'Kandy · Sacred heritage POI · Guided visit', rating: '4.9', image: heroImage },
+  { id: 'nine-arch', type: 'poi', title: 'Nine Arch Bridge', subtitle: 'Ella · Scenic viewpoint · Photo stop', rating: '4.8', image: villaImage },
+  { id: 'galle-lighthouse', type: 'poi', title: 'Galle Lighthouse', subtitle: 'Fort walk · Ocean photos · Sunset point', rating: '4.8', image: beachImage },
+  { id: 'yala-gate', type: 'poi', title: 'Yala Safari Gate', subtitle: 'Wildlife route · Leopard zone · Morning safari', rating: '4.7', image: safariImage },
+  { id: 'bentota-beach', type: 'poi', title: 'Bentota Golden Beach', subtitle: 'Beach escape · Watersports · Villa access', rating: '4.8', image: beachImage },
 ];
 
 export default function App() {
@@ -75,7 +99,7 @@ function titleFor(s: Screen) { return s === 'home' ? 'Plan your royal Sri Lanka 
 function typeFor(s: Screen): ItemType { return s === 'destinations' ? 'destination' : s === 'hotels' ? 'hotel' : s === 'packages' ? 'package' : s === 'vehicles' ? 'vehicle' : 'poi'; }
 
 function Header({ title }: { title: string }) { return <View style={styles.header}><View style={{ flex: 1 }}><Text style={styles.kicker}>Ceylon Royal Travels</Text><Text style={styles.title}>{title}</Text></View><Text style={styles.logo}>🦁</Text></View>; }
-function Home({ setScreen }: { setScreen: (s: Screen) => void }) { const tiles: Screen[] = ['destinations', 'hotels', 'packages', 'vehicles', 'pois', 'itinerary', 'feed', 'map', 'ai']; return <View><ImageBackground source={{ uri: image }} style={styles.hero} imageStyle={styles.heroImg}><View style={styles.dark} /><View style={styles.heroText}><Text style={styles.goldSmall}>Sri Lanka luxury super app</Text><Text style={styles.heroTitle}>Private journeys, royal comfort</Text><Pressable onPress={() => setScreen('packages')} style={styles.goldBtn}><Text style={styles.goldBtnText}>Explore premium trips</Text></Pressable></View></ImageBackground><View style={styles.grid}>{tiles.map((s) => <Pressable key={s} style={styles.tile} onPress={() => setScreen(s)}><Ionicons name={iconFor(s)} color="#d4af37" size={27} /><Text style={styles.tileText}>{titleFor(s).replace('Luxury ', '').replace('Handpicked ', '')}</Text></Pressable>)}</View></View>; }
+function Home({ setScreen }: { setScreen: (s: Screen) => void }) { const tiles: Screen[] = ['destinations', 'hotels', 'packages', 'vehicles', 'pois', 'itinerary', 'feed', 'map', 'ai']; return <View><ImageBackground source={{ uri: heroImage }} style={styles.hero} imageStyle={styles.heroImg}><View style={styles.dark} /><View style={styles.heroText}><Text style={styles.goldSmall}>Sri Lanka luxury super app</Text><Text style={styles.heroTitle}>Private journeys, royal comfort</Text><Pressable onPress={() => setScreen('packages')} style={styles.goldBtn}><Text style={styles.goldBtnText}>Explore premium trips</Text></Pressable></View></ImageBackground><View style={styles.grid}>{tiles.map((s) => <Pressable key={s} style={styles.tile} onPress={() => setScreen(s)}><Ionicons name={iconFor(s)} color="#d4af37" size={27} /><Text style={styles.tileText}>{titleFor(s).replace('Luxury ', '').replace('Handpicked ', '')}</Text></Pressable>)}</View></View>; }
 function iconFor(s: Screen): keyof typeof Ionicons.glyphMap { return s === 'hotels' ? 'bed' : s === 'packages' ? 'briefcase' : s === 'vehicles' ? 'car-sport' : s === 'pois' ? 'location' : s === 'itinerary' ? 'route' : s === 'feed' ? 'radio' : s === 'map' ? 'map' : s === 'ai' ? 'chatbubbles' : 'compass'; }
 function CardList({ data, favorites, onOpen, onSave }: { data: Item[]; favorites: MobileFavorite[]; onOpen: (i: Item) => void; onSave: (i: Item) => void }) { return <View style={styles.cards}>{data.map((item) => <Pressable key={item.id} style={styles.card} onPress={() => onOpen(item)}><ImageBackground source={{ uri: item.image }} style={styles.cardImg} imageStyle={styles.cardImgRadius}><View style={styles.dark} /><Pressable style={styles.heart} onPress={() => onSave(item)}><Ionicons name="heart" size={18} color={isSaved(favorites, item.id) ? '#d4af37' : '#fff'} /></Pressable><View style={styles.rating}><Text style={styles.ratingText}>{item.rating} ★</Text></View></ImageBackground><View style={styles.cardBody}><Text style={styles.cardTitle}>{item.title}</Text><Text style={styles.cardSub}>{item.subtitle}</Text><Text style={styles.hint}>Tap to view premium detail</Text></View></Pressable>)}</View>; }
 function Profile({ favorites }: { favorites: MobileFavorite[] }) { return <Panel icon="heart" title="Your Collection" text={`${favorites.length} saved luxury picks.`}>{favorites.map((f) => <View key={f.id} style={styles.saved}><Text style={styles.savedTitle}>{f.title}</Text><Text style={styles.savedType}>{f.type}</Text></View>)}</Panel>; }
