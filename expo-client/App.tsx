@@ -5,10 +5,13 @@ import { ImageBackground, Pressable, SafeAreaView, ScrollView, StyleSheet, Text,
 import { LanguageSelectScreen, LoginPreviewScreen, OnboardingScreen, SplashScreen } from './src/IntroScreens';
 import { ItineraryPreview } from './src/ItineraryPreview';
 import { MobileDetail } from './src/MobileDetail';
+import { MobileSkeletonList } from './src/MobileSkeleton';
 import { POIScreen } from './src/POIScreen';
 import { loadMobileFavorites, saveMobileFavorites } from './src/MobileStorage';
 import { MobileFavorite, isSaved, toggleSaved } from './src/favorites';
+import { getSafeImageUri } from './src/mobileImages';
 import { MobileLanguage, MobileTranslationKey, createMobileTranslator, loadMobileLanguage, mobileLanguages, saveMobileLanguage } from './src/mobileI18n';
+import { getAICopy, getFeedCopy, getMapCopy } from './src/mobileScreenCopy';
 import { getProfileCollectionText, getSavedCountLabel, getSavedGroupTitle } from './src/profileLabels';
 import { getPublicMobileCards, getPublicMobilePOICards } from './src/publicMobileAdapters';
 import { buildLuxuryRouteSuggestions } from './src/TravelRecommendation';
@@ -53,6 +56,8 @@ export default function App() {
   const [selected, setSelected] = useState<Item | null>(null);
   const [favorites, setFavorites] = useState<MobileFavorite[]>([]);
   const favoritesLoaded = useRef(false);
+  const mapCopy = useMemo(() => getMapCopy(language), [language]);
+  const aiCopy = useMemo(() => getAICopy(language), [language]);
 
   useEffect(() => {
     let active = true;
@@ -109,13 +114,13 @@ export default function App() {
           ) : screen === 'pois' ? (
             <POIScreen favorites={favorites} onOpen={setSelected} onSave={save} t={t} />
           ) : screen === 'itinerary' ? (
-            <ItineraryPreview favorites={favorites} />
+            <ItineraryPreview favorites={favorites} language={language} />
           ) : screen === 'feed' ? (
-            <CrowdFeed />
+            <CrowdFeed language={language} />
           ) : screen === 'map' ? (
-            <Panel icon="map" title={t('header.map')} text="Preview Colombo, Sigiriya, Kandy, Ella and Galle as a premium route." />
+            <Panel icon="map" title={mapCopy.title} text={mapCopy.text} />
           ) : screen === 'ai' ? (
-            <Panel icon="sparkles" title={t('header.ai')} text="Ask for beach stays, chauffeur tours, halal routes, safari and hill-country plans." />
+            <Panel icon="sparkles" title={aiCopy.title} text={aiCopy.text} />
           ) : screen === 'profile' ? (
             <Profile favorites={favorites} language={language} onLanguageChange={applyLanguage} t={t} />
           ) : (
@@ -175,7 +180,7 @@ function Home({ setScreen, favorites, onOpen, onSave, t }: { setScreen: (screen:
 
   return (
     <View>
-      <ImageBackground source={{ uri: heroImage }} style={styles.hero} imageStyle={styles.heroImg}>
+      <ImageBackground source={{ uri: getSafeImageUri(heroImage) }} style={styles.hero} imageStyle={styles.heroImg}>
         <View style={styles.dark} />
         <View style={styles.heroText}>
           <Text style={styles.goldSmall}>{t('home.kicker')}</Text>
@@ -218,7 +223,8 @@ function SectionTitle({ title, action, onPress }: { title: string; action?: stri
 }
 
 function CardList({ data, favorites, onOpen, onSave, compact = false }: { data: Item[]; favorites: MobileFavorite[]; onOpen: (item: Item) => void; onSave: (item: Item) => void; compact?: boolean }) {
-  return <View style={styles.cards}>{data.map((item) => <Pressable key={item.id} style={styles.card} onPress={() => onOpen(item)}><ImageBackground source={{ uri: item.image || heroImage }} style={[styles.cardImg, compact && styles.compactImg]} imageStyle={styles.cardImgRadius}><View style={styles.dark} /><Pressable style={styles.heart} onPress={() => onSave(item)}><Ionicons name="heart" size={18} color={isSaved(favorites, item.id) ? '#d4af37' : '#fff'} /></Pressable><View style={styles.rating}><Text style={styles.ratingText}>{item.rating} ★</Text></View></ImageBackground><View style={styles.cardBody}><Text style={styles.cardTitle}>{item.title}</Text><Text style={styles.cardSub}>{item.subtitle}</Text><Text style={styles.hint}>Tap to view premium detail</Text></View></Pressable>)}</View>;
+  if (!data.length) return <MobileSkeletonList count={2} />;
+  return <View style={styles.cards}>{data.map((item) => <Pressable key={item.id} style={styles.card} onPress={() => onOpen(item)}><ImageBackground source={{ uri: getSafeImageUri(item.image) }} style={[styles.cardImg, compact && styles.compactImg]} imageStyle={styles.cardImgRadius}><View style={styles.dark} /><Pressable style={styles.heart} onPress={() => onSave(item)}><Ionicons name="heart" size={18} color={isSaved(favorites, item.id) ? '#d4af37' : '#fff'} /></Pressable><View style={styles.rating}><Text style={styles.ratingText}>{item.rating} ★</Text></View></ImageBackground><View style={styles.cardBody}><Text style={styles.cardTitle}>{item.title}</Text><Text style={styles.cardSub}>{item.subtitle}</Text><Text style={styles.hint}>Tap to view premium detail</Text></View></Pressable>)}</View>;
 }
 
 function Profile({ favorites, language, onLanguageChange, t }: { favorites: MobileFavorite[]; language: MobileLanguage; onLanguageChange: (language: MobileLanguage) => void; t: T }) {
@@ -248,9 +254,9 @@ function Panel({ icon, title, text, children }: { icon: keyof typeof Ionicons.gl
   return <View style={styles.panel}><Ionicons name={icon} size={32} color="#d4af37" /><Text style={styles.panelTitle}>{title}</Text><Text style={styles.panelText}>{text}</Text>{children}</View>;
 }
 
-function CrowdFeed() {
-  const posts = ['Galle Fort sunset walk is calm today.', 'Ella Nine Arch Bridge is best before 9 AM.', 'Bentota beach weather is perfect for villa guests.'];
-  return <Panel icon="radio" title="Luxury Crowd Feed" text="Live-style guest tips and destination updates. Real community feed can connect later.">{posts.map((post) => <View key={post} style={styles.saved}><Text style={styles.savedTitle}>{post}</Text><Text style={styles.savedType}>LIVE TIP</Text></View>)}</Panel>;
+function CrowdFeed({ language }: { language: MobileLanguage }) {
+  const copy = getFeedCopy(language);
+  return <Panel icon="radio" title={copy.title} text={copy.text}>{copy.posts.map((post) => <View key={post} style={styles.saved}><Text style={styles.savedTitle}>{post}</Text><Text style={styles.savedType}>LIVE TIP</Text></View>)}</Panel>;
 }
 
 function Bottom({ active, setScreen, t }: { active: Screen; setScreen: (screen: Screen) => void; t: T }) {
