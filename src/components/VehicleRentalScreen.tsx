@@ -1,5 +1,8 @@
+import { useEffect, useState } from 'react';
 import { MessageCircle, Users } from 'lucide-react';
 import { vehicleRentals } from '../data/travelBusinessData';
+import { getPublicVehicleListings } from '../services/publicContentRepository';
+import { PublicVehicleRental } from '../services/publicContent';
 
 interface Props {
   onBack: () => void;
@@ -8,6 +11,20 @@ interface Props {
 const whatsappNumber = '94770000000';
 
 export default function VehicleRentalScreen({ onBack }: Props) {
+  const [vehicles, setVehicles] = useState<PublicVehicleRental[]>(vehicleRentals as PublicVehicleRental[]);
+
+  useEffect(() => {
+    let mounted = true;
+    getPublicVehicleListings()
+      .then((items) => {
+        if (mounted && items.length) setVehicles(items);
+      })
+      .catch((error) => {
+        console.warn('Using fallback vehicle listings', error);
+      });
+    return () => { mounted = false; };
+  }, []);
+
   const openWhatsApp = (vehicleName: string) => {
     const text = encodeURIComponent(`Hello, I want to book vehicle rental: ${vehicleName}`);
     window.open(`https://wa.me/${whatsappNumber}?text=${text}`, '_blank');
@@ -30,13 +47,13 @@ export default function VehicleRentalScreen({ onBack }: Props) {
       </div>
 
       <div className="space-y-5">
-        {vehicleRentals.map((vehicle) => (
+        {vehicles.map((vehicle) => (
           <div key={vehicle.id} className="luxury-card luxury-border gold-luxury-glow overflow-hidden rounded-[2rem]">
             <div className="relative h-52 overflow-hidden">
               <img src={vehicle.image} alt={vehicle.name} className="h-full w-full object-cover" />
               <div className="absolute inset-0 bg-gradient-to-t from-black/85 to-transparent" />
               <div className="gold-shimmer absolute left-4 top-4 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-black">
-                Chauffeur
+                {vehicle.featured ? 'Featured Chauffeur' : 'Chauffeur'}
               </div>
               <div className="absolute bottom-4 left-4 right-4">
                 <p className="text-xs text-gold">{vehicle.type}</p>
