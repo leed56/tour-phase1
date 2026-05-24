@@ -21,7 +21,7 @@ export type Screen =
 
 export type AuthMode = 'login' | 'signup';
 export type FavoriteType = 'destination' | 'hotel' | 'package';
-export type AppLanguage = 'en' | 'si' | 'ta' | 'ar';
+export type AppLanguage = 'ar' | 'zh' | 'ru' | 'ja' | 'fr' | 'pl' | 'en' | 'ta' | 'si' | 'de' | 'nl' | 'it' | 'hi';
 
 export interface OnboardingSlide {
   id: string;
