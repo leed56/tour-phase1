@@ -16,7 +16,8 @@
       "package": "com.ceylonroyaltravels.mobile"
     },
     "extra": {
-      "appType": "tourism-mobile-client"
+      "appType": "tourism-mobile-client",
+      "supportsRTL": true
     }
   }
 }
