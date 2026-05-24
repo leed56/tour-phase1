@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Car, Compass, Heart, Hotel, Map, MessageCircle, Package, Radio, Route, Sparkles, Star } from 'lucide-react';
+import { Car, Check, Compass, Globe2, Heart, Hotel, Map, MessageCircle, Package, Radio, Route, Sparkles, Star } from 'lucide-react';
 import OnboardingScreen from './components/OnboardingScreen';
 import AuthScreen from './components/AuthScreen';
 import PremiumToast from './components/PremiumToast';
@@ -10,10 +10,13 @@ import VehicleRentalScreen from './components/VehicleRentalScreen';
 import SriLankaMapScreen from './components/SriLankaMapScreen';
 import CrowdFeedScreen from './components/CrowdFeedScreen';
 import { destinations, hotels, onboardingSlides, tourPackages } from './data/premiumContent';
-import { Destination, FavoriteItem, Hotel as HotelType, Screen, TourPackage } from './types';
+import { LANGUAGE_STORAGE_KEY, getLanguageOption, isAppLanguage, supportedLanguages } from './i18n/languages';
+import { AppLanguage, Destination, FavoriteItem, Hotel as HotelType, Screen, TourPackage } from './types';
 
 export default function AppIntegrated() {
+  const savedLanguage = typeof window !== 'undefined' ? localStorage.getItem(LANGUAGE_STORAGE_KEY) : null;
   const [screen, setScreen] = useState<Screen>('splash');
+  const [language, setLanguage] = useState<AppLanguage>(isAppLanguage(savedLanguage) ? savedLanguage : 'en');
   const [onboardingIndex, setOnboardingIndex] = useState(0);
   const [toast, setToast] = useState('');
   const [favorites, setFavorites] = useState<FavoriteItem[]>([]);
@@ -22,8 +25,14 @@ export default function AppIntegrated() {
   const [selectedPackage, setSelectedPackage] = useState(tourPackages[0]);
 
   useEffect(() => {
+    const option = getLanguageOption(language);
+    document.documentElement.lang = language;
+    document.documentElement.dir = option.direction;
+  }, [language]);
+
+  useEffect(() => {
     if (screen === 'splash') {
-      const timer = setTimeout(() => setScreen('onboarding'), 1600);
+      const timer = setTimeout(() => setScreen('language'), 1600);
       return () => clearTimeout(timer);
     }
   }, [screen]);
@@ -34,6 +43,13 @@ export default function AppIntegrated() {
     return () => clearTimeout(timer);
   }, [toast]);
 
+  const chooseLanguage = (code: AppLanguage) => {
+    setLanguage(code);
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, code);
+    setToast(`${getLanguageOption(code).englishName} selected`);
+    setScreen('onboarding');
+  };
+
   const isFav = (id: string, type: FavoriteItem['type']) => favorites.some((item) => item.id === id && item.type === type);
   const toggleFav = (id: string, type: FavoriteItem['type']) => {
     const saved = isFav(id, type);
@@ -42,7 +58,8 @@ export default function AppIntegrated() {
   };
 
   if (screen === 'splash') return <Frame><Splash /></Frame>;
-  if (screen === 'onboarding') return <Frame><OnboardingScreen slide={onboardingSlides[onboardingIndex]} index={onboardingIndex} total={onboardingSlides.length} onSkip={() => setScreen('login')} onNext={() => onboardingIndex === onboardingSlides.length - 1 ? setScreen('login') : setOnboardingIndex(onboardingIndex + 1)} /></Frame>;
+  if (screen === 'language') return <Frame><LanguageSelect selected={language} onChoose={chooseLanguage} /></Frame>;
+  if (screen === 'onboarding') return <Frame><OnboardingScreen slide={onboardingSlides[onboardingIndex]} index={onboardingIndex} total={onboardingSlides.length} onSkip={() => setScreen('login')} onNext={() => onboardingIndex === onboardingSlides.length - 1 ? setScreen('login') : setOnboardingIndex(onboardingIndex + 1)} /><PremiumToast message={toast} /></Frame>;
   if (screen === 'login') return <Frame><AuthScreen onSuccess={(message) => { setToast(message); setScreen('home'); }} /><PremiumToast message={toast} /></Frame>;
 
   return (
@@ -72,6 +89,43 @@ function Frame({ children }: { children: React.ReactNode }) {
 
 function Splash() {
   return <div className="relative flex h-full flex-col items-center justify-center overflow-hidden"><div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(212,175,55,0.18),transparent_55%)]" /><div className="gold-luxury-glow relative mb-8 rounded-full border border-gold/40 bg-gold/10 p-8 text-6xl">🦁</div><p className="cinzel text-xs uppercase tracking-[0.4em] text-gold">Ceylon Royal Travels</p><h1 className="serif-heading mt-4 text-5xl font-bold">SRI LANKA</h1></div>;
+}
+
+function LanguageSelect({ selected, onChoose }: { selected: AppLanguage; onChoose: (language: AppLanguage) => void }) {
+  return (
+    <div className="no-scrollbar h-full overflow-y-auto px-6 pb-10 pt-12">
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(212,175,55,0.16),transparent_52%)]" />
+      <div className="relative">
+        <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-full border border-gold/30 bg-gold/10 text-gold">
+          <Globe2 size={26} />
+        </div>
+        <p className="cinzel text-[10px] uppercase tracking-[0.3em] text-gold">Select Language</p>
+        <h1 className="serif-heading mt-3 text-4xl font-bold leading-tight text-white">Choose your travel language</h1>
+        <p className="mt-4 text-sm leading-7 text-white/58">Your choice will be saved and used for the next steps. Full app translations will be connected progressively.</p>
+
+        <div className="mt-7 grid gap-3">
+          {supportedLanguages.map((language) => {
+            const active = language.code === selected;
+            return (
+              <button
+                key={language.code}
+                onClick={() => onChoose(language.code)}
+                className={`luxury-card luxury-border flex items-center justify-between rounded-[1.5rem] p-4 text-left transition ${active ? 'border-gold/60 bg-gold/10' : 'hover:border-gold/35'}`}
+              >
+                <div>
+                  <p className="text-lg font-bold text-white">{language.nativeName}</p>
+                  <p className="mt-1 text-xs uppercase tracking-widest text-white/45">{language.englishName}</p>
+                </div>
+                <div className={`flex h-9 w-9 items-center justify-center rounded-full ${active ? 'bg-gold text-black' : 'bg-white/8 text-white/35'}`}>
+                  {active ? <Check size={17} /> : <span className="text-xs font-bold">{language.code.toUpperCase()}</span>}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function Home({ onNavigate }: { onNavigate: (screen: Screen) => void }) {
