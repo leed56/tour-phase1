@@ -90,7 +90,7 @@ export default function AdminPackageManager() {
       </div>
 
       <div className="mt-4">
-        <AdminImageUpload label="Package image" value={image} onChange={setImage} />
+        <AdminImageUpload label="Package image" value={image} onChange={setImage} folder="packages" />
       </div>
 
       <div className="mt-4 flex flex-wrap gap-3">
