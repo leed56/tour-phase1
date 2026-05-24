@@ -16,6 +16,28 @@ type POIListItem = {
   subtitle: string;
   rating: string;
   image: string;
+  category?: string;
+  location?: string;
+  district?: string;
+  bestTime?: string;
+  duration?: string;
+  luxuryTag?: string;
+  familyFriendly?: boolean;
+};
+
+type DisplayPOI = {
+  id: string;
+  title: string;
+  category: POICategory;
+  location: string;
+  district: string;
+  subtitle: string;
+  rating: string;
+  image: string;
+  bestTime: string;
+  duration: string;
+  luxuryTag: string;
+  familyFriendly: boolean;
 };
 
 function categoryKey(category: CategoryFilter): MobileTranslationKey {
@@ -26,21 +48,64 @@ function guideKey(category: CategoryFilter): MobileTranslationKey {
   return `poi.guide.${category}` as MobileTranslationKey;
 }
 
+function normalizeCategory(category?: string): POICategory {
+  if (poiCategories.includes(category as POICategory)) return category as POICategory;
+  return 'Heritage';
+}
+
+function toDisplayPOI(item: POIListItem): DisplayPOI {
+  const category = normalizeCategory(item.category);
+  return {
+    id: item.id,
+    title: item.title,
+    category,
+    location: item.location || 'Sri Lanka',
+    district: item.district || item.location || 'Sri Lanka',
+    subtitle: item.subtitle || 'Premium Sri Lanka experience',
+    rating: item.rating || '4.8',
+    image: getSafeImageUri(item.image || categoryImages[category]),
+    bestTime: item.bestTime || 'Morning',
+    duration: item.duration || '2–4 hours',
+    luxuryTag: item.luxuryTag || 'Premium curated stop',
+    familyFriendly: item.familyFriendly ?? true,
+  };
+}
+
 const fallbackT = createMobileTranslator('en');
 
-export function POIScreen({ favorites, onOpen, onSave, t = fallbackT }: { favorites: MobileFavorite[]; onOpen: (item: POIListItem) => void; onSave: (item: POIListItem) => void; t?: T }) {
+export function POIScreen({ favorites, onOpen, onSave, t = fallbackT, extraPOIs = [] }: { favorites: MobileFavorite[]; onOpen: (item: POIListItem) => void; onSave: (item: POIListItem) => void; t?: T; extraPOIs?: POIListItem[] }) {
   const [active, setActive] = useState<CategoryFilter>('All');
   const [query, setQuery] = useState('');
   const categories: CategoryFilter[] = ['All', ...poiCategories];
 
+  const allPois = useMemo(() => {
+    const localPois: DisplayPOI[] = premiumPOIs.map((poi) => ({
+      id: poi.id,
+      title: poi.title,
+      category: poi.category,
+      location: poi.location,
+      district: poi.district,
+      subtitle: poi.subtitle,
+      rating: poi.rating,
+      image: getSafeImageUri(categoryImages[poi.category]),
+      bestTime: poi.bestTime,
+      duration: poi.duration,
+      luxuryTag: poi.luxuryTag,
+      familyFriendly: poi.familyFriendly,
+    }));
+    const remotePois = extraPOIs.map(toDisplayPOI);
+    const remoteKeys = new Set(remotePois.map((poi) => poi.id));
+    return [...remotePois, ...localPois.filter((poi) => !remoteKeys.has(poi.id))];
+  }, [extraPOIs]);
+
   const visible = useMemo(() => {
     const keyword = query.trim().toLowerCase();
-    return premiumPOIs.filter((poi) => {
+    return allPois.filter((poi) => {
       const categoryMatch = active === 'All' || poi.category === active;
       const queryMatch = !keyword || [poi.title, poi.category, poi.location, poi.district, poi.subtitle, poi.luxuryTag].join(' ').toLowerCase().includes(keyword);
       return categoryMatch && queryMatch;
     });
-  }, [active, query]);
+  }, [active, query, allPois]);
 
   const familyCount = visible.filter((poi) => poi.familyFriendly).length;
 
@@ -69,7 +134,7 @@ export function POIScreen({ favorites, onOpen, onSave, t = fallbackT }: { favori
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         {categories.map((category) => {
-          const count = category === 'All' ? premiumPOIs.length : premiumPOIs.filter((poi) => poi.category === category).length;
+          const count = category === 'All' ? allPois.length : allPois.filter((poi) => poi.category === category).length;
           return (
             <Pressable key={category} onPress={() => setActive(category)} style={[styles.chip, active === category && styles.chipActive]}>
               <Text style={[styles.chipText, active === category && styles.chipTextActive]}>{t(categoryKey(category))}</Text>
@@ -82,7 +147,7 @@ export function POIScreen({ favorites, onOpen, onSave, t = fallbackT }: { favori
       <View style={styles.summaryRow}>
         <SummaryBox value={String(visible.length)} label={t('poi.curatedPlaces')} />
         <SummaryBox value={String(familyCount)} label={t('poi.familyFriendly')} />
-        <SummaryBox value={active === 'All' ? '8' : '1'} label={t('poi.categories')} />
+        <SummaryBox value={active === 'All' ? String(poiCategories.length) : '1'} label={t('poi.categories')} />
       </View>
 
       <Text style={styles.count}>{visible.length} {t('poi.matching')}</Text>
@@ -94,7 +159,14 @@ export function POIScreen({ favorites, onOpen, onSave, t = fallbackT }: { favori
             title: poi.title,
             subtitle: `${poi.location} · ${poi.subtitle}`,
             rating: poi.rating,
-            image: getSafeImageUri(categoryImages[poi.category]),
+            image: poi.image,
+            category: poi.category,
+            location: poi.location,
+            district: poi.district,
+            bestTime: poi.bestTime,
+            duration: poi.duration,
+            luxuryTag: poi.luxuryTag,
+            familyFriendly: poi.familyFriendly,
           };
           const saved = isSaved(favorites, item.id);
           return (
