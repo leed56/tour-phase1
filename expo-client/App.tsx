@@ -11,6 +11,7 @@ import { POIScreen } from './src/POIScreen';
 import { loadMobileFavorites, saveMobileFavorites } from './src/MobileStorage';
 import { MobileFavorite, isSaved, toggleSaved } from './src/favorites';
 import { getSafeImageUri } from './src/mobileImages';
+import { loadFirebaseMobileInventory } from './src/mobileFirebaseContent';
 import { MobileLanguage, MobileTranslationKey, createMobileTranslator, loadMobileLanguage, mobileLanguages, saveMobileLanguage } from './src/mobileI18n';
 import { getFeedCopy, getMapCopy } from './src/mobileScreenCopy';
 import { getProfileCollectionText, getSavedCountLabel, getSavedGroupTitle } from './src/profileLabels';
@@ -48,6 +49,13 @@ const items: Item[] = [
   { id: 'hiace', type: 'vehicle', title: 'Luxury HiAce Van', subtitle: 'Family groups · Airport pickup · Long tours', rating: '4.7', image: carImage },
 ];
 
+function mergeRemoteCards(localCards: Item[], remoteCards: Item[]) {
+  if (!remoteCards.length) return localCards;
+  const remoteKeys = new Set(remoteCards.map((item) => `${item.type}:${item.id}`));
+  const remainingLocal = localCards.filter((item) => !remoteKeys.has(`${item.type}:${item.id}`));
+  return getPublicMobileCards([...remoteCards, ...remainingLocal]);
+}
+
 export default function App() {
   const [stage, setStage] = useState<Stage>('splash');
   const [language, setLanguage] = useState<MobileLanguage>('en');
@@ -56,14 +64,32 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>('home');
   const [selected, setSelected] = useState<Item | null>(null);
   const [favorites, setFavorites] = useState<MobileFavorite[]>([]);
+  const [remoteCards, setRemoteCards] = useState<Item[]>([]);
   const favoritesLoaded = useRef(false);
   const mapCopy = useMemo(() => getMapCopy(language), [language]);
+  const publicCards = useMemo(() => mergeRemoteCards(getPublicMobileCards(items), remoteCards), [remoteCards]);
 
   useEffect(() => {
     let active = true;
     loadMobileLanguage().then((saved) => {
       if (active) setLanguage(saved);
     });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    loadFirebaseMobileInventory()
+      .then((inventory) => {
+        if (!active) return;
+        const loadedCards = [...inventory.hotels, ...inventory.packages, ...inventory.vehicles]
+          .filter((item) => item.title)
+          .map((item) => ({ ...item, type: item.type as ItemType }));
+        setRemoteCards(loadedCards as Item[]);
+      })
+      .catch((error) => {
+        console.warn('Using local Expo inventory fallback', error);
+      });
     return () => { active = false; };
   }, []);
 
@@ -124,7 +150,7 @@ export default function App() {
           ) : screen === 'profile' ? (
             <Profile favorites={favorites} language={language} onLanguageChange={applyLanguage} t={t} />
           ) : (
-            <CardList data={getPublicMobileCards(items).filter((item) => item.type === typeFor(screen))} favorites={favorites} onOpen={setSelected} onSave={save} />
+            <CardList data={publicCards.filter((item) => item.type === typeFor(screen))} favorites={favorites} onOpen={setSelected} onSave={save} />
           )}
         </ScrollView>
         {!selected && <Bottom active={screen} setScreen={setScreen} t={t} />}
