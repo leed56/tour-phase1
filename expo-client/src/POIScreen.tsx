@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
-import { ImageBackground, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { ImageBackground, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MobileFavorite, isSaved } from './favorites';
 import { POICategory, categoryImages, poiCategories, premiumPOIs } from './poiCatalog';
 
@@ -17,12 +17,35 @@ type POIListItem = {
 
 export function POIScreen({ favorites, onOpen, onSave }: { favorites: MobileFavorite[]; onOpen: (item: POIListItem) => void; onSave: (item: POIListItem) => void }) {
   const [active, setActive] = useState<CategoryFilter>('All');
+  const [query, setQuery] = useState('');
   const categories: CategoryFilter[] = ['All', ...poiCategories];
-  const visible = active === 'All' ? premiumPOIs : premiumPOIs.filter((poi) => poi.category === active);
+
+  const visible = useMemo(() => {
+    const keyword = query.trim().toLowerCase();
+    return premiumPOIs.filter((poi) => {
+      const categoryMatch = active === 'All' || poi.category === active;
+      const queryMatch = !keyword || [poi.title, poi.category, poi.location, poi.district, poi.subtitle, poi.luxuryTag].join(' ').toLowerCase().includes(keyword);
+      return categoryMatch && queryMatch;
+    });
+  }, [active, query]);
+
+  const familyCount = visible.filter((poi) => poi.familyFriendly).length;
 
   return (
     <View>
-      <Text style={styles.intro}>Discover Sri Lanka by premium travel category.</Text>
+      <Text style={styles.intro}>Discover Sri Lanka by premium travel category, location, family suitability and luxury route value.</Text>
+
+      <View style={styles.searchBox}>
+        <Ionicons name="search" size={18} color="#d4af37" />
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search POI, city, district, category..."
+          placeholderTextColor="rgba(255,255,255,0.34)"
+          style={styles.searchInput}
+        />
+      </View>
+
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         {categories.map((category) => (
           <Pressable key={category} onPress={() => setActive(category)} style={[styles.chip, active === category && styles.chipActive]}>
@@ -30,7 +53,14 @@ export function POIScreen({ favorites, onOpen, onSave }: { favorites: MobileFavo
           </Pressable>
         ))}
       </ScrollView>
-      <Text style={styles.count}>{visible.length} curated places</Text>
+
+      <View style={styles.summaryRow}>
+        <SummaryBox value={String(visible.length)} label="Curated places" />
+        <SummaryBox value={String(familyCount)} label="Family friendly" />
+        <SummaryBox value={active === 'All' ? '8' : '1'} label="Categories" />
+      </View>
+
+      <Text style={styles.count}>{visible.length} matching POIs</Text>
       <View style={styles.cards}>
         {visible.map((poi) => {
           const item: POIListItem = {
@@ -58,6 +88,7 @@ export function POIScreen({ favorites, onOpen, onSave }: { favorites: MobileFavo
                 <View style={styles.metaRow}>
                   <Text style={styles.meta}>{poi.bestTime}</Text>
                   <Text style={styles.meta}>{poi.duration}</Text>
+                  {poi.familyFriendly && <Text style={styles.meta}>Family</Text>}
                 </View>
                 <Text style={styles.luxury}>{poi.luxuryTag}</Text>
               </View>
@@ -65,17 +96,40 @@ export function POIScreen({ favorites, onOpen, onSave }: { favorites: MobileFavo
           );
         })}
       </View>
+
+      {visible.length === 0 && (
+        <View style={styles.emptyBox}>
+          <Ionicons name="compass" size={30} color="#d4af37" />
+          <Text style={styles.emptyTitle}>No POIs found</Text>
+          <Text style={styles.emptyText}>Try another category or search by city, district, beach, safari, temple, tea, food or shopping.</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+function SummaryBox({ value, label }: { value: string; label: string }) {
+  return (
+    <View style={styles.summaryBox}>
+      <Text style={styles.summaryValue}>{value}</Text>
+      <Text style={styles.summaryLabel}>{label}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   intro: { color: 'rgba(255,255,255,0.62)', fontSize: 14, lineHeight: 22, marginBottom: 14 },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', paddingHorizontal: 14, marginBottom: 14 },
+  searchInput: { color: '#fff', flex: 1, minHeight: 50, fontSize: 14 },
   chips: { gap: 10, paddingBottom: 16 },
   chip: { borderRadius: 999, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', paddingHorizontal: 14, paddingVertical: 10 },
   chipActive: { backgroundColor: '#d4af37' },
   chipText: { color: 'rgba(255,255,255,0.72)', fontSize: 12, fontWeight: '900' },
   chipTextActive: { color: '#080705' },
+  summaryRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
+  summaryBox: { flex: 1, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(212,175,55,0.14)', backgroundColor: 'rgba(255,255,255,0.055)', padding: 12 },
+  summaryValue: { color: '#fff', fontSize: 19, fontWeight: '900' },
+  summaryLabel: { color: 'rgba(255,255,255,0.45)', fontSize: 10, marginTop: 4 },
   count: { color: '#d4af37', fontSize: 12, fontWeight: '900', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 14 },
   cards: { gap: 18 },
   card: { borderRadius: 30, borderWidth: 1, borderColor: 'rgba(212,175,55,0.16)', backgroundColor: 'rgba(255,255,255,0.055)', overflow: 'hidden' },
@@ -89,7 +143,10 @@ const styles = StyleSheet.create({
   category: { color: '#d4af37', fontSize: 11, fontWeight: '900', letterSpacing: 2, textTransform: 'uppercase' },
   title: { color: '#fff', fontSize: 24, fontWeight: '900', marginTop: 8 },
   sub: { color: 'rgba(255,255,255,0.58)', fontSize: 13, lineHeight: 20, marginTop: 6 },
-  metaRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   meta: { color: 'rgba(255,255,255,0.70)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6, fontSize: 11, fontWeight: '800' },
   luxury: { color: '#d4af37', fontSize: 12, fontWeight: '900', marginTop: 12 },
+  emptyBox: { borderRadius: 26, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', padding: 22, alignItems: 'center' },
+  emptyTitle: { color: '#fff', fontSize: 20, fontWeight: '900', marginTop: 12 },
+  emptyText: { color: 'rgba(255,255,255,0.55)', textAlign: 'center', lineHeight: 21, marginTop: 8 },
 });
