@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ImageBackground, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LoginPreviewScreen, OnboardingScreen, SplashScreen } from './src/IntroScreens';
 import { ItineraryPreview } from './src/ItineraryPreview';
@@ -8,6 +8,8 @@ import { MobileDetail } from './src/MobileDetail';
 import { POIScreen } from './src/POIScreen';
 import { loadMobileFavorites, saveMobileFavorites } from './src/MobileStorage';
 import { MobileFavorite, isSaved, toggleSaved } from './src/favorites';
+import { categoryImages, premiumPOIs } from './src/poiCatalog';
+import { buildLuxuryRouteSuggestions, getTopPOIsForLuxuryHome } from './src/TravelRecommendation';
 
 type Stage = 'splash' | 'onboarding' | 'login' | 'app';
 type Screen = 'home' | 'destinations' | 'hotels' | 'packages' | 'vehicles' | 'pois' | 'itinerary' | 'feed' | 'map' | 'ai' | 'profile';
@@ -60,9 +62,7 @@ export default function App() {
       setFavorites(saved);
       favoritesLoaded.current = true;
     });
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -85,7 +85,7 @@ export default function App() {
           {selected ? (
             <MobileDetail item={selected} saved={isSaved(favorites, selected.id)} onBack={() => setSelected(null)} onSave={() => save(selected)} />
           ) : screen === 'home' ? (
-            <Home setScreen={setScreen} />
+            <Home setScreen={setScreen} favorites={favorites} onOpen={setSelected} onSave={save} />
           ) : screen === 'pois' ? (
             <POIScreen favorites={favorites} onOpen={setSelected} onSave={save} />
           ) : screen === 'itinerary' ? (
@@ -122,6 +122,20 @@ function titleFor(screen: Screen) {
   return 'Your Luxury Profile';
 }
 
+function shortTitleFor(screen: Screen) {
+  if (screen === 'destinations') return 'Explore';
+  if (screen === 'hotels') return 'Hotels';
+  if (screen === 'packages') return 'Trips';
+  if (screen === 'vehicles') return 'Vehicles';
+  if (screen === 'pois') return 'POIs';
+  if (screen === 'itinerary') return 'Itinerary';
+  if (screen === 'feed') return 'Feed';
+  if (screen === 'map') return 'Map';
+  if (screen === 'ai') return 'Concierge';
+  if (screen === 'profile') return 'Profile';
+  return 'Home';
+}
+
 function typeFor(screen: Screen): ItemType {
   if (screen === 'destinations') return 'destination';
   if (screen === 'hotels') return 'hotel';
@@ -133,9 +147,36 @@ function Header({ title }: { title: string }) {
   return <View style={styles.header}><View style={{ flex: 1 }}><Text style={styles.kicker}>Ceylon Royal Travels</Text><Text style={styles.title}>{title}</Text></View><Text style={styles.logo}>🦁</Text></View>;
 }
 
-function Home({ setScreen }: { setScreen: (screen: Screen) => void }) {
+function Home({ setScreen, favorites, onOpen, onSave }: { setScreen: (screen: Screen) => void; favorites: MobileFavorite[]; onOpen: (item: Item) => void; onSave: (item: Item) => void }) {
   const tiles: Screen[] = ['destinations', 'hotels', 'packages', 'vehicles', 'pois', 'itinerary', 'feed', 'map', 'ai'];
-  return <View><ImageBackground source={{ uri: heroImage }} style={styles.hero} imageStyle={styles.heroImg}><View style={styles.dark} /><View style={styles.heroText}><Text style={styles.goldSmall}>Sri Lanka luxury super app</Text><Text style={styles.heroTitle}>Private journeys, royal comfort</Text><Pressable onPress={() => setScreen('packages')} style={styles.goldBtn}><Text style={styles.goldBtnText}>Explore premium trips</Text></Pressable></View></ImageBackground><View style={styles.grid}>{tiles.map((screen) => <Pressable key={screen} style={styles.tile} onPress={() => setScreen(screen)}><Ionicons name={iconFor(screen)} color="#d4af37" size={27} /><Text style={styles.tileText}>{titleFor(screen).replace('Luxury ', '').replace('Handpicked ', '')}</Text></Pressable>)}</View></View>;
+  const route = useMemo(() => buildLuxuryRouteSuggestions(favorites)[0], [favorites]);
+  const topPOIs = useMemo(() => getTopPOIsForLuxuryHome(4).map((poi) => ({ id: poi.id, type: 'poi' as const, title: poi.title, subtitle: `${poi.category} · ${poi.location} · ${poi.luxuryTag}`, rating: poi.rating, image: categoryImages[poi.category] })), []);
+
+  return (
+    <View>
+      <ImageBackground source={{ uri: heroImage }} style={styles.hero} imageStyle={styles.heroImg}>
+        <View style={styles.dark} />
+        <View style={styles.heroText}>
+          <Text style={styles.goldSmall}>Sri Lanka luxury super app</Text>
+          <Text style={styles.heroTitle}>Private journeys, royal comfort</Text>
+          <Pressable onPress={() => setScreen('packages')} style={styles.goldBtn}><Text style={styles.goldBtnText}>Explore premium trips</Text></Pressable>
+        </View>
+      </ImageBackground>
+
+      <View style={styles.grid}>{tiles.map((screen) => <Pressable key={screen} style={styles.tile} onPress={() => setScreen(screen)}><Ionicons name={iconFor(screen)} color="#d4af37" size={27} /><Text style={styles.tileText}>{shortTitleFor(screen)}</Text></Pressable>)}</View>
+
+      <SectionTitle title="Recommended for you" action="Open itinerary" onPress={() => setScreen('itinerary')} />
+      <Pressable style={styles.recommendCard} onPress={() => setScreen('itinerary')}>
+        <Text style={styles.recommendKicker}>{route.theme} · {route.days} days</Text>
+        <Text style={styles.recommendTitle}>{route.title}</Text>
+        <Text style={styles.recommendText}>{route.subtitle}</Text>
+        <Text style={styles.recommendGold}>{route.matchingPOIs.length} matched premium POIs from your saved collection</Text>
+      </Pressable>
+
+      <SectionTitle title="Top Sri Lanka POIs" action="See all" onPress={() => setScreen('pois')} />
+      <CardList data={topPOIs} favorites={favorites} onOpen={onOpen} onSave={onSave} compact />
+    </View>
+  );
 }
 
 function iconFor(screen: Screen): keyof typeof Ionicons.glyphMap {
@@ -143,20 +184,41 @@ function iconFor(screen: Screen): keyof typeof Ionicons.glyphMap {
   if (screen === 'packages') return 'briefcase';
   if (screen === 'vehicles') return 'car-sport';
   if (screen === 'pois') return 'location';
-  if (screen === 'itinerary') return 'route';
+  if (screen === 'itinerary') return 'git-branch';
   if (screen === 'feed') return 'radio';
   if (screen === 'map') return 'map';
   if (screen === 'ai') return 'chatbubbles';
-  if (screen === 'profile') return 'heart';
+  if (screen === 'profile') return 'person-circle';
   return 'compass';
 }
 
-function CardList({ data, favorites, onOpen, onSave }: { data: Item[]; favorites: MobileFavorite[]; onOpen: (item: Item) => void; onSave: (item: Item) => void }) {
-  return <View style={styles.cards}>{data.map((item) => <Pressable key={item.id} style={styles.card} onPress={() => onOpen(item)}><ImageBackground source={{ uri: item.image }} style={styles.cardImg} imageStyle={styles.cardImgRadius}><View style={styles.dark} /><Pressable style={styles.heart} onPress={() => onSave(item)}><Ionicons name="heart" size={18} color={isSaved(favorites, item.id) ? '#d4af37' : '#fff'} /></Pressable><View style={styles.rating}><Text style={styles.ratingText}>{item.rating} ★</Text></View></ImageBackground><View style={styles.cardBody}><Text style={styles.cardTitle}>{item.title}</Text><Text style={styles.cardSub}>{item.subtitle}</Text><Text style={styles.hint}>Tap to view premium detail</Text></View></Pressable>)}</View>;
+function SectionTitle({ title, action, onPress }: { title: string; action?: string; onPress?: () => void }) {
+  return <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>{title}</Text>{action && <Pressable onPress={onPress}><Text style={styles.sectionAction}>{action}</Text></Pressable>}</View>;
+}
+
+function CardList({ data, favorites, onOpen, onSave, compact = false }: { data: Item[]; favorites: MobileFavorite[]; onOpen: (item: Item) => void; onSave: (item: Item) => void; compact?: boolean }) {
+  return <View style={styles.cards}>{data.map((item) => <Pressable key={item.id} style={styles.card} onPress={() => onOpen(item)}><ImageBackground source={{ uri: item.image || heroImage }} style={[styles.cardImg, compact && styles.compactImg]} imageStyle={styles.cardImgRadius}><View style={styles.dark} /><Pressable style={styles.heart} onPress={() => onSave(item)}><Ionicons name="heart" size={18} color={isSaved(favorites, item.id) ? '#d4af37' : '#fff'} /></Pressable><View style={styles.rating}><Text style={styles.ratingText}>{item.rating} ★</Text></View></ImageBackground><View style={styles.cardBody}><Text style={styles.cardTitle}>{item.title}</Text><Text style={styles.cardSub}>{item.subtitle}</Text><Text style={styles.hint}>Tap to view premium detail</Text></View></Pressable>)}</View>;
 }
 
 function Profile({ favorites }: { favorites: MobileFavorite[] }) {
-  return <Panel icon="heart" title="Your Collection" text={`${favorites.length} saved luxury picks.`}>{favorites.map((item) => <View key={item.id} style={styles.saved}><Text style={styles.savedTitle}>{item.title}</Text><Text style={styles.savedType}>{item.type}</Text></View>)}</Panel>;
+  const counts = (['destination', 'hotel', 'package', 'vehicle', 'poi'] as ItemType[]).map((type) => ({ type, count: favorites.filter((item) => item.type === type).length }));
+  const grouped = (type: ItemType) => favorites.filter((item) => item.type === type);
+  return (
+    <Panel icon="heart" title="Your Collection" text={`${favorites.length} saved luxury picks across POIs, hotels, packages, vehicles and destinations.`}>
+      <View style={styles.summaryRow}>{counts.map((item) => <SummaryPill key={item.type} value={String(item.count)} label={item.type === 'poi' ? 'POIs' : `${item.type}s`} />)}</View>
+      {(['poi', 'hotel', 'package', 'vehicle', 'destination'] as ItemType[]).map((type) => grouped(type).length > 0 && (
+        <View key={type} style={styles.savedGroup}>
+          <Text style={styles.savedGroupTitle}>{type === 'poi' ? 'Saved POIs' : `Saved ${type}s`}</Text>
+          {grouped(type).map((item) => <View key={item.id} style={styles.saved}><Text style={styles.savedTitle}>{item.title}</Text><Text style={styles.savedType}>{item.type}</Text></View>)}
+        </View>
+      ))}
+      {favorites.length === 0 && <Text style={styles.emptySaved}>Tap the heart on hotels, packages, vehicles or POIs to build a personal Sri Lanka route.</Text>}
+    </Panel>
+  );
+}
+
+function SummaryPill({ value, label }: { value: string; label: string }) {
+  return <View style={styles.summaryPill}><Text style={styles.summaryPillValue}>{value}</Text><Text style={styles.summaryPillLabel}>{label}</Text></View>;
 }
 
 function Panel({ icon, title, text, children }: { icon: keyof typeof Ionicons.glyphMap; title: string; text: string; children?: ReactNode }) {
@@ -169,10 +231,16 @@ function CrowdFeed() {
 }
 
 function Bottom({ active, setScreen }: { active: Screen; setScreen: (screen: Screen) => void }) {
-  const nav: Screen[] = ['home', 'destinations', 'packages', 'pois', 'profile'];
-  return <View style={styles.tab}>{nav.map((screen) => <Pressable key={screen} onPress={() => setScreen(screen)} style={styles.tabItem}><Ionicons name={iconFor(screen)} size={22} color={active === screen ? '#d4af37' : 'rgba(255,255,255,0.35)'} /><Text style={[styles.tabText, active === screen && styles.tabActive]}>{screen}</Text></Pressable>)}</View>;
+  const nav: { screen: Screen; label: string }[] = [
+    { screen: 'home', label: 'Home' },
+    { screen: 'destinations', label: 'Explore' },
+    { screen: 'packages', label: 'Trips' },
+    { screen: 'pois', label: 'POIs' },
+    { screen: 'profile', label: 'Profile' },
+  ];
+  return <View style={styles.tab}>{nav.map((item) => <Pressable key={item.screen} onPress={() => setScreen(item.screen)} style={styles.tabItem}><Ionicons name={iconFor(item.screen)} size={22} color={active === item.screen ? '#d4af37' : 'rgba(255,255,255,0.35)'} /><Text style={[styles.tabText, active === item.screen && styles.tabActive]}>{item.label}</Text></Pressable>)}</View>;
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#000' }, app: { flex: 1, backgroundColor: '#080705' }, content: { padding: 22, paddingBottom: 112 }, header: { flexDirection: 'row', gap: 12 }, kicker: { color: '#d4af37', fontSize: 11, textTransform: 'uppercase', letterSpacing: 3, marginTop: 16 }, title: { color: '#fff', fontSize: 34, lineHeight: 40, fontWeight: '900', marginTop: 12, marginBottom: 22 }, logo: { fontSize: 24, marginTop: 18 }, hero: { height: 330, borderRadius: 34, overflow: 'hidden', marginBottom: 18 }, heroImg: { borderRadius: 34 }, dark: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.28)' }, heroText: { flex: 1, justifyContent: 'flex-end', padding: 22 }, goldSmall: { color: '#d4af37', fontSize: 12, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 2 }, heroTitle: { color: '#fff', fontSize: 32, lineHeight: 36, fontWeight: '900', marginTop: 8 }, goldBtn: { marginTop: 18, borderRadius: 18, backgroundColor: '#d4af37', paddingVertical: 14, alignItems: 'center' }, goldBtnText: { color: '#0b0905', fontWeight: '900' }, grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 }, tile: { width: '48%', minHeight: 116, borderRadius: 26, borderWidth: 1, borderColor: 'rgba(212,175,55,0.20)', backgroundColor: 'rgba(255,255,255,0.060)', padding: 18, justifyContent: 'space-between' }, tileText: { color: '#fff', fontSize: 15, fontWeight: '900' }, cards: { gap: 18 }, card: { borderRadius: 30, borderWidth: 1, borderColor: 'rgba(212,175,55,0.16)', backgroundColor: 'rgba(255,255,255,0.055)', overflow: 'hidden' }, cardImg: { height: 230 }, cardImgRadius: { borderTopLeftRadius: 30, borderTopRightRadius: 30 }, heart: { position: 'absolute', top: 14, left: 14, width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(0,0,0,0.62)', alignItems: 'center', justifyContent: 'center' }, rating: { position: 'absolute', top: 14, right: 14, borderRadius: 99, backgroundColor: 'rgba(0,0,0,0.62)', paddingHorizontal: 10, paddingVertical: 6 }, ratingText: { color: '#fff', fontSize: 12, fontWeight: '700' }, cardBody: { padding: 18 }, cardTitle: { color: '#fff', fontSize: 24, fontWeight: '800' }, cardSub: { color: 'rgba(255,255,255,0.58)', fontSize: 13, lineHeight: 20, marginTop: 6 }, hint: { color: '#d4af37', fontSize: 12, fontWeight: '800', marginTop: 10 }, panel: { borderRadius: 30, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', padding: 22 }, panelTitle: { color: '#fff', fontSize: 28, fontWeight: '800', marginTop: 16 }, panelText: { color: 'rgba(255,255,255,0.62)', fontSize: 14, lineHeight: 22, marginTop: 10, marginBottom: 10 }, saved: { marginTop: 12, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.06)', padding: 14 }, savedTitle: { color: '#fff', fontWeight: '800' }, savedType: { color: '#d4af37', fontSize: 11, marginTop: 4, textTransform: 'uppercase', fontWeight: '900' }, tab: { position: 'absolute', left: 18, right: 18, bottom: 18, borderRadius: 30, borderWidth: 1, borderColor: 'rgba(212,175,55,0.16)', backgroundColor: 'rgba(8,7,5,0.96)', flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 12 }, tabItem: { alignItems: 'center', gap: 3, minWidth: 54 }, tabText: { color: 'rgba(255,255,255,0.35)', fontSize: 10, textTransform: 'capitalize' }, tabActive: { color: '#d4af37' }
+  safe: { flex: 1, backgroundColor: '#000' }, app: { flex: 1, backgroundColor: '#080705' }, content: { padding: 22, paddingBottom: 112 }, header: { flexDirection: 'row', gap: 12 }, kicker: { color: '#d4af37', fontSize: 11, textTransform: 'uppercase', letterSpacing: 3, marginTop: 16 }, title: { color: '#fff', fontSize: 34, lineHeight: 40, fontWeight: '900', marginTop: 12, marginBottom: 22 }, logo: { fontSize: 24, marginTop: 18 }, hero: { height: 330, borderRadius: 34, overflow: 'hidden', marginBottom: 18 }, heroImg: { borderRadius: 34 }, dark: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.28)' }, heroText: { flex: 1, justifyContent: 'flex-end', padding: 22 }, goldSmall: { color: '#d4af37', fontSize: 12, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 2 }, heroTitle: { color: '#fff', fontSize: 32, lineHeight: 36, fontWeight: '900', marginTop: 8 }, goldBtn: { marginTop: 18, borderRadius: 18, backgroundColor: '#d4af37', paddingVertical: 14, alignItems: 'center' }, goldBtnText: { color: '#0b0905', fontWeight: '900' }, grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 }, tile: { width: '48%', minHeight: 116, borderRadius: 26, borderWidth: 1, borderColor: 'rgba(212,175,55,0.20)', backgroundColor: 'rgba(255,255,255,0.060)', padding: 18, justifyContent: 'space-between' }, tileText: { color: '#fff', fontSize: 15, fontWeight: '900' }, sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 24, marginBottom: 12 }, sectionTitle: { color: '#fff', fontSize: 22, fontWeight: '900' }, sectionAction: { color: '#d4af37', fontSize: 12, fontWeight: '900' }, recommendCard: { borderRadius: 28, borderWidth: 1, borderColor: 'rgba(212,175,55,0.20)', backgroundColor: 'rgba(212,175,55,0.08)', padding: 18 }, recommendKicker: { color: '#d4af37', fontSize: 11, letterSpacing: 2, textTransform: 'uppercase', fontWeight: '900' }, recommendTitle: { color: '#fff', fontSize: 23, fontWeight: '900', marginTop: 8 }, recommendText: { color: 'rgba(255,255,255,0.62)', fontSize: 13, lineHeight: 20, marginTop: 6 }, recommendGold: { color: '#d4af37', fontSize: 12, fontWeight: '900', marginTop: 10 }, cards: { gap: 18 }, card: { borderRadius: 30, borderWidth: 1, borderColor: 'rgba(212,175,55,0.16)', backgroundColor: 'rgba(255,255,255,0.055)', overflow: 'hidden' }, cardImg: { height: 230 }, compactImg: { height: 180 }, cardImgRadius: { borderTopLeftRadius: 30, borderTopRightRadius: 30 }, heart: { position: 'absolute', top: 14, left: 14, width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(0,0,0,0.62)', alignItems: 'center', justifyContent: 'center' }, rating: { position: 'absolute', top: 14, right: 14, borderRadius: 99, backgroundColor: 'rgba(0,0,0,0.62)', paddingHorizontal: 10, paddingVertical: 6 }, ratingText: { color: '#fff', fontSize: 12, fontWeight: '700' }, cardBody: { padding: 18 }, cardTitle: { color: '#fff', fontSize: 24, fontWeight: '800' }, cardSub: { color: 'rgba(255,255,255,0.58)', fontSize: 13, lineHeight: 20, marginTop: 6 }, hint: { color: '#d4af37', fontSize: 12, fontWeight: '800', marginTop: 10 }, panel: { borderRadius: 30, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', padding: 22 }, panelTitle: { color: '#fff', fontSize: 28, fontWeight: '800', marginTop: 16 }, panelText: { color: 'rgba(255,255,255,0.62)', fontSize: 14, lineHeight: 22, marginTop: 10, marginBottom: 10 }, saved: { marginTop: 12, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.06)', padding: 14 }, savedTitle: { color: '#fff', fontWeight: '800' }, savedType: { color: '#d4af37', fontSize: 11, marginTop: 4, textTransform: 'uppercase', fontWeight: '900' }, savedGroup: { marginTop: 16 }, savedGroupTitle: { color: '#d4af37', fontSize: 12, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 1 }, emptySaved: { color: 'rgba(255,255,255,0.55)', lineHeight: 21, marginTop: 16 }, summaryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }, summaryPill: { flexGrow: 1, minWidth: '30%', borderRadius: 18, borderWidth: 1, borderColor: 'rgba(212,175,55,0.14)', backgroundColor: 'rgba(255,255,255,0.055)', padding: 12 }, summaryPillValue: { color: '#fff', fontSize: 20, fontWeight: '900' }, summaryPillLabel: { color: 'rgba(255,255,255,0.48)', fontSize: 10, textTransform: 'uppercase', marginTop: 3 }, tab: { position: 'absolute', left: 18, right: 18, bottom: 18, borderRadius: 30, borderWidth: 1, borderColor: 'rgba(212,175,55,0.16)', backgroundColor: 'rgba(8,7,5,0.96)', flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 12 }, tabItem: { alignItems: 'center', gap: 3, minWidth: 54 }, tabText: { color: 'rgba(255,255,255,0.35)', fontSize: 10 }, tabActive: { color: '#d4af37' }
 });
