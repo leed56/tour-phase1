@@ -1,12 +1,15 @@
+import { collection, getDocs, orderBy, query, setDoc, doc, writeBatch } from 'firebase/firestore';
 import { Hotel, TourPackage } from '../types';
 import { POI } from '../data/poiData';
 import { VehicleRental } from '../data/travelBusinessData';
 import { adminStoreKeys, readAdminData, writeAdminData } from './adminStore';
+import { firebaseDb } from './firebase';
 import { hotels as defaultHotels, tourPackages as defaultPackages } from '../data/premiumContent';
 import { premiumPOIs } from '../data/poiData';
 import { vehicleRentals } from '../data/travelBusinessData';
 
 export type AdminCollection = 'hotels' | 'packages' | 'pois' | 'vehicles';
+export type AdminBackendMode = 'local-storage' | 'firebase';
 
 export interface AdminRepository {
   getHotels(): Promise<Hotel[]>;
@@ -17,6 +20,10 @@ export interface AdminRepository {
   savePOIs(items: POI[]): Promise<void>;
   getVehicles(): Promise<VehicleRental[]>;
   saveVehicles(items: VehicleRental[]): Promise<void>;
+}
+
+function getRequestedAdminBackend(): AdminBackendMode {
+  return import.meta.env.VITE_ADMIN_BACKEND === 'firebase' ? 'firebase' : 'local-storage';
 }
 
 class LocalStorageAdminRepository implements AdminRepository {
@@ -53,16 +60,84 @@ class LocalStorageAdminRepository implements AdminRepository {
   }
 }
 
-export const adminRepository: AdminRepository = new LocalStorageAdminRepository();
+class FirebaseAdminRepository implements AdminRepository {
+  private async getCollection<T>(name: AdminCollection, fallback: T[]): Promise<T[]> {
+    try {
+      const snapshot = await getDocs(query(collection(firebaseDb, name), orderBy('updatedAt', 'desc')));
+      const items = snapshot.docs.map((entry) => {
+        const data = entry.data();
+        const { createdAt: _createdAt, updatedAt: _updatedAt, ...rest } = data;
+        return { id: entry.id, ...rest } as T;
+      });
+      return items.length ? items : fallback;
+    } catch (error) {
+      console.error(`Failed to load ${name} from Firestore`, error);
+      return fallback;
+    }
+  }
+
+  private async saveCollection<T extends { id: string }>(name: AdminCollection, items: T[]): Promise<void> {
+    const batch = writeBatch(firebaseDb);
+    const now = new Date().toISOString();
+    items.forEach((item) => {
+      batch.set(doc(firebaseDb, name, item.id), {
+        ...item,
+        updatedAt: now,
+      }, { merge: true });
+    });
+    await batch.commit();
+    window.dispatchEvent(new CustomEvent('crt_admin_store_changed', { detail: { key: name } }));
+  }
+
+  async getHotels() {
+    return this.getCollection<Hotel>('hotels', defaultHotels);
+  }
+
+  async saveHotels(items: Hotel[]) {
+    await this.saveCollection('hotels', items);
+  }
+
+  async getPackages() {
+    return this.getCollection<TourPackage>('packages', defaultPackages);
+  }
+
+  async savePackages(items: TourPackage[]) {
+    await this.saveCollection('packages', items);
+  }
+
+  async getPOIs() {
+    return this.getCollection<POI>('pois', premiumPOIs);
+  }
+
+  async savePOIs(items: POI[]) {
+    await this.saveCollection('pois', items);
+  }
+
+  async getVehicles() {
+    return this.getCollection<VehicleRental>('vehicles', vehicleRentals);
+  }
+
+  async saveVehicles(items: VehicleRental[]) {
+    await this.saveCollection('vehicles', items);
+  }
+}
+
+function createAdminRepository(): AdminRepository {
+  return getRequestedAdminBackend() === 'firebase'
+    ? new FirebaseAdminRepository()
+    : new LocalStorageAdminRepository();
+}
+
+export const adminRepository: AdminRepository = createAdminRepository();
 
 export function getAdminBackendMode() {
-  return 'local-storage';
+  return getRequestedAdminBackend();
 }
 
 export function getFutureBackendNotes() {
   return [
-    'Replace LocalStorageAdminRepository with FirebaseAdminRepository or SupabaseAdminRepository.',
-    'Keep manager components unchanged by preserving the AdminRepository method names.',
-    'Move image data URLs to cloud storage before production because localStorage is not suitable for large image libraries.',
+    'Default mode is local-storage so the current CMS keeps working without Firestore rules.',
+    'Set VITE_ADMIN_BACKEND=firebase to read and write admin inventory from Firestore.',
+    'Use Firebase Storage for images and Firestore for image URLs plus inventory metadata.',
   ];
 }
