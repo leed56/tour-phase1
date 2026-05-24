@@ -1,4 +1,4 @@
-import { MobileCardItem } from './publicMobileAdapters';
+import type { MobileCardItem } from './publicMobileAdapters';
 
 const firebaseProjectId = 'torism-8b895';
 const firestoreBaseUrl = `https://firestore.googleapis.com/v1/projects/${firebaseProjectId}/databases/(default)/documents`;
