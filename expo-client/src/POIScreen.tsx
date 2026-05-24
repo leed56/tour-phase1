@@ -15,6 +15,18 @@ type POIListItem = {
   image: string;
 };
 
+const categoryGuides: Record<CategoryFilter, string> = {
+  All: 'A curated island-wide collection across culture, coast, hills, wildlife, food, shopping and spiritual routes.',
+  Heritage: 'Ancient kingdoms, UNESCO sites, forts, ruins and royal history experiences.',
+  Beach: 'Luxury coastlines, family swimming beaches, surf bays and sunset villa routes.',
+  'Hill Country': 'Tea estates, misty mountain viewpoints, railway icons and cool-climate escapes.',
+  Wildlife: 'Safari parks, elephants, leopards, rainforest trails and nature-focused route stops.',
+  Adventure: 'Soft adventure, rafting, whale watching, surfing, boat trips and scenic hikes.',
+  Religious: 'Sacred temples, mosques, churches and multi-faith pilgrimage places.',
+  Food: 'Local food trails, tea tasting, seafood dining, markets and cultural cuisine.',
+  Shopping: 'Premium malls, gem stops, souvenirs, crafts, city precincts and boutique shopping.',
+};
+
 export function POIScreen({ favorites, onOpen, onSave }: { favorites: MobileFavorite[]; onOpen: (item: POIListItem) => void; onSave: (item: POIListItem) => void }) {
   const [active, setActive] = useState<CategoryFilter>('All');
   const [query, setQuery] = useState('');
@@ -35,6 +47,14 @@ export function POIScreen({ favorites, onOpen, onSave }: { favorites: MobileFavo
     <View>
       <Text style={styles.intro}>Discover Sri Lanka by premium travel category, location, family suitability and luxury route value.</Text>
 
+      <View style={styles.guideBox}>
+        <View style={styles.guideIcon}><Ionicons name={iconForCategory(active)} size={23} color="#d4af37" /></View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.guideTitle}>{active === 'All' ? 'All premium POIs' : active}</Text>
+          <Text style={styles.guideText}>{categoryGuides[active]}</Text>
+        </View>
+      </View>
+
       <View style={styles.searchBox}>
         <Ionicons name="search" size={18} color="#d4af37" />
         <TextInput
@@ -47,11 +67,15 @@ export function POIScreen({ favorites, onOpen, onSave }: { favorites: MobileFavo
       </View>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-        {categories.map((category) => (
-          <Pressable key={category} onPress={() => setActive(category)} style={[styles.chip, active === category && styles.chipActive]}>
-            <Text style={[styles.chipText, active === category && styles.chipTextActive]}>{category}</Text>
-          </Pressable>
-        ))}
+        {categories.map((category) => {
+          const count = category === 'All' ? premiumPOIs.length : premiumPOIs.filter((poi) => poi.category === category).length;
+          return (
+            <Pressable key={category} onPress={() => setActive(category)} style={[styles.chip, active === category && styles.chipActive]}>
+              <Text style={[styles.chipText, active === category && styles.chipTextActive]}>{category}</Text>
+              <Text style={[styles.chipCount, active === category && styles.chipCountActive]}>{count}</Text>
+            </Pressable>
+          );
+        })}
       </ScrollView>
 
       <View style={styles.summaryRow}>
@@ -108,6 +132,18 @@ export function POIScreen({ favorites, onOpen, onSave }: { favorites: MobileFavo
   );
 }
 
+function iconForCategory(category: CategoryFilter): keyof typeof Ionicons.glyphMap {
+  if (category === 'Beach') return 'sunny';
+  if (category === 'Hill Country') return 'trail-sign';
+  if (category === 'Wildlife') return 'paw';
+  if (category === 'Adventure') return 'bicycle';
+  if (category === 'Religious') return 'flower';
+  if (category === 'Food') return 'restaurant';
+  if (category === 'Shopping') return 'bag';
+  if (category === 'Heritage') return 'business';
+  return 'compass';
+}
+
 function SummaryBox({ value, label }: { value: string; label: string }) {
   return (
     <View style={styles.summaryBox}>
@@ -119,13 +155,19 @@ function SummaryBox({ value, label }: { value: string; label: string }) {
 
 const styles = StyleSheet.create({
   intro: { color: 'rgba(255,255,255,0.62)', fontSize: 14, lineHeight: 22, marginBottom: 14 },
+  guideBox: { flexDirection: 'row', gap: 14, borderRadius: 26, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(212,175,55,0.08)', padding: 16, marginBottom: 14 },
+  guideIcon: { width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(0,0,0,0.28)', alignItems: 'center', justifyContent: 'center' },
+  guideTitle: { color: '#fff', fontSize: 18, fontWeight: '900' },
+  guideText: { color: 'rgba(255,255,255,0.58)', fontSize: 13, lineHeight: 20, marginTop: 5 },
   searchBox: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', paddingHorizontal: 14, marginBottom: 14 },
   searchInput: { color: '#fff', flex: 1, minHeight: 50, fontSize: 14 },
   chips: { gap: 10, paddingBottom: 16 },
-  chip: { borderRadius: 999, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', paddingHorizontal: 14, paddingVertical: 10 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', paddingHorizontal: 14, paddingVertical: 10 },
   chipActive: { backgroundColor: '#d4af37' },
   chipText: { color: 'rgba(255,255,255,0.72)', fontSize: 12, fontWeight: '900' },
   chipTextActive: { color: '#080705' },
+  chipCount: { color: '#d4af37', fontSize: 10, fontWeight: '900', backgroundColor: 'rgba(0,0,0,0.26)', borderRadius: 99, paddingHorizontal: 7, paddingVertical: 2 },
+  chipCountActive: { color: '#080705', backgroundColor: 'rgba(255,255,255,0.32)' },
   summaryRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
   summaryBox: { flex: 1, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(212,175,55,0.14)', backgroundColor: 'rgba(255,255,255,0.055)', padding: 12 },
   summaryValue: { color: '#fff', fontSize: 19, fontWeight: '900' },
