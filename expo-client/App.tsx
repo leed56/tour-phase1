@@ -2,8 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ImageBackground, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AIConciergeScreen } from './src/AIConciergeScreen';
 import { LanguageSelectScreen, LoginPreviewScreen, OnboardingScreen, SplashScreen } from './src/IntroScreens';
-import { ItineraryPreview } from './src/ItineraryPreview';
+import { ItineraryGeneratorPreview } from './src/ItineraryGeneratorPreview';
 import { MobileDetail } from './src/MobileDetail';
 import { MobileSkeletonList } from './src/MobileSkeleton';
 import { POIScreen } from './src/POIScreen';
@@ -11,7 +12,7 @@ import { loadMobileFavorites, saveMobileFavorites } from './src/MobileStorage';
 import { MobileFavorite, isSaved, toggleSaved } from './src/favorites';
 import { getSafeImageUri } from './src/mobileImages';
 import { MobileLanguage, MobileTranslationKey, createMobileTranslator, loadMobileLanguage, mobileLanguages, saveMobileLanguage } from './src/mobileI18n';
-import { getAICopy, getFeedCopy, getMapCopy } from './src/mobileScreenCopy';
+import { getFeedCopy, getMapCopy } from './src/mobileScreenCopy';
 import { getProfileCollectionText, getSavedCountLabel, getSavedGroupTitle } from './src/profileLabels';
 import { getPublicMobileCards, getPublicMobilePOICards } from './src/publicMobileAdapters';
 import { buildLuxuryRouteSuggestions } from './src/TravelRecommendation';
@@ -57,7 +58,6 @@ export default function App() {
   const [favorites, setFavorites] = useState<MobileFavorite[]>([]);
   const favoritesLoaded = useRef(false);
   const mapCopy = useMemo(() => getMapCopy(language), [language]);
-  const aiCopy = useMemo(() => getAICopy(language), [language]);
 
   useEffect(() => {
     let active = true;
@@ -114,13 +114,13 @@ export default function App() {
           ) : screen === 'pois' ? (
             <POIScreen favorites={favorites} onOpen={setSelected} onSave={save} t={t} />
           ) : screen === 'itinerary' ? (
-            <ItineraryPreview favorites={favorites} language={language} />
+            <ItineraryGeneratorPreview favorites={favorites} language={language} />
           ) : screen === 'feed' ? (
             <CrowdFeed language={language} />
           ) : screen === 'map' ? (
             <Panel icon="map" title={mapCopy.title} text={mapCopy.text} />
           ) : screen === 'ai' ? (
-            <Panel icon="sparkles" title={aiCopy.title} text={aiCopy.text} />
+            <AIConciergeScreen language={language} />
           ) : screen === 'profile' ? (
             <Profile favorites={favorites} language={language} onLanguageChange={applyLanguage} t={t} />
           ) : (
