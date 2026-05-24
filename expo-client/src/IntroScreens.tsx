@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MobileLanguage, MobileTranslationKey, mobileLanguages } from './mobileI18n';
+import { getMobileOnboardingSlides } from './mobileOnboardingContent';
 
 export function SplashScreen() {
   return (
@@ -16,12 +17,6 @@ export function SplashScreen() {
     </LinearGradient>
   );
 }
-
-const slides = [
-  { icon: 'diamond', title: 'Luxury Sri Lanka', text: 'Explore handpicked hotels, destinations, vehicles and curated routes.' },
-  { icon: 'car-sport', title: 'Private Chauffeur', text: 'Plan comfortable family, VIP, business and holiday journeys.' },
-  { icon: 'sparkles', title: 'AI Concierge', text: 'Ask for premium routes, beach stays, hill country and safari plans.' },
-] as const;
 
 export function LanguageSelectScreen({ selected, onChoose, t }: { selected: MobileLanguage; onChoose: (language: MobileLanguage) => void; t: (key: MobileTranslationKey) => string }) {
   return (
@@ -53,8 +48,9 @@ export function LanguageSelectScreen({ selected, onChoose, t }: { selected: Mobi
   );
 }
 
-export function OnboardingScreen({ index, onNext, onSkip, t }: { index: number; onNext: () => void; onSkip: () => void; t: (key: MobileTranslationKey) => string }) {
-  const slide = slides[index];
+export function OnboardingScreen({ index, language = 'en', onNext, onSkip, t }: { index: number; language?: MobileLanguage; onNext: () => void; onSkip: () => void; t: (key: MobileTranslationKey) => string }) {
+  const slides = getMobileOnboardingSlides(language);
+  const slide = slides[index] ?? slides[0];
   return (
     <View style={styles.fullPadded}>
       <Pressable onPress={onSkip} style={styles.skipButton}><Text style={styles.skipText}>{t('onboarding.skip')}</Text></Pressable>
