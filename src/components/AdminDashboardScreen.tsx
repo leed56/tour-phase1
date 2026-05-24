@@ -4,6 +4,7 @@ import { affiliateLinks, vehicleRentals } from '../data/travelBusinessData';
 import { hotels, tourPackages } from '../data/premiumContent';
 import { premiumPOIs } from '../data/poiData';
 import { ADMIN_STORE_CHANGED_EVENT, adminStoreKeys, readAdminData } from '../services/adminStore';
+import { getBookingInquiryStats } from '../services/bookingInquiryService';
 import AdminHotelManager from './AdminHotelManager';
 import AdminPackageManager from './AdminPackageManager';
 import AdminPOIManager from './AdminPOIManager';
@@ -14,7 +15,7 @@ interface Props {
   onBack: () => void;
 }
 
-function getAdminStats() {
+function getInventoryStats() {
   return {
     hotels: readAdminData(adminStoreKeys.hotels, hotels).length,
     packages: readAdminData(adminStoreKeys.packages, tourPackages).length,
@@ -25,11 +26,27 @@ function getAdminStats() {
   };
 }
 
+async function getAdminStats() {
+  const inquiries = await getBookingInquiryStats();
+  return {
+    ...getInventoryStats(),
+    inquiries: inquiries.total,
+    newInquiries: inquiries.new,
+    confirmedInquiries: inquiries.confirmed,
+  };
+}
+
 export default function AdminDashboardScreen({ onBack }: Props) {
-  const [stats, setStats] = useState(getAdminStats);
+  const [stats, setStats] = useState({
+    ...getInventoryStats(),
+    inquiries: 0,
+    newInquiries: 0,
+    confirmedInquiries: 0,
+  });
 
   useEffect(() => {
-    const refreshStats = () => setStats(getAdminStats());
+    const refreshStats = () => { void getAdminStats().then(setStats); };
+    refreshStats();
     window.addEventListener(ADMIN_STORE_CHANGED_EVENT, refreshStats);
     return () => window.removeEventListener(ADMIN_STORE_CHANGED_EVENT, refreshStats);
   }, []);
@@ -73,6 +90,9 @@ export default function AdminDashboardScreen({ onBack }: Props) {
         </div>
 
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+          <AdminStat icon={<MessageCircle size={20} />} label="New Leads" value={stats.newInquiries} />
+          <AdminStat icon={<Users size={20} />} label="All Inquiries" value={stats.inquiries} />
+          <AdminStat icon={<Shield size={20} />} label="Confirmed" value={stats.confirmedInquiries} />
           <AdminStat icon={<Hotel size={20} />} label="Hotels" value={stats.hotels} />
           <AdminStat icon={<Package size={20} />} label="Packages" value={stats.packages} />
           <AdminStat icon={<MapPin size={20} />} label="POIs" value={stats.pois} />
