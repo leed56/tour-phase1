@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Hotel } from '../types';
+import { draftItem, getPublishBadge, hideItem, publishItem, toggleFeatured } from '../services/adminPublish';
 import { adminRepository } from '../services/adminRepository';
 import AdminImageUpload from './AdminImageUpload';
 
@@ -28,6 +29,10 @@ export default function AdminHotelManager() {
     await adminRepository.saveHotels(next);
   };
 
+  const updateHotel = (id: string, updater: (hotel: Hotel) => Hotel) => {
+    void saveItems(items.map((item) => (item.id === id ? updater(item) : item)));
+  };
+
   const submitHotel = () => {
     if (!name.trim()) return;
 
@@ -43,6 +48,8 @@ export default function AdminHotelManager() {
       roomTypes: ['Deluxe Room'],
       gallery: [],
       special: 'Admin-managed premium hotel listing.',
+      status: editingId ? items.find((item) => item.id === editingId)?.status || 'draft' : 'draft',
+      featured: editingId ? items.find((item) => item.id === editingId)?.featured || false : false,
     };
 
     if (editingId) {
@@ -71,7 +78,7 @@ export default function AdminHotelManager() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="serif-heading text-2xl font-bold text-white">Hotel Manager</h2>
-          <p className="mt-2 text-sm text-white/50">Add, edit, or remove hotels locally. Later this connects to Firebase/Supabase.</p>
+          <p className="mt-2 text-sm text-white/50">Add, edit, publish, feature, or remove hotels locally. Later this connects to Firebase/Supabase.</p>
         </div>
         {editingId && <span className="rounded-full bg-gold/15 px-3 py-1 text-xs font-semibold text-gold">Editing</span>}
       </div>
@@ -92,21 +99,36 @@ export default function AdminHotelManager() {
       </div>
 
       <div className="mt-5 space-y-3">
-        {items.map((hotel) => (
-          <div key={hotel.id} className="flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/5 p-4">
-            <div className="flex min-w-0 items-center gap-3">
-              <img src={hotel.image} alt={hotel.name} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
-              <div className="min-w-0">
-                <p className="truncate font-semibold text-white">{hotel.name}</p>
-                <p className="text-xs text-white/50">{hotel.location} · ${hotel.price}/night</p>
+        {items.map((hotel) => {
+          const badge = getPublishBadge(hotel.status);
+          return (
+            <div key={hotel.id} className="rounded-2xl border border-white/10 bg-white/5 p-4">
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex min-w-0 items-center gap-3">
+                  <img src={hotel.image} alt={hotel.name} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="truncate font-semibold text-white">{hotel.name}</p>
+                      <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badge.className}`}>{badge.label}</span>
+                      {hotel.featured && <span className="rounded-full border border-gold/30 bg-gold/10 px-2 py-0.5 text-[10px] font-semibold text-gold">Featured</span>}
+                    </div>
+                    <p className="text-xs text-white/50">{hotel.location} · ${hotel.price}/night</p>
+                  </div>
+                </div>
+                <div className="flex shrink-0 gap-2">
+                  <button onClick={() => beginEdit(hotel)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">Edit</button>
+                  <button onClick={() => deleteHotel(hotel.id)} className="rounded-xl border border-red-400/30 px-3 py-2 text-xs text-red-300">Delete</button>
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2 border-t border-white/10 pt-3">
+                <button onClick={() => updateHotel(hotel.id, publishItem)} className="rounded-xl border border-emerald-400/30 px-3 py-2 text-xs text-emerald-200">Publish</button>
+                <button onClick={() => updateHotel(hotel.id, draftItem)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">Draft</button>
+                <button onClick={() => updateHotel(hotel.id, hideItem)} className="rounded-xl border border-white/15 px-3 py-2 text-xs text-white/60">Hide</button>
+                <button onClick={() => updateHotel(hotel.id, toggleFeatured)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">{hotel.featured ? 'Unfeature' : 'Feature'}</button>
               </div>
             </div>
-            <div className="flex shrink-0 gap-2">
-              <button onClick={() => beginEdit(hotel)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">Edit</button>
-              <button onClick={() => deleteHotel(hotel.id)} className="rounded-xl border border-red-400/30 px-3 py-2 text-xs text-red-300">Delete</button>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
