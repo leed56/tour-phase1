@@ -1,0 +1,118 @@
+import { addDoc, collection, getDocs, orderBy, query, serverTimestamp } from 'firebase/firestore';
+import { firebaseDb } from './firebase';
+import { ADMIN_STORE_CHANGED_EVENT, readAdminData, writeAdminData } from './adminStore';
+
+export type BookingInquiryStatus = 'new' | 'contacted' | 'quoted' | 'confirmed' | 'cancelled';
+export type BookingInquirySource = 'whatsapp' | 'ai-concierge' | 'package-detail' | 'hotel-detail' | 'vehicle-rental' | 'general';
+
+export interface BookingInquiry {
+  id: string;
+  customerName: string;
+  phone: string;
+  email?: string;
+  message: string;
+  source: BookingInquirySource;
+  status: BookingInquiryStatus;
+  preferredDate?: string;
+  guestCount?: number;
+  budget?: string;
+  itemId?: string;
+  itemTitle?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NewBookingInquiryInput {
+  customerName: string;
+  phone: string;
+  email?: string;
+  message: string;
+  source?: BookingInquirySource;
+  preferredDate?: string;
+  guestCount?: number;
+  budget?: string;
+  itemId?: string;
+  itemTitle?: string;
+}
+
+const LOCAL_INQUIRY_KEY = 'crt_admin_booking_inquiries';
+
+function getInquiryBackendMode() {
+  return import.meta.env.VITE_ADMIN_BACKEND === 'firebase' ? 'firebase' : 'local-storage';
+}
+
+function notifyInquiryChanged() {
+  window.dispatchEvent(new CustomEvent(ADMIN_STORE_CHANGED_EVENT, { detail: { key: LOCAL_INQUIRY_KEY } }));
+}
+
+function createInquiry(input: NewBookingInquiryInput): BookingInquiry {
+  const now = new Date().toISOString();
+  return {
+    id: `inquiry-${Date.now()}`,
+    customerName: input.customerName,
+    phone: input.phone,
+    email: input.email,
+    message: input.message,
+    source: input.source || 'general',
+    status: 'new',
+    preferredDate: input.preferredDate,
+    guestCount: input.guestCount,
+    budget: input.budget,
+    itemId: input.itemId,
+    itemTitle: input.itemTitle,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export async function submitBookingInquiry(input: NewBookingInquiryInput): Promise<BookingInquiry> {
+  const inquiry = createInquiry(input);
+
+  if (getInquiryBackendMode() === 'firebase') {
+    const { id: _id, ...firestoreData } = inquiry;
+    const docRef = await addDoc(collection(firebaseDb, 'booking_inquiries'), {
+      ...firestoreData,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    notifyInquiryChanged();
+    return { ...inquiry, id: docRef.id };
+  }
+
+  const current = readAdminData<BookingInquiry[]>(LOCAL_INQUIRY_KEY, []);
+  const next = [inquiry, ...current];
+  writeAdminData(LOCAL_INQUIRY_KEY, next);
+  notifyInquiryChanged();
+  return inquiry;
+}
+
+export async function listBookingInquiries(): Promise<BookingInquiry[]> {
+  if (getInquiryBackendMode() === 'firebase') {
+    const snapshot = await getDocs(query(collection(firebaseDb, 'booking_inquiries'), orderBy('updatedAt', 'desc')));
+    return snapshot.docs.map((entry) => {
+      const data = entry.data();
+      return {
+        id: entry.id,
+        customerName: String(data.customerName || ''),
+        phone: String(data.phone || ''),
+        email: data.email ? String(data.email) : undefined,
+        message: String(data.message || ''),
+        source: (data.source || 'general') as BookingInquirySource,
+        status: (data.status || 'new') as BookingInquiryStatus,
+        preferredDate: data.preferredDate ? String(data.preferredDate) : undefined,
+        guestCount: typeof data.guestCount === 'number' ? data.guestCount : undefined,
+        budget: data.budget ? String(data.budget) : undefined,
+        itemId: data.itemId ? String(data.itemId) : undefined,
+        itemTitle: data.itemTitle ? String(data.itemTitle) : undefined,
+        createdAt: typeof data.createdAt === 'string' ? data.createdAt : new Date().toISOString(),
+        updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : new Date().toISOString(),
+      };
+    });
+  }
+
+  return readAdminData<BookingInquiry[]>(LOCAL_INQUIRY_KEY, []);
+}
+
+export function getBookingInquiryBackendMode() {
+  return getInquiryBackendMode();
+}
