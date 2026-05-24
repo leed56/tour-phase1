@@ -1,6 +1,6 @@
 import { doc, writeBatch } from 'firebase/firestore';
 import { getFirebaseDb } from './firebase';
-import { PublicInventoryCollection } from './firebaseCollections';
+import type { PublicInventoryCollection } from './firebaseCollections';
 
 export async function syncInventoryToFirebase<T extends { id: string }>(collectionName: PublicInventoryCollection, items: T[]): Promise<void> {
   const db = getFirebaseDb();
