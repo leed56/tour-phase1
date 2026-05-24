@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { MobileTranslationKey } from './mobileI18n';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { MobileLanguage, MobileTranslationKey, mobileLanguages } from './mobileI18n';
 
 export function SplashScreen() {
   return (
@@ -22,6 +22,36 @@ const slides = [
   { icon: 'car-sport', title: 'Private Chauffeur', text: 'Plan comfortable family, VIP, business and holiday journeys.' },
   { icon: 'sparkles', title: 'AI Concierge', text: 'Ask for premium routes, beach stays, hill country and safari plans.' },
 ] as const;
+
+export function LanguageSelectScreen({ selected, onChoose, t }: { selected: MobileLanguage; onChoose: (language: MobileLanguage) => void; t: (key: MobileTranslationKey) => string }) {
+  return (
+    <View style={styles.languageFull}>
+      <View style={styles.aura} />
+      <View style={styles.languageHeader}>
+        <View style={styles.onboardIcon}><Ionicons name="globe" size={42} color="#d4af37" /></View>
+        <Text style={styles.eyebrow}>{t('language.kicker')}</Text>
+        <Text style={styles.onboardTitle}>{t('language.title')}</Text>
+        <Text style={styles.onboardText}>{t('language.subtitle')}</Text>
+      </View>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.languageList}>
+        {mobileLanguages.map((language) => {
+          const active = language.code === selected;
+          return (
+            <Pressable key={language.code} onPress={() => onChoose(language.code)} style={[styles.languageCard, active && styles.languageCardActive]}>
+              <View>
+                <Text style={styles.languageNative}>{language.nativeName}</Text>
+                <Text style={styles.languageEnglish}>{language.englishName}</Text>
+              </View>
+              <View style={[styles.languageBadge, active && styles.languageBadgeActive]}>
+                <Text style={[styles.languageBadgeText, active && styles.languageBadgeTextActive]}>{active ? '✓' : language.code.toUpperCase()}</Text>
+              </View>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
 
 export function OnboardingScreen({ index, onNext, onSkip, t }: { index: number; onNext: () => void; onSkip: () => void; t: (key: MobileTranslationKey) => string }) {
   const slide = slides[index];
@@ -57,6 +87,17 @@ export function LoginPreviewScreen({ onContinue, t }: { onContinue: () => void; 
 const styles = StyleSheet.create({
   full: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#050403' },
   fullPadded: { flex: 1, backgroundColor: '#080705', padding: 26, justifyContent: 'center' },
+  languageFull: { flex: 1, backgroundColor: '#080705', paddingHorizontal: 24, paddingTop: 54, paddingBottom: 20 },
+  languageHeader: { paddingBottom: 12 },
+  languageList: { gap: 10, paddingBottom: 28 },
+  languageCard: { borderRadius: 22, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', backgroundColor: 'rgba(255,255,255,0.055)', padding: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  languageCardActive: { borderColor: 'rgba(212,175,55,0.58)', backgroundColor: 'rgba(212,175,55,0.10)' },
+  languageNative: { color: '#fff', fontSize: 18, fontWeight: '900' },
+  languageEnglish: { color: 'rgba(255,255,255,0.45)', fontSize: 11, textTransform: 'uppercase', letterSpacing: 1.6, marginTop: 4 },
+  languageBadge: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
+  languageBadgeActive: { backgroundColor: '#d4af37' },
+  languageBadgeText: { color: 'rgba(255,255,255,0.55)', fontSize: 10, fontWeight: '900' },
+  languageBadgeTextActive: { color: '#090805', fontSize: 16 },
   aura: { position: 'absolute', width: 310, height: 310, borderRadius: 155, backgroundColor: 'rgba(212,175,55,0.14)', top: 130 },
   logoRing: { width: 126, height: 126, borderRadius: 63, borderWidth: 1, borderColor: 'rgba(212,175,55,0.45)', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(212,175,55,0.10)' },
   logo: { fontSize: 58 },
