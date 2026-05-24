@@ -8,6 +8,7 @@ import AdminHotelManager from './AdminHotelManager';
 import AdminPackageManager from './AdminPackageManager';
 import AdminPOIManager from './AdminPOIManager';
 import AdminVehicleManager from './AdminVehicleManager';
+import AdminInquiryInbox from './AdminInquiryInbox';
 
 interface Props {
   onBack: () => void;
@@ -79,6 +80,8 @@ export default function AdminDashboardScreen({ onBack }: Props) {
           <AdminStat icon={<Link size={20} />} label="Affiliate" value={stats.affiliates} />
           <AdminStat icon={<MessageCircle size={20} />} label="WhatsApp" value={stats.whatsapp} />
         </div>
+
+        <AdminInquiryInbox />
 
         <div className="grid gap-6 xl:grid-cols-2">
           <AdminHotelManager />
