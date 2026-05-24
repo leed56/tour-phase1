@@ -89,7 +89,7 @@ export default function App() {
           ) : screen === 'pois' ? (
             <POIScreen favorites={favorites} onOpen={setSelected} onSave={save} />
           ) : screen === 'itinerary' ? (
-            <ItineraryPreview />
+            <ItineraryPreview favorites={favorites} />
           ) : screen === 'feed' ? (
             <CrowdFeed />
           ) : screen === 'map' ? (
