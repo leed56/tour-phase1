@@ -1,7 +1,7 @@
 export type MobileFavorite = {
   id: string;
   title: string;
-  type: 'destination' | 'hotel' | 'package' | 'vehicle';
+  type: 'destination' | 'hotel' | 'package' | 'vehicle' | 'poi';
 };
 
 export function isSaved(items: MobileFavorite[], id: string) {
