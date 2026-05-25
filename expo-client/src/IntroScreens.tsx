@@ -19,23 +19,24 @@ export function SplashScreen() {
 }
 
 export function LanguageSelectScreen({ selected, onChoose, t }: { selected: MobileLanguage; onChoose: (language: MobileLanguage) => void; t: (key: MobileTranslationKey) => string }) {
+  const rtl = selected === 'ar';
   return (
     <View style={styles.languageFull}>
       <View style={styles.aura} />
       <View style={styles.languageHeader}>
-        <View style={styles.onboardIcon}><Ionicons name="globe" size={42} color="#d4af37" /></View>
-        <Text style={styles.eyebrow}>{t('language.kicker')}</Text>
-        <Text style={styles.onboardTitle}>{t('language.title')}</Text>
-        <Text style={styles.onboardText}>{t('language.subtitle')}</Text>
+        <View style={[styles.onboardIcon, rtl && styles.alignEnd]}><Ionicons name="globe" size={42} color="#d4af37" /></View>
+        <Text style={[styles.eyebrow, rtl && styles.textRight]}>{t('language.kicker')}</Text>
+        <Text style={[styles.onboardTitle, rtl && styles.textRight]}>{t('language.title')}</Text>
+        <Text style={[styles.onboardText, rtl && styles.textRight]}>{t('language.subtitle')}</Text>
       </View>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.languageList}>
         {mobileLanguages.map((language) => {
           const active = language.code === selected;
           return (
-            <Pressable key={language.code} onPress={() => onChoose(language.code)} style={[styles.languageCard, active && styles.languageCardActive]}>
+            <Pressable key={language.code} onPress={() => onChoose(language.code)} style={[styles.languageCard, rtl && styles.rowReverse, active && styles.languageCardActive]}>
               <View>
-                <Text style={styles.languageNative}>{language.nativeName}</Text>
-                <Text style={styles.languageEnglish}>{language.englishName}</Text>
+                <Text style={[styles.languageNative, rtl && styles.textRight]}>{language.nativeName}</Text>
+                <Text style={[styles.languageEnglish, rtl && styles.textRight]}>{language.englishName}</Text>
               </View>
               <View style={[styles.languageBadge, active && styles.languageBadgeActive]}>
                 <Text style={[styles.languageBadgeText, active && styles.languageBadgeTextActive]}>{active ? '✓' : language.code.toUpperCase()}</Text>
@@ -51,29 +52,31 @@ export function LanguageSelectScreen({ selected, onChoose, t }: { selected: Mobi
 export function OnboardingScreen({ index, language = 'en', onNext, onSkip, t }: { index: number; language?: MobileLanguage; onNext: () => void; onSkip: () => void; t: (key: MobileTranslationKey) => string }) {
   const slides = getMobileOnboardingSlides(language);
   const slide = slides[index] ?? slides[0];
+  const rtl = language === 'ar';
   return (
     <View style={styles.fullPadded}>
-      <Pressable onPress={onSkip} style={styles.skipButton}><Text style={styles.skipText}>{t('onboarding.skip')}</Text></Pressable>
-      <View style={styles.onboardIcon}><Ionicons name={slide.icon} size={42} color="#d4af37" /></View>
-      <Text style={styles.eyebrow}>Premium Travel App</Text>
-      <Text style={styles.onboardTitle}>{slide.title}</Text>
-      <Text style={styles.onboardText}>{slide.text}</Text>
-      <View style={styles.dots}>{slides.map((_, i) => <View key={i} style={[styles.dot, i === index && styles.dotActive]} />)}</View>
+      <Pressable onPress={onSkip} style={[styles.skipButton, rtl ? styles.skipButtonRTL : styles.skipButtonLTR]}><Text style={styles.skipText}>{t('onboarding.skip')}</Text></Pressable>
+      <View style={[styles.onboardIcon, rtl && styles.alignEnd]}><Ionicons name={slide.icon} size={42} color="#d4af37" /></View>
+      <Text style={[styles.eyebrow, rtl && styles.textRight]}>Premium Travel App</Text>
+      <Text style={[styles.onboardTitle, rtl && styles.onboardTitleRTL]}>{slide.title}</Text>
+      <Text style={[styles.onboardText, rtl && styles.onboardTextRTL]}>{slide.text}</Text>
+      <View style={[styles.dots, rtl && styles.dotsRTL]}>{slides.map((_, i) => <View key={i} style={[styles.dot, i === index && styles.dotActive]} />)}</View>
       <Pressable onPress={onNext} style={styles.goldButton}><Text style={styles.goldText}>{index === slides.length - 1 ? t('onboarding.start') : t('onboarding.next')}</Text></Pressable>
     </View>
   );
 }
 
 export function LoginPreviewScreen({ onContinue, t }: { onContinue: () => void; t: (key: MobileTranslationKey) => string }) {
+  const rtl = t('tab.home') === 'الرئيسية';
   return (
     <View style={styles.fullPadded}>
-      <View style={styles.logoRingSmall}><Text style={styles.logoSmall}>🦁</Text></View>
-      <Text style={styles.eyebrow}>{t('login.kicker')}</Text>
-      <Text style={styles.onboardTitle}>{t('login.title')}</Text>
-      <Text style={styles.onboardText}>{t('login.text')}</Text>
+      <View style={[styles.logoRingSmall, rtl && styles.alignEnd]}><Text style={styles.logoSmall}>🦁</Text></View>
+      <Text style={[styles.eyebrow, rtl && styles.textRight]}>{t('login.kicker')}</Text>
+      <Text style={[styles.onboardTitle, rtl && styles.onboardTitleRTL]}>{t('login.title')}</Text>
+      <Text style={[styles.onboardText, rtl && styles.onboardTextRTL]}>{t('login.text')}</Text>
       <View style={styles.loginCard}>
-        <Text style={styles.loginLabel}>{t('login.demo')}</Text>
-        <Text style={styles.loginValue}>guest@ceylonroyaltravels.com</Text>
+        <Text style={[styles.loginLabel, rtl && styles.textRight]}>{t('login.demo')}</Text>
+        <Text style={[styles.loginValue, rtl && styles.textRight]}>guest@ceylonroyaltravels.com</Text>
       </View>
       <Pressable onPress={onContinue} style={styles.goldButton}><Text style={styles.goldText}>{t('login.continue')}</Text></Pressable>
     </View>
@@ -87,6 +90,9 @@ const styles = StyleSheet.create({
   languageHeader: { paddingBottom: 12 },
   languageList: { gap: 10, paddingBottom: 28 },
   languageCard: { borderRadius: 22, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', backgroundColor: 'rgba(255,255,255,0.055)', padding: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  rowReverse: { flexDirection: 'row-reverse' },
+  textRight: { textAlign: 'right' },
+  alignEnd: { alignSelf: 'flex-end' },
   languageCardActive: { borderColor: 'rgba(212,175,55,0.58)', backgroundColor: 'rgba(212,175,55,0.10)' },
   languageNative: { color: '#fff', fontSize: 18, fontWeight: '900' },
   languageEnglish: { color: 'rgba(255,255,255,0.45)', fontSize: 11, textTransform: 'uppercase', letterSpacing: 1.6, marginTop: 4 },
@@ -102,12 +108,17 @@ const styles = StyleSheet.create({
   eyebrow: { color: '#d4af37', fontSize: 11, textTransform: 'uppercase', letterSpacing: 3, marginTop: 24, fontWeight: '800' },
   splashTitle: { color: '#fff', fontSize: 48, fontWeight: '900', marginTop: 12, letterSpacing: 4 },
   splashSub: { color: 'rgba(255,255,255,0.55)', fontSize: 14, marginTop: 10 },
-  skipButton: { position: 'absolute', right: 24, top: 56, padding: 10 },
+  skipButton: { position: 'absolute', top: 56, padding: 10 },
+  skipButtonLTR: { right: 24 },
+  skipButtonRTL: { left: 24 },
   skipText: { color: 'rgba(255,255,255,0.55)', fontWeight: '700' },
   onboardIcon: { width: 96, height: 96, borderRadius: 48, borderWidth: 1, borderColor: 'rgba(212,175,55,0.30)', backgroundColor: 'rgba(255,255,255,0.055)', alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   onboardTitle: { color: '#fff', fontSize: 38, lineHeight: 44, fontWeight: '900', marginTop: 14 },
+  onboardTitleRTL: { textAlign: 'right', fontSize: 34, lineHeight: 44 },
   onboardText: { color: 'rgba(255,255,255,0.62)', fontSize: 15, lineHeight: 24, marginTop: 16 },
+  onboardTextRTL: { textAlign: 'right', lineHeight: 26 },
   dots: { flexDirection: 'row', gap: 8, marginTop: 34 },
+  dotsRTL: { flexDirection: 'row-reverse', alignSelf: 'flex-end' },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.20)' },
   dotActive: { width: 26, backgroundColor: '#d4af37' },
   goldButton: { marginTop: 34, borderRadius: 20, backgroundColor: '#d4af37', paddingVertical: 16, alignItems: 'center' },
