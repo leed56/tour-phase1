@@ -75,7 +75,7 @@ export const healthCheck = onRequest({ cors: true }, async (_req, res) => {
   });
 });
 
-export const generateItinerary = onRequest({ cors: true }, async (req, res) => {
+export const generateItinerary = onRequest({ cors: true, secrets: ["GEMINI_API_KEY"] }, async (req, res) => {
   try {
     if (req.method !== "POST") {
       res.status(405).json({ error: "Use POST" });
