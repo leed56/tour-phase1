@@ -1,12 +1,61 @@
+import { useEffect, useState } from 'react';
 import { Flame, MapPin, Sparkles, Users } from 'lucide-react';
 import { premiumPOIs } from '../data/poiData';
+import { getPublicPOIListings } from '../services/publicContentRepository';
+import { subscribePublishedInventory } from '../services/firestoreSync';
+import type { PublicPOI } from '../services/publicContent';
 
 interface Props {
   onBack: () => void;
 }
 
+const categories = ['All', 'Heritage', 'Beach', 'Wildlife', 'Hill Country', 'Religious'];
+
 export default function CrowdFeedScreen({ onBack }: Props) {
-  const featured = premiumPOIs.slice(0, 12);
+  const [pois, setPois] = useState<PublicPOI[]>(premiumPOIs as PublicPOI[]);
+  const [activeCategory, setActiveCategory] = useState('All');
+  const [syncStatus, setSyncStatus] = useState('Loading trending places...');
+
+  useEffect(() => {
+    let mounted = true;
+
+    getPublicPOIListings()
+      .then((items) => {
+        if (!mounted || !items.length) return;
+        setPois(items);
+        setSyncStatus(`Loaded ${items.length} trending places`);
+      })
+      .catch((error) => {
+        console.warn('Using fallback crowd feed POIs', error);
+        if (mounted) setSyncStatus('Using fallback trending places');
+      });
+
+    const unsubscribe = subscribePublishedInventory<PublicPOI>(
+      'pois',
+      ({ items, status }) => {
+        if (!mounted) return;
+        if (status === 'firebase' && items.length) {
+          setPois(items);
+          setSyncStatus(`Live Firebase sync - ${items.length} places`);
+          return;
+        }
+        if (status === 'fallback') setSyncStatus('Using fallback trending places');
+      },
+      (error) => {
+        console.warn('Crowd feed realtime sync fallback', error);
+        if (mounted) setSyncStatus('Crowd feed sync fallback active');
+      },
+    );
+
+    return () => {
+      mounted = false;
+      unsubscribe();
+    };
+  }, []);
+
+  const featured = pois
+    .filter((poi) => activeCategory === 'All' || poi.category === activeCategory)
+    .slice(0, 12);
 
   return (
     <div className="no-scrollbar h-full overflow-y-auto bg-bg-deep px-6 pt-14 pb-32">
@@ -25,11 +74,16 @@ export default function CrowdFeedScreen({ onBack }: Props) {
         <p className="mt-4 text-sm leading-7 text-white/60">
           Discover premium points of interest with crowd level, best time, category, and AI-style recommendations.
         </p>
+        <p className="mt-3 text-xs text-gold">{syncStatus}</p>
       </div>
 
       <div className="mb-6 flex gap-2 overflow-x-auto no-scrollbar">
-        {['All', 'Heritage', 'Beach', 'Wildlife', 'Hill Country', 'Religious'].map((tab) => (
-          <button key={tab} className="shrink-0 rounded-full border border-gold/20 bg-gold/10 px-4 py-2 text-xs text-gold">
+        {categories.map((tab) => (
+          <button
+            key={tab}
+            onClick={() => setActiveCategory(tab)}
+            className={`shrink-0 rounded-full border px-4 py-2 text-xs ${activeCategory === tab ? 'border-gold bg-gold text-black' : 'border-gold/20 bg-gold/10 text-gold'}`}
+          >
             {tab}
           </button>
         ))}
@@ -45,7 +99,7 @@ export default function CrowdFeedScreen({ onBack }: Props) {
                 #{index + 1} Trending
               </div>
               <div className="absolute right-4 top-4 rounded-full bg-black/60 px-3 py-1 text-xs text-white backdrop-blur-xl">
-                {poi.rating} ★
+                {poi.rating} star
               </div>
               <div className="absolute bottom-5 left-5 right-5">
                 <p className="text-xs uppercase tracking-widest text-gold">{poi.category}</p>
@@ -80,7 +134,7 @@ export default function CrowdFeedScreen({ onBack }: Props) {
   );
 }
 
-function Info({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+function Info({ icon, label, value }: { icon: React.ReactNode; label: string }) {
   return (
     <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
       <div className="mb-2 flex items-center gap-2 text-gold">{icon}<span className="text-[10px] uppercase tracking-widest">{label}</span></div>
