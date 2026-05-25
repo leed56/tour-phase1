@@ -101,6 +101,8 @@ export default function AdminHotelManager() {
   };
 
   const deleteHotel = (id: string) => {
+    const hotel = items.find((item) => item.id === id);
+    if (!window.confirm(`Delete hotel "${hotel?.name || id}"? This also removes it from Firebase when sync is active.`)) return;
     void saveItems(items.filter((item) => item.id !== id));
     if (editingId === id) resetForm();
   };
