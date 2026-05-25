@@ -14,3 +14,4 @@ functions/lib/
 # Accidental root lock files
 package-lock.json
 expo-client/package-lock.json
+.vercel
