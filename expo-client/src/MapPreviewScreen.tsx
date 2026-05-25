@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ImageBackground, Pressable, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import { MobileFavorite, isSaved } from './favorites';
@@ -17,6 +17,7 @@ type MapPreviewProps = {
 
 type Coordinate = { latitude: number; longitude: number };
 type MapCategory = { value: string; label: string };
+type RouteStop = { label: string; key: string; coordinate: Coordinate };
 
 const categories: MapCategory[] = [
   { value: 'All', label: 'All' },
@@ -26,7 +27,6 @@ const categories: MapCategory[] = [
   { value: 'Hill Country', label: 'Hill Country' },
   { value: 'Family', label: 'Family' },
 ];
-const routeStops = ['Colombo', 'Sigiriya', 'Kandy', 'Ella', 'Galle'];
 
 const sriLankaRegion = {
   latitude: 7.8731,
@@ -37,6 +37,7 @@ const sriLankaRegion = {
 
 const coordinates: Record<string, Coordinate> = {
   colombo: { latitude: 6.9271, longitude: 79.8612 },
+  negombo: { latitude: 7.2083, longitude: 79.8358 },
   sigiriya: { latitude: 7.9570, longitude: 80.7603 },
   dambulla: { latitude: 7.8731, longitude: 80.6510 },
   kandy: { latitude: 7.2906, longitude: 80.6337 },
@@ -63,6 +64,19 @@ const coordinates: Record<string, Coordinate> = {
   pinnawala: { latitude: 7.3008, longitude: 80.3889 },
 };
 
+const routeStops: RouteStop[] = [
+  { label: 'Colombo', key: 'colombo', coordinate: coordinates.colombo },
+  { label: 'Negombo', key: 'negombo', coordinate: coordinates.negombo },
+  { label: 'Sigiriya', key: 'sigiriya', coordinate: coordinates.sigiriya },
+  { label: 'Dambulla', key: 'dambulla', coordinate: coordinates.dambulla },
+  { label: 'Kandy', key: 'kandy', coordinate: coordinates.kandy },
+  { label: 'Nuwara Eliya', key: 'nuwara', coordinate: coordinates.nuwara },
+  { label: 'Ella', key: 'ella', coordinate: coordinates.ella },
+  { label: 'Yala', key: 'yala', coordinate: coordinates.yala },
+  { label: 'Galle', key: 'galle', coordinate: coordinates.galle },
+  { label: 'Bentota', key: 'bentota', coordinate: coordinates.bentota },
+];
+
 const fallbackPins = Object.values(coordinates);
 
 function categoryFor(item: MobileCardItem) {
@@ -88,12 +102,14 @@ function coordinateFor(item: MobileCardItem, index: number): Coordinate {
 }
 
 export function MapPreviewScreen({ language, favorites, extraPOIs = [], onOpen, onSave }: MapPreviewProps) {
+  const mapRef = useRef<MapView | null>(null);
   const copy = getMapCopy(language);
   const isRTL = language === 'ar';
   const textAlign = isRTL ? 'right' : 'left';
   const rowDirection = isRTL ? 'row-reverse' : 'row';
   const [activeCategory, setActiveCategory] = useState('All');
   const [activePOI, setActivePOI] = useState<MobileCardItem | null>(null);
+  const [activeStop, setActiveStop] = useState<string | null>(null);
 
   const pois = useMemo(() => {
     const merged = [...extraPOIs, ...getPublicMobilePOICards()];
@@ -122,6 +138,13 @@ export function MapPreviewScreen({ language, favorites, extraPOIs = [], onOpen, 
 
   const selected = activePOI || filteredPOIs[0] || mappedPOIs[0];
 
+  const focusRouteStop = (stop: RouteStop) => {
+    setActiveStop(stop.key);
+    const matchedPOI = mappedPOIs.find((item) => `${item.id} ${item.title} ${item.subtitle}`.toLowerCase().includes(stop.key));
+    if (matchedPOI) setActivePOI(matchedPOI);
+    mapRef.current?.animateToRegion({ ...stop.coordinate, latitudeDelta: 0.55, longitudeDelta: 0.45 }, 550);
+  };
+
   return (
     <View style={styles.panel}>
       <View style={[styles.topRow, { flexDirection: rowDirection }]}>
@@ -132,18 +155,19 @@ export function MapPreviewScreen({ language, favorites, extraPOIs = [], onOpen, 
         </View>
       </View>
 
+      <Text style={[styles.routeTitle, { textAlign }]}>{isRTL ? 'أماكن سريعة' : 'Quick Sri Lanka stops'}</Text>
       <View style={[styles.routeStrip, { flexDirection: rowDirection }]}>
         {routeStops.map((stop, index) => (
-          <View key={stop} style={styles.routeStop}>
+          <Pressable key={stop.key} onPress={() => focusRouteStop(stop)} style={[styles.routeStop, activeStop === stop.key && styles.routeStopActive]}>
             <View style={styles.routeDot}><Text style={styles.routeDotText}>{index + 1}</Text></View>
-            <Text style={styles.routeStopText}>{stop}</Text>
-          </View>
+            <Text style={styles.routeStopText}>{stop.label}</Text>
+          </Pressable>
         ))}
       </View>
 
       <View style={[styles.chips, { flexDirection: rowDirection }]}>
         {categories.map((category) => (
-          <Pressable key={category.value} onPress={() => { setActiveCategory(category.value); setActivePOI(null); }} style={[styles.chip, activeCategory === category.value && styles.chipActive]}>
+          <Pressable key={category.value} onPress={() => { setActiveCategory(category.value); setActivePOI(null); setActiveStop(null); }} style={[styles.chip, activeCategory === category.value && styles.chipActive]}>
             <Text style={[styles.chipText, activeCategory === category.value && styles.chipTextActive]}>{category.label}</Text>
           </Pressable>
         ))}
@@ -153,6 +177,7 @@ export function MapPreviewScreen({ language, favorites, extraPOIs = [], onOpen, 
 
       <View style={styles.mapFrame}>
         <MapView
+          ref={mapRef}
           provider={PROVIDER_GOOGLE}
           style={styles.map}
           initialRegion={sriLankaRegion}
@@ -198,7 +223,7 @@ export function MapPreviewScreen({ language, favorites, extraPOIs = [], onOpen, 
       )}
 
       <Text style={[styles.note, { textAlign }]}>
-        {isRTL ? 'الخريطة تعرض جميع الأماكن حسب الفئة، مع استخدام إحداثيات دقيقة عند توفرها.' : 'Map shows all POIs by category and uses exact coordinates where available.'}
+        {isRTL ? 'اضغط على أي مكان سريع لتحريك الخريطة. الخريطة تعرض جميع الأماكن حسب الفئة.' : 'Tap any quick stop to move the map. Categories still show all POIs.'}
       </Text>
     </View>
   );
@@ -210,8 +235,10 @@ const styles = StyleSheet.create({
   iconCircle: { width: 58, height: 58, borderRadius: 29, borderWidth: 1, borderColor: 'rgba(212,175,55,0.28)', backgroundColor: 'rgba(212,175,55,0.08)', alignItems: 'center', justifyContent: 'center' },
   title: { color: '#fff', fontSize: 26, fontWeight: '900' },
   text: { color: 'rgba(255,255,255,0.62)', fontSize: 13, lineHeight: 21, marginTop: 8 },
-  routeStrip: { flexWrap: 'wrap', gap: 8, marginTop: 18 },
+  routeTitle: { color: '#d4af37', fontSize: 11, textTransform: 'uppercase', letterSpacing: 1.3, fontWeight: '900', marginTop: 18 },
+  routeStrip: { flexWrap: 'wrap', gap: 8, marginTop: 10 },
   routeStop: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 999, backgroundColor: 'rgba(212,175,55,0.08)', borderWidth: 1, borderColor: 'rgba(212,175,55,0.16)', paddingHorizontal: 9, paddingVertical: 7 },
+  routeStopActive: { borderColor: 'rgba(212,175,55,0.80)', backgroundColor: 'rgba(212,175,55,0.18)' },
   routeDot: { width: 18, height: 18, borderRadius: 9, backgroundColor: '#d4af37', alignItems: 'center', justifyContent: 'center' },
   routeDotText: { color: '#080705', fontSize: 10, fontWeight: '900' },
   routeStopText: { color: '#fff', fontSize: 10, fontWeight: '800' },
