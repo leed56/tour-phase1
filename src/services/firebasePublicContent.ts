@@ -1,13 +1,12 @@
 import { collection, getDocs, orderBy, query, where } from 'firebase/firestore';
-import { getFirebaseDb } from './firebase';
+import { firestoreDb, isFirebaseConfigured } from './firebaseClient';
 import type { PublicInventoryCollection } from './firebaseCollections';
 
 export async function getPublishedFirebaseItems<T>(collectionName: PublicInventoryCollection): Promise<T[]> {
-  const db = getFirebaseDb();
-  if (!db) return [];
+  if (!isFirebaseConfigured) return [];
 
   const snapshot = await getDocs(query(
-    collection(db, collectionName),
+    collection(firestoreDb, collectionName),
     where('status', '==', 'published'),
     orderBy('updatedAt', 'desc'),
   ));
