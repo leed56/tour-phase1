@@ -3,6 +3,7 @@ import { VehicleRental } from '../data/travelBusinessData';
 import { PublishStatus } from '../types';
 import { draftItem, getPublishBadge, hideItem, publishItem, toggleFeatured } from '../services/adminPublish';
 import { adminRepository } from '../services/adminRepository';
+import { subscribeCmsRecords } from '../services/firestoreSync';
 import AdminImageUpload from './AdminImageUpload';
 
 type AdminVehicleRental = VehicleRental & {
@@ -19,9 +20,40 @@ export default function AdminVehicleManager() {
   const [price, setPrice] = useState('');
   const [seats, setSeats] = useState('4');
   const [image, setImage] = useState('');
+  const [syncStatus, setSyncStatus] = useState('Loading vehicles...');
 
   useEffect(() => {
-    adminRepository.getVehicles().then((data) => setItems(data as AdminVehicleRental[]));
+    let isMounted = true;
+
+    adminRepository.getVehicles().then((data) => {
+      if (isMounted) setItems(data as AdminVehicleRental[]);
+    });
+
+    const unsubscribe = subscribeCmsRecords<AdminVehicleRental>(
+      'vehicles',
+      ({ items: liveItems, status }) => {
+        if (!isMounted) return;
+        if (status === 'firebase') {
+          setItems(liveItems);
+          setSyncStatus(`Live Firebase sync · ${liveItems.length} vehicles`);
+          return;
+        }
+
+        adminRepository.getVehicles().then((data) => {
+          if (!isMounted) return;
+          setItems(data as AdminVehicleRental[]);
+          setSyncStatus(`Fallback local data · ${(data as AdminVehicleRental[]).length} vehicles`);
+        });
+      },
+      (error) => {
+        if (isMounted) setSyncStatus(error.message || 'Vehicle sync failed. Using fallback.');
+      },
+    );
+
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
   }, []);
 
   const resetForm = () => {
@@ -87,6 +119,7 @@ export default function AdminVehicleManager() {
         <div>
           <h2 className="serif-heading text-2xl font-bold text-white">Vehicle Manager</h2>
           <p className="mt-2 text-sm text-white/50">Manage rental vehicles, pricing, images, seats, publish status, and chauffeur packages.</p>
+          <p className="mt-2 text-xs text-gold">{syncStatus}</p>
         </div>
         {editingId && <span className="rounded-full bg-gold/15 px-3 py-1 text-xs font-semibold text-gold">Editing</span>}
       </div>
