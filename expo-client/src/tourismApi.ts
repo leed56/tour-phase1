@@ -30,6 +30,11 @@ export type GenerateItineraryInput = {
   familyFriendly?: boolean;
 };
 
+export type ConciergeChatMessage = {
+  role: 'user' | 'assistant';
+  text: string;
+};
+
 export async function generateTourismItinerary(input: GenerateItineraryInput): Promise<GeneratedItinerary | null> {
   try {
     const response = await fetch(`${TOURISM_API_BASE_URL}/api/generate-itinerary`, {
@@ -43,6 +48,23 @@ export async function generateTourismItinerary(input: GenerateItineraryInput): P
     return data.itinerary as GeneratedItinerary;
   } catch (error) {
     console.warn('Tourism itinerary API failed', error);
+    return null;
+  }
+}
+
+export async function sendConciergeChatMessage(input: { language: string; message: string; history: ConciergeChatMessage[] }): Promise<string | null> {
+  try {
+    const response = await fetch(`${TOURISM_API_BASE_URL}/api/concierge-chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    });
+
+    const data = await response.json();
+    if (!response.ok || !data?.ok || !data?.reply) return null;
+    return String(data.reply);
+  } catch (error) {
+    console.warn('Tourism concierge API failed', error);
     return null;
   }
 }
