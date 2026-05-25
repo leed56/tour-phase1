@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { TourPackage } from '../types';
 import { draftItem, getPublishBadge, hideItem, publishItem, toggleFeatured } from '../services/adminPublish';
 import { adminRepository } from '../services/adminRepository';
+import { subscribeCmsRecords } from '../services/firestoreSync';
 import AdminImageUpload from './AdminImageUpload';
 
 export default function AdminPackageManager() {
@@ -12,9 +13,40 @@ export default function AdminPackageManager() {
   const [days, setDays] = useState('5 Days / 4 Nights');
   const [price, setPrice] = useState('');
   const [image, setImage] = useState('');
+  const [syncStatus, setSyncStatus] = useState('Loading packages...');
 
   useEffect(() => {
-    adminRepository.getPackages().then(setItems);
+    let isMounted = true;
+
+    adminRepository.getPackages().then((data) => {
+      if (isMounted) setItems(data);
+    });
+
+    const unsubscribe = subscribeCmsRecords<TourPackage>(
+      'packages',
+      ({ items: liveItems, status }) => {
+        if (!isMounted) return;
+        if (status === 'firebase') {
+          setItems(liveItems);
+          setSyncStatus(`Live Firebase sync · ${liveItems.length} packages`);
+          return;
+        }
+
+        adminRepository.getPackages().then((data) => {
+          if (!isMounted) return;
+          setItems(data);
+          setSyncStatus(`Fallback local data · ${data.length} packages`);
+        });
+      },
+      (error) => {
+        if (isMounted) setSyncStatus(error.message || 'Package sync failed. Using fallback.');
+      },
+    );
+
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
   }, []);
 
   const resetForm = () => {
@@ -86,6 +118,7 @@ export default function AdminPackageManager() {
         <div>
           <h2 className="serif-heading text-2xl font-bold text-white">Package Manager</h2>
           <p className="mt-2 text-sm text-white/50">Manage tour packages, prices, images, durations, publish status, and featured routes.</p>
+          <p className="mt-2 text-xs text-gold">{syncStatus}</p>
         </div>
         {editingId && <span className="rounded-full bg-gold/15 px-3 py-1 text-xs font-semibold text-gold">Editing</span>}
       </div>
