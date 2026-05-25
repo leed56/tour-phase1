@@ -3,7 +3,7 @@ import { Hotel, TourPackage } from '../types';
 import { POI } from '../data/poiData';
 import { VehicleRental } from '../data/travelBusinessData';
 import { adminStoreKeys, readAdminData, writeAdminData } from './adminStore';
-import { getFirebaseDb } from './firebase';
+import { getFirebaseDb, hasFirebaseConfig } from './firebase';
 import { hotels as defaultHotels, tourPackages as defaultPackages } from '../data/premiumContent';
 import { premiumPOIs } from '../data/poiData';
 import { vehicleRentals } from '../data/travelBusinessData';
@@ -23,7 +23,10 @@ export interface AdminRepository {
 }
 
 function getRequestedAdminBackend(): AdminBackendMode {
-  return import.meta.env.VITE_ADMIN_BACKEND === 'firebase' ? 'firebase' : 'local-storage';
+  const requested = import.meta.env.VITE_ADMIN_BACKEND;
+  if (requested === 'local-storage') return 'local-storage';
+  if (requested === 'firebase') return 'firebase';
+  return hasFirebaseConfig() ? 'firebase' : 'local-storage';
 }
 
 class LocalStorageAdminRepository implements AdminRepository {
@@ -85,12 +88,22 @@ class FirebaseAdminRepository implements AdminRepository {
 
     const batch = writeBatch(db);
     const now = new Date().toISOString();
+    const itemIds = new Set(items.map((item) => item.id));
+    const snapshot = await getDocs(collection(db, name));
+
+    snapshot.docs.forEach((entry) => {
+      if (!itemIds.has(entry.id)) {
+        batch.delete(doc(db, name, entry.id));
+      }
+    });
+
     items.forEach((item) => {
       batch.set(doc(db, name, item.id), {
         ...item,
         updatedAt: now,
       }, { merge: true });
     });
+
     await batch.commit();
     window.dispatchEvent(new CustomEvent('crt_admin_store_changed', { detail: { key: name } }));
   }
@@ -142,8 +155,8 @@ export function getAdminBackendMode() {
 
 export function getFutureBackendNotes() {
   return [
-    'Default mode is local-storage so the current CMS keeps working without Firestore rules.',
-    'Set VITE_ADMIN_BACKEND=firebase to read and write admin inventory from Firestore.',
-    'Use Firebase Storage for images and Firestore for image URLs plus inventory metadata.',
+    'Admin automatically uses Firebase when VITE_FIREBASE_* config exists.',
+    'Set VITE_ADMIN_BACKEND=local-storage only if you want browser-only CMS mode.',
+    'Deleting an item in admin now removes the matching Firestore document on save.',
   ];
 }
