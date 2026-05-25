@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
-import { ImageBackground, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, ImageBackground, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MobileFavorite, isSaved } from './favorites';
 import { MobileLanguage } from './mobileI18n';
 import { getMapCopy } from './mobileScreenCopy';
@@ -16,15 +16,17 @@ type MapPreviewProps = {
 
 const categories = ['All', 'Heritage', 'Beach', 'Wildlife', 'Hill Country', 'Family'];
 const routeStops = ['Colombo', 'Sigiriya', 'Kandy', 'Ella', 'Galle'];
+const sriLankaMapImage = 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/84/Sri_Lanka_location_map.svg/501px-Sri_Lanka_location_map.svg.png';
+
 const pinPositions = [
-  { top: '17%', left: '34%' },
-  { top: '26%', left: '54%' },
-  { top: '41%', left: '48%' },
-  { top: '58%', left: '60%' },
-  { top: '73%', left: '39%' },
-  { top: '69%', left: '62%' },
-  { top: '48%', left: '28%' },
-  { top: '34%', left: '68%' },
+  { top: '71%', left: '37%' }, // Colombo / west coast
+  { top: '34%', left: '49%' }, // Sigiriya / cultural triangle
+  { top: '52%', left: '47%' }, // Kandy
+  { top: '61%', left: '58%' }, // Ella / hill country
+  { top: '82%', left: '42%' }, // Galle / south coast
+  { top: '69%', left: '68%' }, // Yala / wildlife
+  { top: '48%', left: '39%' }, // west/central
+  { top: '25%', left: '55%' }, // north central
 ];
 
 function categoryFor(item: MobileCardItem) {
@@ -90,9 +92,9 @@ export function MapPreviewScreen({ language, favorites, extraPOIs = [], onOpen, 
 
       <View style={styles.mapCanvas}>
         <View style={styles.mapGlow} />
-        <View style={styles.mapLineOne} />
-        <View style={styles.mapLineTwo} />
-        <Text style={styles.mapLabel}>Sri Lanka</Text>
+        <Image source={{ uri: sriLankaMapImage }} style={styles.realMap} resizeMode="contain" />
+        <View style={styles.mapOverlay} />
+        <Text style={styles.mapCredit}>Sri Lanka map preview</Text>
         {filteredPOIs.map((poi, index) => {
           const pos = pinPositions[index % pinPositions.length];
           const saved = isSaved(favorites, poi.id);
@@ -125,7 +127,7 @@ export function MapPreviewScreen({ language, favorites, extraPOIs = [], onOpen, 
         </View>
       )}
 
-      <Text style={[styles.note, { textAlign }]}>{isRTL ? 'هذه خريطة تفاعلية تجريبية. يمكن ربط Google Maps لاحقاً.' : 'Interactive preview map. Google Maps live pins can connect in the next production phase.'}</Text>
+      <Text style={[styles.note, { textAlign }]}>{isRTL ? 'هذه خريطة سريلانكا حقيقية للمعاينة. يمكن ربط Google Maps لاحقاً.' : 'This uses a real Sri Lanka map image for preview. Google Maps live pins can connect in the next production phase.'}</Text>
     </View>
   );
 }
@@ -146,11 +148,11 @@ const styles = StyleSheet.create({
   chipActive: { borderColor: 'rgba(212,175,55,0.70)', backgroundColor: 'rgba(212,175,55,0.14)' },
   chipText: { color: 'rgba(255,255,255,0.60)', fontSize: 11, fontWeight: '900' },
   chipTextActive: { color: '#d4af37' },
-  mapCanvas: { height: 330, borderRadius: 28, borderWidth: 1, borderColor: 'rgba(212,175,55,0.20)', backgroundColor: 'rgba(0,0,0,0.28)', marginTop: 18, overflow: 'hidden' },
-  mapGlow: { position: 'absolute', width: 190, height: 260, borderRadius: 95, backgroundColor: 'rgba(212,175,55,0.10)', top: 34, left: 86, transform: [{ rotate: '-15deg' }] },
-  mapLineOne: { position: 'absolute', width: 220, height: 2, backgroundColor: 'rgba(212,175,55,0.18)', top: 132, left: 58, transform: [{ rotate: '35deg' }] },
-  mapLineTwo: { position: 'absolute', width: 210, height: 2, backgroundColor: 'rgba(212,175,55,0.12)', top: 214, left: 70, transform: [{ rotate: '-27deg' }] },
-  mapLabel: { position: 'absolute', bottom: 18, right: 18, color: 'rgba(255,255,255,0.28)', fontSize: 34, fontWeight: '900' },
+  mapCanvas: { height: 430, borderRadius: 28, borderWidth: 1, borderColor: 'rgba(212,175,55,0.20)', backgroundColor: 'rgba(0,0,0,0.28)', marginTop: 18, overflow: 'hidden' },
+  mapGlow: { position: 'absolute', width: 230, height: 310, borderRadius: 115, backgroundColor: 'rgba(212,175,55,0.10)', top: 50, left: 82, transform: [{ rotate: '-8deg' }] },
+  realMap: { position: 'absolute', top: 18, bottom: 18, left: 18, right: 18, opacity: 0.72, tintColor: '#d4af37' },
+  mapOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.18)' },
+  mapCredit: { position: 'absolute', bottom: 14, right: 16, color: 'rgba(255,255,255,0.34)', fontSize: 11, fontWeight: '800' },
   pin: { position: 'absolute', width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderColor: 'rgba(212,175,55,0.45)', backgroundColor: 'rgba(0,0,0,0.70)', alignItems: 'center', justifyContent: 'center' },
   pinActive: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#d4af37', borderColor: '#d4af37' },
   pinSaved: { borderColor: '#d4af37' },
