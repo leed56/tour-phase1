@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Hotel } from '../types';
 import { draftItem, getPublishBadge, hideItem, publishItem, toggleFeatured } from '../services/adminPublish';
 import { adminRepository } from '../services/adminRepository';
+import { subscribeCmsRecords } from '../services/firestoreSync';
 import AdminImageUpload from './AdminImageUpload';
 
 export default function AdminHotelManager() {
@@ -11,9 +12,40 @@ export default function AdminHotelManager() {
   const [location, setLocation] = useState('');
   const [price, setPrice] = useState('');
   const [image, setImage] = useState('');
+  const [syncStatus, setSyncStatus] = useState('Loading hotels...');
 
   useEffect(() => {
-    adminRepository.getHotels().then(setItems);
+    let isMounted = true;
+
+    adminRepository.getHotels().then((data) => {
+      if (isMounted) setItems(data);
+    });
+
+    const unsubscribe = subscribeCmsRecords<Hotel>(
+      'hotels',
+      ({ items: liveItems, status }) => {
+        if (!isMounted) return;
+        if (status === 'firebase') {
+          setItems(liveItems);
+          setSyncStatus(`Live Firebase sync · ${liveItems.length} hotels`);
+          return;
+        }
+
+        adminRepository.getHotels().then((data) => {
+          if (!isMounted) return;
+          setItems(data);
+          setSyncStatus(`Fallback local data · ${data.length} hotels`);
+        });
+      },
+      (error) => {
+        if (isMounted) setSyncStatus(error.message || 'Hotel sync failed. Using fallback.');
+      },
+    );
+
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
   }, []);
 
   const resetForm = () => {
@@ -78,7 +110,8 @@ export default function AdminHotelManager() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="serif-heading text-2xl font-bold text-white">Hotel Manager</h2>
-          <p className="mt-2 text-sm text-white/50">Add, edit, publish, feature, or remove hotels locally. Later this connects to Firebase/Supabase.</p>
+          <p className="mt-2 text-sm text-white/50">Add, edit, publish, feature, or remove hotels with Firebase sync and local fallback.</p>
+          <p className="mt-2 text-xs text-gold">{syncStatus}</p>
         </div>
         {editingId && <span className="rounded-full bg-gold/15 px-3 py-1 text-xs font-semibold text-gold">Editing</span>}
       </div>
