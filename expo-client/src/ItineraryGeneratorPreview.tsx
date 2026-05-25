@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MobileFavorite } from './favorites';
 import { MobileLanguage } from './mobileI18n';
 import { getItineraryCopy } from './mobileScreenCopy';
 import { buildLuxuryRouteSuggestions } from './TravelRecommendation';
+import { GeneratedItinerary, generateTourismItinerary } from './tourismApi';
 
 type TravelStyle = 'Royal Heritage' | 'Coast & Safari' | 'Tea Country' | 'Family Comfort';
 
@@ -74,6 +75,13 @@ function makeDays(style: TravelStyle, rtl = false) {
   ];
 }
 
+function interestsForStyle(style: TravelStyle) {
+  if (style === 'Coast & Safari') return ['beaches', 'safari', 'wildlife', 'villa stay', 'seafood'];
+  if (style === 'Tea Country') return ['tea country', 'hill country', 'scenic train', 'cool climate', 'boutique stays'];
+  if (style === 'Family Comfort') return ['family friendly', 'slow route', 'private van', 'beach comfort', 'short travel distances'];
+  return ['heritage', 'luxury hotels', 'private guide', 'culture', 'Sigiriya'];
+}
+
 export function ItineraryGeneratorPreview({ favorites = [], language = 'en' }: { favorites?: MobileFavorite[]; language?: MobileLanguage }) {
   const copy = getItineraryCopy(language);
   const isRTL = language === 'ar';
@@ -81,11 +89,42 @@ export function ItineraryGeneratorPreview({ favorites = [], language = 'en' }: {
   const rowDirection = isRTL ? 'row-reverse' : 'row';
   const [style, setStyle] = useState<TravelStyle>('Royal Heritage');
   const [generated, setGenerated] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [apiItinerary, setApiItinerary] = useState<GeneratedItinerary | null>(null);
+  const [apiStatus, setApiStatus] = useState<'idle' | 'live' | 'fallback'>('idle');
   const suggestions = useMemo(() => buildLuxuryRouteSuggestions(favorites), [favorites]);
   const days = useMemo(() => makeDays(style, isRTL), [style, isRTL]);
   const savedBoost = favorites.length > 0
     ? isRTL ? `تم استخدام ${favorites.length} أماكن محفوظة كتفضيلات.` : `${favorites.length} saved places used as preference signals.`
     : isRTL ? 'لا توجد أماكن محفوظة بعد. احفظ POIs أو الفنادق لتخصيص هذا المسار.' : 'No saved places yet. Save POIs/hotels to personalize this route.';
+
+  const runGenerate = async () => {
+    setGenerated(false);
+    setApiItinerary(null);
+    setApiStatus('idle');
+    setIsGenerating(true);
+
+    const result = await generateTourismItinerary({
+      language,
+      days: 5,
+      travelers: 2,
+      budgetLevel: 'luxury',
+      interests: interestsForStyle(style),
+      startLocation: 'Colombo',
+      halalFriendly: true,
+      familyFriendly: style === 'Family Comfort',
+    });
+
+    if (result) {
+      setApiItinerary(result);
+      setApiStatus('live');
+    } else {
+      setApiStatus('fallback');
+    }
+
+    setGenerated(true);
+    setIsGenerating(false);
+  };
 
   return (
     <View style={screenStyles.panel}>
@@ -100,29 +139,53 @@ export function ItineraryGeneratorPreview({ favorites = [], language = 'en' }: {
       <Text style={[screenStyles.sectionTitle, { textAlign }]}>{isRTL ? 'اختر نمط السفر' : 'Choose travel style'}</Text>
       <View style={[screenStyles.chips, { flexDirection: rowDirection }]}>
         {stylesList.map((item) => (
-          <Pressable key={item} onPress={() => { setStyle(item); setGenerated(false); }} style={[screenStyles.chip, style === item && screenStyles.chipActive]}>
+          <Pressable key={item} onPress={() => { setStyle(item); setGenerated(false); setApiItinerary(null); setApiStatus('idle'); }} style={[screenStyles.chip, style === item && screenStyles.chipActive]}>
             <Text style={[screenStyles.chipText, style === item && screenStyles.chipTextActive, { textAlign }]}>{isRTL ? arabicStyleLabels[item] : item}</Text>
           </Pressable>
         ))}
       </View>
 
-      <Pressable onPress={() => setGenerated(true)} style={[screenStyles.generateButton, { flexDirection: rowDirection }]}>
-        <Ionicons name="sparkles" size={18} color="#080705" />
-        <Text style={screenStyles.generateText}>{isRTL ? 'إنشاء معاينة الرحلة' : 'Generate preview itinerary'}</Text>
+      <Pressable onPress={runGenerate} disabled={isGenerating} style={[screenStyles.generateButton, isGenerating && screenStyles.generateButtonDisabled, { flexDirection: rowDirection }]}>
+        {isGenerating ? <ActivityIndicator size="small" color="#080705" /> : <Ionicons name="sparkles" size={18} color="#080705" />}
+        <Text style={screenStyles.generateText}>{isGenerating ? (isRTL ? 'جاري إنشاء الرحلة...' : 'Generating with AI...') : (isRTL ? 'إنشاء الرحلة بالذكاء الاصطناعي' : 'Generate AI itinerary')}</Text>
       </Pressable>
 
       {generated && (
         <View style={screenStyles.generatedBox}>
-          <Text style={[screenStyles.routeKicker, { textAlign }]}>{isRTL ? 'معاينة محلية · Gemini لاحقاً' : 'Local preview · Gemini pending'}</Text>
-          <Text style={[screenStyles.routeTitle, { textAlign }]}>{isRTL ? arabicStyleLabels[style] : style} {isRTL ? 'Route' : 'Route'}</Text>
-          <Text style={[screenStyles.routeText, { textAlign }]}>{savedBoost}</Text>
-          {days.map(([day, title, text]) => (
-            <View key={day} style={screenStyles.dayCard}>
-              <Text style={[screenStyles.day, { textAlign }]}>{day}</Text>
-              <Text style={[screenStyles.dayTitle, { textAlign }]}>{title}</Text>
-              <Text style={[screenStyles.dayText, { textAlign }]}>{text}</Text>
-            </View>
-          ))}
+          <Text style={[screenStyles.routeKicker, { textAlign }]}>
+            {apiStatus === 'live'
+              ? (isRTL ? 'Gemini مباشر · Vercel API' : 'Live Gemini · Vercel API')
+              : (isRTL ? 'معاينة محلية · تعذر الاتصال بالذكاء الاصطناعي' : 'Local fallback · AI API unavailable')}
+          </Text>
+
+          {apiItinerary ? (
+            <>
+              <Text style={[screenStyles.routeTitle, { textAlign }]}>{apiItinerary.title || `${style} Route`}</Text>
+              <Text style={[screenStyles.routeText, { textAlign }]}>{apiItinerary.summary || savedBoost}</Text>
+              {apiItinerary.days?.map((day, index) => (
+                <View key={`${day.day}-${index}`} style={screenStyles.dayCard}>
+                  <Text style={[screenStyles.day, { textAlign }]}>{isRTL ? `اليوم ${day.day || index + 1}` : `Day ${day.day || index + 1}`}</Text>
+                  <Text style={[screenStyles.dayTitle, { textAlign }]}>{day.title}</Text>
+                  <Text style={[screenStyles.dayText, { textAlign }]}>{[day.morning, day.afternoon, day.evening].filter(Boolean).join(' · ')}</Text>
+                  {!!day.hotelSuggestion && <Text style={[screenStyles.goldText, { textAlign }]}>{day.hotelSuggestion}</Text>}
+                  {!!day.chauffeurNote && <Text style={[screenStyles.dayText, { textAlign }]}>{day.chauffeurNote}</Text>}
+                </View>
+              ))}
+              {!!apiItinerary.disclaimer && <Text style={[screenStyles.disclaimer, { textAlign }]}>{apiItinerary.disclaimer}</Text>}
+            </>
+          ) : (
+            <>
+              <Text style={[screenStyles.routeTitle, { textAlign }]}>{isRTL ? arabicStyleLabels[style] : style} {isRTL ? 'Route' : 'Route'}</Text>
+              <Text style={[screenStyles.routeText, { textAlign }]}>{savedBoost}</Text>
+              {days.map(([day, title, text]) => (
+                <View key={day} style={screenStyles.dayCard}>
+                  <Text style={[screenStyles.day, { textAlign }]}>{day}</Text>
+                  <Text style={[screenStyles.dayTitle, { textAlign }]}>{title}</Text>
+                  <Text style={[screenStyles.dayText, { textAlign }]}>{text}</Text>
+                </View>
+              ))}
+            </>
+          )}
         </View>
       )}
 
@@ -152,6 +215,7 @@ const screenStyles = StyleSheet.create({
   chipText: { color: 'rgba(255,255,255,0.60)', fontSize: 11, fontWeight: '900' },
   chipTextActive: { color: '#d4af37' },
   generateButton: { marginTop: 18, alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 18, backgroundColor: '#d4af37', paddingVertical: 14 },
+  generateButtonDisabled: { opacity: 0.72 },
   generateText: { color: '#080705', fontWeight: '900' },
   generatedBox: { marginTop: 18, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(212,175,55,0.22)', backgroundColor: 'rgba(212,175,55,0.08)', padding: 16 },
   suggestionCard: { marginTop: 12, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(212,175,55,0.16)', backgroundColor: 'rgba(255,255,255,0.05)', padding: 15 },
@@ -163,4 +227,5 @@ const screenStyles = StyleSheet.create({
   day: { color: '#d4af37', fontSize: 10, letterSpacing: 2, textTransform: 'uppercase', fontWeight: '900' },
   dayTitle: { color: '#fff', fontSize: 16, fontWeight: '900', marginTop: 5 },
   dayText: { color: 'rgba(255,255,255,0.58)', fontSize: 12, lineHeight: 19, marginTop: 4 },
+  disclaimer: { color: 'rgba(255,255,255,0.46)', fontSize: 11, lineHeight: 17, marginTop: 12 },
 });
