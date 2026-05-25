@@ -1,6 +1,6 @@
 import { collection, onSnapshot, orderBy, query, where } from 'firebase/firestore';
 import { firestoreDb, isFirebaseConfigured } from './firebaseClient';
-import type { CmsCollection, CmsRecord } from './cmsCollections';
+import type { CmsCollection } from './cmsCollections';
 import type { PublicInventoryCollection } from './firebaseCollections';
 
 export type FirestoreUnsubscribe = () => void;
@@ -11,7 +11,7 @@ export interface FirestoreSyncPayload<T> {
   status: FirestoreSyncStatus;
 }
 
-export function subscribeCmsRecords<T extends CmsRecord>(
+export function subscribeCmsRecords<T extends { id?: string }>(
   collectionName: CmsCollection,
   onChange: (payload: FirestoreSyncPayload<T>) => void,
   onError?: (error: Error) => void,
@@ -40,7 +40,7 @@ export function subscribeCmsRecords<T extends CmsRecord>(
   );
 }
 
-export function subscribePublishedInventory<T extends CmsRecord>(
+export function subscribePublishedInventory<T extends { id?: string }>(
   collectionName: PublicInventoryCollection,
   onChange: (payload: FirestoreSyncPayload<T>) => void,
   onError?: (error: Error) => void,
