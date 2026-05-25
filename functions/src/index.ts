@@ -15,6 +15,19 @@ type ItineraryRequest = {
   familyFriendly?: boolean;
 };
 
+type ConciergeMessage = {
+  role?: "user" | "assistant";
+  content?: string;
+};
+
+type ConciergeRequest = {
+  messages?: ConciergeMessage[];
+  message?: string;
+  language?: string;
+  savedPlaces?: string[];
+  travelStyle?: string;
+};
+
 function getGeminiModel() {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -67,6 +80,47 @@ Rules:
 `;
 }
 
+function buildConciergePrompt(request: ConciergeRequest) {
+  const messages = request.messages?.length
+    ? request.messages.slice(-8).map((message) => `${message.role || "user"}: ${message.content || ""}`).join("\n")
+    : `user: ${request.message || "Plan a Sri Lanka trip"}`;
+  const savedPlaces = request.savedPlaces?.length ? request.savedPlaces.join(", ") : "none";
+
+  return `
+You are Ceylon AI Concierge for a luxury Sri Lanka tourism app.
+
+Answer the traveler in a helpful, premium, practical way.
+
+Context:
+- Language: ${request.language || "en"}
+- Travel style: ${request.travelStyle || "luxury"}
+- Saved places: ${savedPlaces}
+
+Conversation:
+${messages}
+
+Return ONLY valid JSON:
+{
+  "message": "",
+  "suggestions": ["", "", ""]
+}
+
+Rules:
+- Focus on Sri Lanka tourism, hotels, routes, vehicles, packages, halal/family needs, beaches, culture, wildlife, and concierge planning.
+- Do not claim real-time availability or final prices.
+- Keep the answer under 140 words.
+- Always recommend verification by the booking team for hotels, vehicles, guides, tickets, and prices.
+`;
+}
+
+function parseJsonOrFallback<T>(text: string, fallback: T): T {
+  try {
+    return JSON.parse(text.replace(/```json|```/g, "").trim()) as T;
+  } catch {
+    return fallback;
+  }
+}
+
 export const healthCheck = onRequest({ cors: true }, async (_req, res) => {
   res.json({
     ok: true,
@@ -89,19 +143,14 @@ export const generateItinerary = onRequest({ cors: true, secrets: ["GEMINI_API_K
     const result = await model.generateContent(prompt);
     const text = result.response.text();
 
-    let parsed;
-    try {
-      parsed = JSON.parse(text.replace(/```json|```/g, "").trim());
-    } catch {
-      parsed = {
-        title: "Luxury Sri Lanka Itinerary",
-        summary: text,
-        days: [],
-        suggestedPois: [],
-        estimatedStyle: "AI generated",
-        disclaimer: "Booking team must verify final availability."
-      };
-    }
+    const parsed = parseJsonOrFallback(text, {
+      title: "Luxury Sri Lanka Itinerary",
+      summary: text,
+      days: [],
+      suggestedPois: [],
+      estimatedStyle: "AI generated",
+      disclaimer: "Booking team must verify final availability."
+    });
 
     res.json({
       ok: true,
@@ -109,6 +158,39 @@ export const generateItinerary = onRequest({ cors: true, secrets: ["GEMINI_API_K
     });
   } catch (error) {
     console.error("generateItinerary failed", error);
+    res.status(500).json({
+      ok: false,
+      error: error instanceof Error ? error.message : "Unknown error"
+    });
+  }
+});
+
+export const aiConcierge = onRequest({ cors: true, secrets: ["GEMINI_API_KEY"] }, async (req, res) => {
+  try {
+    if (req.method !== "POST") {
+      res.status(405).json({ error: "Use POST" });
+      return;
+    }
+
+    const request = req.body as ConciergeRequest;
+    const model = getGeminiModel();
+    const prompt = buildConciergePrompt(request);
+    const result = await model.generateContent(prompt);
+    const text = result.response.text();
+
+    const parsed = parseJsonOrFallback(text, {
+      message: text,
+      suggestions: ["Generate itinerary", "View packages", "Ask booking team"]
+    });
+
+    res.json({
+      ok: true,
+      message: parsed.message || text,
+      suggestions: Array.isArray(parsed.suggestions) ? parsed.suggestions.slice(0, 4) : [],
+      source: "gemini"
+    });
+  } catch (error) {
+    console.error("aiConcierge failed", error);
     res.status(500).json({
       ok: false,
       error: error instanceof Error ? error.message : "Unknown error"
