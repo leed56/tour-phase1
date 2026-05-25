@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { MobileFavorite } from './favorites';
 import { MobileLanguage } from './mobileI18n';
 import { getItineraryCopy } from './mobileScreenCopy';
+import { saveGeneratedItinerary } from './savedItineraries';
 import { buildLuxuryRouteSuggestions } from './TravelRecommendation';
 import { GeneratedItinerary, generateTourismItinerary } from './tourismApi';
 
@@ -82,6 +83,23 @@ function interestsForStyle(style: TravelStyle) {
   return ['heritage', 'luxury hotels', 'private guide', 'culture', 'Sigiriya'];
 }
 
+function localItineraryFromStyle(style: TravelStyle, days: string[][], savedBoost: string): GeneratedItinerary {
+  return {
+    title: `${style} Route`,
+    summary: savedBoost,
+    days: days.map(([day, title, text], index) => ({
+      day: index + 1,
+      title,
+      morning: day,
+      afternoon: text,
+      evening: '',
+    })),
+    suggestedPois: [],
+    estimatedStyle: style,
+    disclaimer: 'Local preview itinerary. Final availability must be checked before booking.',
+  };
+}
+
 export function ItineraryGeneratorPreview({ favorites = [], language = 'en' }: { favorites?: MobileFavorite[]; language?: MobileLanguage }) {
   const copy = getItineraryCopy(language);
   const isRTL = language === 'ar';
@@ -90,6 +108,8 @@ export function ItineraryGeneratorPreview({ favorites = [], language = 'en' }: {
   const [style, setStyle] = useState<TravelStyle>('Royal Heritage');
   const [generated, setGenerated] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saved' | 'failed'>('idle');
   const [apiItinerary, setApiItinerary] = useState<GeneratedItinerary | null>(null);
   const [apiStatus, setApiStatus] = useState<'idle' | 'live' | 'fallback'>('idle');
   const suggestions = useMemo(() => buildLuxuryRouteSuggestions(favorites), [favorites]);
@@ -102,6 +122,7 @@ export function ItineraryGeneratorPreview({ favorites = [], language = 'en' }: {
     setGenerated(false);
     setApiItinerary(null);
     setApiStatus('idle');
+    setSaveStatus('idle');
     setIsGenerating(true);
 
     const result = await generateTourismItinerary({
@@ -126,6 +147,20 @@ export function ItineraryGeneratorPreview({ favorites = [], language = 'en' }: {
     setIsGenerating(false);
   };
 
+  const runSave = async () => {
+    if (!generated || isSaving) return;
+    setIsSaving(true);
+    const itinerary = apiItinerary || localItineraryFromStyle(style, days, savedBoost);
+    const saved = await saveGeneratedItinerary({
+      itinerary,
+      language,
+      style,
+      source: apiItinerary ? (apiStatus === 'live' ? 'gemini' : 'fallback') : 'local',
+    });
+    setSaveStatus(saved ? 'saved' : 'failed');
+    setIsSaving(false);
+  };
+
   return (
     <View style={screenStyles.panel}>
       <View style={[screenStyles.topRow, { flexDirection: rowDirection }]}>
@@ -139,7 +174,7 @@ export function ItineraryGeneratorPreview({ favorites = [], language = 'en' }: {
       <Text style={[screenStyles.sectionTitle, { textAlign }]}>{isRTL ? 'اختر نمط السفر' : 'Choose travel style'}</Text>
       <View style={[screenStyles.chips, { flexDirection: rowDirection }]}>
         {stylesList.map((item) => (
-          <Pressable key={item} onPress={() => { setStyle(item); setGenerated(false); setApiItinerary(null); setApiStatus('idle'); }} style={[screenStyles.chip, style === item && screenStyles.chipActive]}>
+          <Pressable key={item} onPress={() => { setStyle(item); setGenerated(false); setApiItinerary(null); setApiStatus('idle'); setSaveStatus('idle'); }} style={[screenStyles.chip, style === item && screenStyles.chipActive]}>
             <Text style={[screenStyles.chipText, style === item && screenStyles.chipTextActive, { textAlign }]}>{isRTL ? arabicStyleLabels[item] : item}</Text>
           </Pressable>
         ))}
@@ -186,6 +221,11 @@ export function ItineraryGeneratorPreview({ favorites = [], language = 'en' }: {
               ))}
             </>
           )}
+
+          <Pressable onPress={runSave} disabled={isSaving} style={[screenStyles.saveButton, { flexDirection: rowDirection }]}>
+            {isSaving ? <ActivityIndicator size="small" color="#d4af37" /> : <Ionicons name={saveStatus === 'saved' ? 'checkmark-circle' : 'bookmark'} size={17} color="#d4af37" />}
+            <Text style={screenStyles.saveText}>{saveStatus === 'saved' ? (isRTL ? 'تم حفظ الرحلة' : 'Itinerary saved') : saveStatus === 'failed' ? (isRTL ? 'فشل الحفظ' : 'Save failed') : (isRTL ? 'حفظ الرحلة' : 'Save itinerary')}</Text>
+          </Pressable>
         </View>
       )}
 
@@ -217,6 +257,8 @@ const screenStyles = StyleSheet.create({
   generateButton: { marginTop: 18, alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 18, backgroundColor: '#d4af37', paddingVertical: 14 },
   generateButtonDisabled: { opacity: 0.72 },
   generateText: { color: '#080705', fontWeight: '900' },
+  saveButton: { marginTop: 14, alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(212,175,55,0.28)', backgroundColor: 'rgba(0,0,0,0.18)', paddingVertical: 12 },
+  saveText: { color: '#d4af37', fontWeight: '900', fontSize: 12 },
   generatedBox: { marginTop: 18, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(212,175,55,0.22)', backgroundColor: 'rgba(212,175,55,0.08)', padding: 16 },
   suggestionCard: { marginTop: 12, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(212,175,55,0.16)', backgroundColor: 'rgba(255,255,255,0.05)', padding: 15 },
   routeKicker: { color: '#d4af37', fontSize: 10, letterSpacing: 2, textTransform: 'uppercase', fontWeight: '900' },
