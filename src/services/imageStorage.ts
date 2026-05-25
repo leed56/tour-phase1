@@ -1,5 +1,5 @@
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
-import { getFirebaseStorage } from './firebase';
+import { firebaseStorage, isFirebaseConfigured } from './firebaseClient';
 
 export type ImageUploadFolder = 'hotels' | 'packages' | 'pois' | 'vehicles' | 'general';
 export type ImageStorageBackend = 'local-preview' | 'firebase' | 'supabase';
@@ -24,7 +24,7 @@ function cleanFileName(fileName: string) {
 
 function buildStoragePath(file: File, folder: ImageUploadFolder) {
   const safeName = cleanFileName(file.name || 'image');
-  return `${folder}/${Date.now()}-${safeName}`;
+  return `admin-uploads/${folder}/${Date.now()}-${safeName}`;
 }
 
 class LocalPreviewImageStorageAdapter implements ImageStorageAdapter {
@@ -47,11 +47,10 @@ class LocalPreviewImageStorageAdapter implements ImageStorageAdapter {
 
 class FirebaseImageStorageAdapter implements ImageStorageAdapter {
   async uploadImage(file: File, folder: ImageUploadFolder): Promise<ImageUploadResult> {
-    const storage = getFirebaseStorage();
-    if (!storage) throw new Error('Firebase Storage is not configured.');
+    if (!isFirebaseConfigured) throw new Error('Firebase Storage is not configured.');
 
     const storagePath = buildStoragePath(file, folder);
-    const imageRef = ref(storage, storagePath);
+    const imageRef = ref(firebaseStorage, storagePath);
     await uploadBytes(imageRef, file, {
       contentType: file.type || 'image/jpeg',
     });
@@ -68,7 +67,7 @@ function getRequestedStorageBackend(): ImageStorageBackend {
   const backend = import.meta.env.VITE_IMAGE_STORAGE_BACKEND;
   if (backend === 'firebase') return 'firebase';
   if (backend === 'supabase') return 'supabase';
-  return 'local-preview';
+  return isFirebaseConfigured ? 'firebase' : 'local-preview';
 }
 
 function createImageStorageAdapter(): ImageStorageAdapter {
@@ -85,8 +84,8 @@ export function getImageStorageMode() {
 
 export function getImageStorageProductionNotes() {
   return [
-    'Default mode is local-preview so development works without Firebase Storage rules.',
-    'Set VITE_IMAGE_STORAGE_BACKEND=firebase to upload images to Firebase Storage.',
+    'Default mode now uses Firebase when VITE_FIREBASE_* config exists.',
+    'Set VITE_IMAGE_STORAGE_BACKEND=local-preview only if you want browser-only image previews.',
     'For production, save only the public CDN URL and storage path in the admin repository.',
   ];
 }
