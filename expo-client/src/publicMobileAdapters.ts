@@ -2,6 +2,8 @@ import { MobileFavorite } from './favorites';
 import { categoryImages, premiumPOIs } from './poiCatalog';
 import { getPublicMobileItems, sortMobileFeaturedFirst, type MobilePublishable } from './publicMobileContent';
 
+type MobileContentSource = 'firebase' | 'local';
+
 type MobileCardItem = {
   id: string;
   type: 'destination' | 'hotel' | 'package' | 'vehicle' | 'poi';
@@ -11,6 +13,7 @@ type MobileCardItem = {
   image: string;
   latitude?: number;
   longitude?: number;
+  source?: MobileContentSource;
 } & MobilePublishable;
 
 const localPOICoordinates: Record<string, { latitude: number; longitude: number }> = {
@@ -49,6 +52,7 @@ export function getPublicMobilePOICards(limit?: number): MobileCardItem[] {
         image: categoryImages[poi.category],
         latitude: coordinate?.latitude,
         longitude: coordinate?.longitude,
+        source: 'local' as const,
         status: poi.status,
         featured: poi.featured,
       };
@@ -61,4 +65,4 @@ export function getSavedPublicFavorites(favorites: MobileFavorite[]): MobileFavo
   return favorites.filter((item) => Boolean(item.id && item.type));
 }
 
-export type { MobileCardItem };
+export type { MobileCardItem, MobileContentSource };
