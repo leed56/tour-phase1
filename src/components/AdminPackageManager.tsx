@@ -108,6 +108,8 @@ export default function AdminPackageManager() {
   };
 
   const deletePackage = (id: string) => {
+    const item = items.find((candidate) => candidate.id === id);
+    if (!window.confirm(`Delete package "${item?.title || id}"? This also removes it from Firebase when sync is active.`)) return;
     void saveItems(items.filter((item) => item.id !== id));
     if (editingId === id) resetForm();
   };
