@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
 import { ImageBackground, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MobileFavorite, isSaved } from './favorites';
+import { MobilePressableScale, MobileFadeIn } from './MobileAnimated';
 import { getSafeImageUri } from './mobileImages';
 import { MobileTranslationKey, createMobileTranslator } from './mobileI18n';
 import { POICategory, categoryImages, poiCategories, premiumPOIs } from './poiCatalog';
@@ -155,7 +156,7 @@ export function POIScreen({ favorites, onOpen, onSave, t = fallbackT, extraPOIs 
 
       <Text style={[styles.count, { textAlign }]}>{visible.length} {t('poi.matching')}</Text>
       <View style={styles.cards}>
-        {visible.map((poi) => {
+        {visible.map((poi, index) => {
           const item: POIListItem = {
             id: poi.id,
             type: 'poi',
@@ -173,26 +174,28 @@ export function POIScreen({ favorites, onOpen, onSave, t = fallbackT, extraPOIs 
           };
           const saved = isSaved(favorites, item.id);
           return (
-            <Pressable key={poi.id} style={styles.card} onPress={() => onOpen(item)}>
-              <ImageBackground source={{ uri: item.image }} style={styles.image} imageStyle={styles.imageRadius}>
-                <View style={styles.overlay} />
-                <Pressable style={[styles.heart, isRTL ? styles.heartRTL : styles.heartLTR]} onPress={() => onSave(item)}>
-                  <Ionicons name="heart" size={18} color={saved ? '#d4af37' : '#fff'} />
-                </Pressable>
-                <View style={[styles.rating, isRTL ? styles.ratingRTL : styles.ratingLTR]}><Text style={styles.ratingText}>{poi.rating} ★</Text></View>
-              </ImageBackground>
-              <View style={styles.body}>
-                <Text style={[styles.category, { textAlign }]}>{t(categoryKey(poi.category))}</Text>
-                <Text style={[styles.title, { textAlign }]}>{poi.title}</Text>
-                <Text style={[styles.sub, { textAlign }]}>{poi.location} · {poi.subtitle}</Text>
-                <View style={[styles.metaRow, { flexDirection: rowDirection }]}>
-                  <Text style={styles.meta}>{poi.bestTime}</Text>
-                  <Text style={styles.meta}>{poi.duration}</Text>
-                  {poi.familyFriendly && <Text style={styles.meta}>{t('poi.family')}</Text>}
+            <MobileFadeIn key={poi.id} delay={Math.min(index * 70, 420)}>
+              <MobilePressableScale style={styles.card} onPress={() => onOpen(item)}>
+                <ImageBackground source={{ uri: item.image }} style={styles.image} imageStyle={styles.imageRadius}>
+                  <View style={styles.overlay} />
+                  <Pressable style={[styles.heart, isRTL ? styles.heartRTL : styles.heartLTR]} onPress={() => onSave(item)}>
+                    <Ionicons name="heart" size={18} color={saved ? '#d4af37' : '#fff'} />
+                  </Pressable>
+                  <View style={[styles.rating, isRTL ? styles.ratingRTL : styles.ratingLTR]}><Text style={styles.ratingText}>{poi.rating} ★</Text></View>
+                </ImageBackground>
+                <View style={styles.body}>
+                  <Text style={[styles.category, { textAlign }]}>{t(categoryKey(poi.category))}</Text>
+                  <Text style={[styles.title, { textAlign }]}>{poi.title}</Text>
+                  <Text style={[styles.sub, { textAlign }]}>{poi.location} · {poi.subtitle}</Text>
+                  <View style={[styles.metaRow, { flexDirection: rowDirection }]}>
+                    <Text style={styles.meta}>{poi.bestTime}</Text>
+                    <Text style={styles.meta}>{poi.duration}</Text>
+                    {poi.familyFriendly && <Text style={styles.meta}>{t('poi.family')}</Text>}
+                  </View>
+                  <Text style={[styles.luxury, { textAlign }]}>{poi.luxuryTag}</Text>
                 </View>
-                <Text style={[styles.luxury, { textAlign }]}>{poi.luxuryTag}</Text>
-              </View>
-            </Pressable>
+              </MobilePressableScale>
+            </MobileFadeIn>
           );
         })}
       </View>
