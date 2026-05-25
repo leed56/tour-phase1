@@ -29,11 +29,19 @@ function readNumber(fields: Record<string, FirestoreValue> | undefined, key: str
   const value = fields?.[key];
   if (value?.integerValue) return Number(value.integerValue);
   if (typeof value?.doubleValue === 'number') return value.doubleValue;
+  if (value?.stringValue && !Number.isNaN(Number(value.stringValue))) return Number(value.stringValue);
   return fallback;
 }
 
 function readBool(fields: Record<string, FirestoreValue> | undefined, key: string): boolean {
   return Boolean(fields?.[key]?.booleanValue);
+}
+
+function readCoordinate(fields: Record<string, FirestoreValue> | undefined, primary: string, fallbackKey: string): number | undefined {
+  const value = readNumber(fields, primary, Number.NaN);
+  if (!Number.isNaN(value)) return value;
+  const fallback = readNumber(fields, fallbackKey, Number.NaN);
+  return Number.isNaN(fallback) ? undefined : fallback;
 }
 
 async function fetchPublishedCollection(collectionName: string): Promise<FirestoreDocument[]> {
@@ -57,6 +65,8 @@ function toCard(doc: FirestoreDocument, type: MobileCardItem['type']): MobileCar
   const subtitle = readString(fields, 'subtitle') || readString(fields, 'special') || readString(fields, 'bestFor') || location;
   const rating = readString(fields, 'rating', String(readNumber(fields, 'rating', 4.8)));
   const image = readString(fields, 'image') || readString(fields, 'imageUrl');
+  const latitude = readCoordinate(fields, 'latitude', 'lat');
+  const longitude = readCoordinate(fields, 'longitude', 'lng');
 
   return {
     id: getDocId(doc.name),
@@ -65,6 +75,8 @@ function toCard(doc: FirestoreDocument, type: MobileCardItem['type']): MobileCar
     subtitle,
     rating,
     image,
+    latitude,
+    longitude,
     status: 'published',
     featured: readBool(fields, 'featured'),
   };
