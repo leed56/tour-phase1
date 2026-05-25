@@ -30,7 +30,8 @@ export default function AdminLoginScreen({ onLogin }: Props) {
     setIsLoading(true);
     try {
       await signInWithEmailAndPassword(firebaseAuth, email.trim(), password);
-      sessionStorage.setItem('crt_admin_logged_in', 'true');
+      sessionStorage.removeItem('crt_admin_logged_in');
+      sessionStorage.setItem('crt_firebase_admin_logged_in_v2', 'true');
       onLogin();
     } catch (error) {
       console.error('Admin login failed', error);
