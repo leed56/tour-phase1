@@ -5,6 +5,7 @@ import { ImageBackground, Pressable, SafeAreaView, ScrollView, StyleSheet, Text,
 import { AIConciergeScreen } from './src/AIConciergeScreen';
 import { LanguageSelectScreen, LoginPreviewScreen, OnboardingScreen, SplashScreen } from './src/IntroScreens';
 import { ItineraryGeneratorPreview } from './src/ItineraryGeneratorPreview';
+import { MapPreviewScreen } from './src/MapPreviewScreen';
 import { MobileDetail } from './src/MobileDetail';
 import { MobileFadeIn, MobilePressableScale } from './src/MobileAnimated';
 import { MobileSkeletonList } from './src/MobileSkeleton';
@@ -14,7 +15,7 @@ import { MobileFavorite, isSaved, toggleSaved } from './src/favorites';
 import { getSafeImageUri } from './src/mobileImages';
 import { loadFirebaseMobileInventory } from './src/mobileFirebaseContent';
 import { MobileLanguage, MobileTranslationKey, createMobileTranslator, loadMobileLanguage, mobileLanguages, saveMobileLanguage } from './src/mobileI18n';
-import { getFeedCopy, getMapCopy } from './src/mobileScreenCopy';
+import { getFeedCopy } from './src/mobileScreenCopy';
 import { getProfileCollectionText, getSavedCountLabel, getSavedGroupTitle } from './src/profileLabels';
 import { getPublicMobileCards, getPublicMobilePOICards, type MobileCardItem } from './src/publicMobileAdapters';
 import { loadSavedItineraries, type SavedItinerary } from './src/savedItineraries';
@@ -69,7 +70,6 @@ export default function App() {
   const [remoteCards, setRemoteCards] = useState<Item[]>([]);
   const [remotePois, setRemotePois] = useState<MobileCardItem[]>([]);
   const favoritesLoaded = useRef(false);
-  const mapCopy = useMemo(() => getMapCopy(language), [language]);
   const publicCards = useMemo(() => mergeRemoteCards(getPublicMobileCards(items), remoteCards), [remoteCards]);
 
   useEffect(() => {
@@ -148,7 +148,7 @@ export default function App() {
           ) : screen === 'feed' ? (
             <CrowdFeed language={language} />
           ) : screen === 'map' ? (
-            <Panel icon="map" title={mapCopy.title} text={mapCopy.text} />
+            <MapPreviewScreen language={language} favorites={favorites} extraPOIs={remotePois} onOpen={setSelected} onSave={save} />
           ) : screen === 'ai' ? (
             <AIConciergeScreen language={language} />
           ) : screen === 'profile' ? (
