@@ -124,6 +124,7 @@ export function MapPreviewScreen({ language, favorites, extraPOIs = [], onOpen, 
   const mappedPOIs = useMemo(
     () => pois.map((item, index) => ({
       ...item,
+      source: item.source || 'local',
       coordinate: coordinateFor(item, index),
       category: categoryFor(item),
       exactCoordinate: hasExactCoordinate(item),
@@ -135,6 +136,12 @@ export function MapPreviewScreen({ language, favorites, extraPOIs = [], onOpen, 
     if (activeCategory === 'All') return mappedPOIs;
     return mappedPOIs.filter((item) => item.category === activeCategory);
   }, [activeCategory, mappedPOIs]);
+
+  const sourceStats = useMemo(() => {
+    const firebase = filteredPOIs.filter((item) => item.source === 'firebase').length;
+    const local = filteredPOIs.length - firebase;
+    return { firebase, local };
+  }, [filteredPOIs]);
 
   const selected = activePOI || filteredPOIs[0] || mappedPOIs[0];
 
@@ -173,7 +180,7 @@ export function MapPreviewScreen({ language, favorites, extraPOIs = [], onOpen, 
         ))}
       </View>
 
-      <Text style={[styles.countText, { textAlign }]}>{filteredPOIs.length} POIs shown</Text>
+      <Text style={[styles.countText, { textAlign }]}>{filteredPOIs.length} POIs shown · Firebase {sourceStats.firebase} · Local {sourceStats.local}</Text>
 
       <View style={styles.mapFrame}>
         <MapView
@@ -191,8 +198,8 @@ export function MapPreviewScreen({ language, favorites, extraPOIs = [], onOpen, 
             const saved = isSaved(favorites, poi.id);
             const isActive = selected?.id === poi.id;
             return (
-              <Marker key={poi.id} coordinate={poi.coordinate} title={poi.title} description={poi.subtitle} onPress={() => setActivePOI(poi)}>
-                <View style={[styles.marker, isActive && styles.markerActive, saved && styles.markerSaved, poi.exactCoordinate && styles.markerExact]}>
+              <Marker key={poi.id} coordinate={poi.coordinate} title={`${poi.title} · ${poi.source === 'firebase' ? 'Firebase' : 'Local'}`} description={poi.subtitle} onPress={() => setActivePOI(poi)}>
+                <View style={[styles.marker, isActive && styles.markerActive, saved && styles.markerSaved, poi.exactCoordinate && styles.markerExact, poi.source === 'firebase' && styles.markerFirebase]}>
                   <Ionicons name={saved ? 'heart' : 'location'} size={isActive ? 18 : 14} color={isActive ? '#080705' : '#d4af37'} />
                 </View>
               </Marker>
@@ -211,7 +218,7 @@ export function MapPreviewScreen({ language, favorites, extraPOIs = [], onOpen, 
             </Pressable>
           </ImageBackground>
           <View style={styles.poiBody}>
-            <Text style={[styles.kicker, { textAlign }]}>{categoryFor(selected)} · {selected.rating} ★</Text>
+            <Text style={[styles.kicker, { textAlign }]}>{categoryFor(selected)} · {selected.rating} ★ · {selected.source === 'firebase' ? 'Firebase' : 'Local'}</Text>
             <Text style={[styles.poiTitle, { textAlign }]}>{selected.title}</Text>
             <Text style={[styles.poiText, { textAlign }]}>{selected.subtitle}</Text>
             <Pressable onPress={() => onOpen(selected)} style={[styles.openButton, { flexDirection: rowDirection }]}>
@@ -223,7 +230,7 @@ export function MapPreviewScreen({ language, favorites, extraPOIs = [], onOpen, 
       )}
 
       <Text style={[styles.note, { textAlign }]}>
-        {isRTL ? 'اضغط على أي مكان سريع لتحريك الخريطة. الخريطة تعرض جميع الأماكن حسب الفئة.' : 'Tap any quick stop to move the map. Categories still show all POIs.'}
+        {isRTL ? 'Firebase تظهر أولاً إذا كانت منشورة. العناصر المحلية تظهر كنسخة احتياطية.' : 'Firebase pins are loaded first when published. Local pins remain as fallback.'}
       </Text>
     </View>
   );
@@ -255,6 +262,7 @@ const styles = StyleSheet.create({
   markerActive: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#d4af37', borderColor: '#d4af37' },
   markerSaved: { borderColor: '#d4af37' },
   markerExact: { borderColor: '#f5d76e' },
+  markerFirebase: { backgroundColor: 'rgba(12,60,34,0.88)', borderColor: '#5ef0a8' },
   poiCard: { marginTop: 16, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(212,175,55,0.16)', backgroundColor: 'rgba(255,255,255,0.05)', overflow: 'hidden' },
   poiImage: { height: 150 },
   poiImageRadius: { borderTopLeftRadius: 24, borderTopRightRadius: 24 },
