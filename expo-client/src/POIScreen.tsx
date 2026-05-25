@@ -252,7 +252,7 @@ const styles = StyleSheet.create({
   summaryValue: { color: '#fff', fontSize: 19, fontWeight: '900' },
   summaryLabel: { color: 'rgba(255,255,255,0.45)', fontSize: 10, marginTop: 4 },
   count: { color: '#d4af37', fontSize: 12, fontWeight: '900', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 14 },
-  cards: { gap: 18 },
+  cards: { gap: 20, paddingBottom: 42 },
   card: { borderRadius: 30, borderWidth: 1, borderColor: 'rgba(212,175,55,0.16)', backgroundColor: 'rgba(255,255,255,0.055)', overflow: 'hidden' },
   image: { height: 220 },
   imageRadius: { borderTopLeftRadius: 30, borderTopRightRadius: 30 },
@@ -271,7 +271,7 @@ const styles = StyleSheet.create({
   metaRow: { flexWrap: 'wrap', gap: 8, marginTop: 12 },
   meta: { color: 'rgba(255,255,255,0.70)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6, fontSize: 11, fontWeight: '800' },
   luxury: { color: '#d4af37', fontSize: 12, fontWeight: '900', marginTop: 12 },
-  emptyBox: { borderRadius: 26, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', padding: 22, alignItems: 'center' },
+  emptyBox: { marginBottom: 42, borderRadius: 26, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', padding: 22, alignItems: 'center' },
   emptyTitle: { color: '#fff', fontSize: 20, fontWeight: '900', marginTop: 12 },
   emptyText: { color: 'rgba(255,255,255,0.55)', lineHeight: 21, marginTop: 8 },
 });
