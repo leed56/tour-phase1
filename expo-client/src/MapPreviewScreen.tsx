@@ -16,8 +16,16 @@ type MapPreviewProps = {
 };
 
 type Coordinate = { latitude: number; longitude: number };
+type MapCategory = { value: string; label: string };
 
-const categories = ['All', 'Heritage', 'Beach', 'Wildlife', 'Hill Country', 'Family'];
+const categories: MapCategory[] = [
+  { value: 'All', label: 'All' },
+  { value: 'Heritage', label: 'Heritage' },
+  { value: 'Beach', label: 'Beach' },
+  { value: 'Wildlife', label: 'Wildlife / Animals' },
+  { value: 'Hill Country', label: 'Hill Country' },
+  { value: 'Family', label: 'Family' },
+];
 const routeStops = ['Colombo', 'Sigiriya', 'Kandy', 'Ella', 'Galle'];
 
 const sriLankaRegion = {
@@ -38,15 +46,30 @@ const coordinates: Record<string, Coordinate> = {
   bentota: { latitude: 6.4214, longitude: 80.0054 },
   mirissa: { latitude: 5.9483, longitude: 80.4716 },
   yala: { latitude: 6.3725, longitude: 81.5207 },
+  anuradhapura: { latitude: 8.3114, longitude: 80.4037 },
+  polonnaruwa: { latitude: 7.9403, longitude: 81.0188 },
+  ritigala: { latitude: 8.1195, longitude: 80.6530 },
+  unawatuna: { latitude: 6.0108, longitude: 80.2495 },
+  arugam: { latitude: 6.8404, longitude: 81.8368 },
+  pasikuda: { latitude: 7.9296, longitude: 81.5612 },
+  hikkaduwa: { latitude: 6.1407, longitude: 80.1012 },
+  horton: { latitude: 6.8021, longitude: 80.8072 },
+  adams: { latitude: 6.8096, longitude: 80.4994 },
+  lipton: { latitude: 6.7876, longitude: 81.0417 },
+  udawalawe: { latitude: 6.4386, longitude: 80.8887 },
+  wilpattu: { latitude: 8.4564, longitude: 80.0010 },
+  minneriya: { latitude: 8.0390, longitude: 80.9030 },
+  sinharaja: { latitude: 6.4167, longitude: 80.4167 },
+  pinnawala: { latitude: 7.3008, longitude: 80.3889 },
 };
 
 const fallbackPins = Object.values(coordinates);
 
 function categoryFor(item: MobileCardItem) {
   const text = `${item.title} ${item.subtitle}`.toLowerCase();
-  if (text.includes('beach') || text.includes('coast') || text.includes('galle') || text.includes('bentota') || text.includes('mirissa')) return 'Beach';
-  if (text.includes('wildlife') || text.includes('safari') || text.includes('yala')) return 'Wildlife';
-  if (text.includes('ella') || text.includes('tea') || text.includes('hill') || text.includes('nuwara')) return 'Hill Country';
+  if (text.includes('beach') || text.includes('coast') || text.includes('galle') || text.includes('bentota') || text.includes('mirissa') || text.includes('unawatuna') || text.includes('pasikuda') || text.includes('hikkaduwa') || text.includes('arugam')) return 'Beach';
+  if (text.includes('wildlife') || text.includes('animal') || text.includes('safari') || text.includes('yala') || text.includes('udawalawe') || text.includes('wilpattu') || text.includes('minneriya') || text.includes('sinharaja') || text.includes('pinnawala')) return 'Wildlife';
+  if (text.includes('ella') || text.includes('tea') || text.includes('hill') || text.includes('nuwara') || text.includes('horton') || text.includes('adam') || text.includes('lipton')) return 'Hill Country';
   if (text.includes('family')) return 'Family';
   return 'Heritage';
 }
@@ -73,13 +96,13 @@ export function MapPreviewScreen({ language, favorites, extraPOIs = [], onOpen, 
   const [activePOI, setActivePOI] = useState<MobileCardItem | null>(null);
 
   const pois = useMemo(() => {
-    const merged = [...extraPOIs, ...getPublicMobilePOICards(8)];
+    const merged = [...extraPOIs, ...getPublicMobilePOICards()];
     const seen = new Set<string>();
     return merged.filter((item) => {
       if (seen.has(item.id)) return false;
       seen.add(item.id);
       return Boolean(item.title);
-    }).slice(0, 8);
+    });
   }, [extraPOIs]);
 
   const mappedPOIs = useMemo(
@@ -120,11 +143,13 @@ export function MapPreviewScreen({ language, favorites, extraPOIs = [], onOpen, 
 
       <View style={[styles.chips, { flexDirection: rowDirection }]}>
         {categories.map((category) => (
-          <Pressable key={category} onPress={() => { setActiveCategory(category); setActivePOI(null); }} style={[styles.chip, activeCategory === category && styles.chipActive]}>
-            <Text style={[styles.chipText, activeCategory === category && styles.chipTextActive]}>{category}</Text>
+          <Pressable key={category.value} onPress={() => { setActiveCategory(category.value); setActivePOI(null); }} style={[styles.chip, activeCategory === category.value && styles.chipActive]}>
+            <Text style={[styles.chipText, activeCategory === category.value && styles.chipTextActive]}>{category.label}</Text>
           </Pressable>
         ))}
       </View>
+
+      <Text style={[styles.countText, { textAlign }]}>{filteredPOIs.length} POIs shown</Text>
 
       <View style={styles.mapFrame}>
         <MapView
@@ -173,7 +198,7 @@ export function MapPreviewScreen({ language, favorites, extraPOIs = [], onOpen, 
       )}
 
       <Text style={[styles.note, { textAlign }]}>
-        {isRTL ? 'الخريطة تستخدم إحداثيات دقيقة إذا كانت موجودة في Firebase، وإلا تستخدم مواقع تقريبية.' : 'Map uses exact Firebase latitude/longitude when available; otherwise it uses known Sri Lanka fallback locations.'}
+        {isRTL ? 'الخريطة تعرض جميع الأماكن حسب الفئة، مع استخدام إحداثيات دقيقة عند توفرها.' : 'Map shows all POIs by category and uses exact coordinates where available.'}
       </Text>
     </View>
   );
@@ -195,7 +220,8 @@ const styles = StyleSheet.create({
   chipActive: { borderColor: 'rgba(212,175,55,0.70)', backgroundColor: 'rgba(212,175,55,0.14)' },
   chipText: { color: 'rgba(255,255,255,0.60)', fontSize: 11, fontWeight: '900' },
   chipTextActive: { color: '#d4af37' },
-  mapFrame: { height: 430, borderRadius: 28, borderWidth: 1, borderColor: 'rgba(212,175,55,0.20)', marginTop: 18, overflow: 'hidden', backgroundColor: '#111' },
+  countText: { color: 'rgba(255,255,255,0.44)', fontSize: 11, marginTop: 10, fontWeight: '800' },
+  mapFrame: { height: 430, borderRadius: 28, borderWidth: 1, borderColor: 'rgba(212,175,55,0.20)', marginTop: 12, overflow: 'hidden', backgroundColor: '#111' },
   map: { flex: 1 },
   mapLuxuryOverlay: { ...StyleSheet.absoluteFillObject, borderRadius: 28, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)' },
   marker: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderColor: 'rgba(212,175,55,0.65)', backgroundColor: 'rgba(0,0,0,0.76)', alignItems: 'center', justifyContent: 'center' },
