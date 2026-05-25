@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MobileLanguage } from './mobileI18n';
 import { getAICopy } from './mobileScreenCopy';
+import { ConciergeChatMessage, sendConciergeChatMessage } from './tourismApi';
 
 type ChatMessage = {
   id: string;
@@ -29,7 +30,7 @@ function buildLocalReply(prompt: string, rtl = false) {
   if (rtl) {
     if (prompt.includes('حلال') || prompt.includes('عائل')) return 'الاقتراح: الوصول إلى كولومبو، إقامة ثقافية في كاندي، منطقة الشاي في نوارا إليا، ثم فيلا شاطئية في بنتوتا. أضف سيارة خاصة، فنادق مناسبة للعائلة، ومطاعم حلال.';
     if (prompt.includes('سفاري') || prompt.includes('شاطئ')) return 'الاقتراح: قلعة جالي، ساحل ميريسا أو بنتوتا، ثم سفاري يالا أو أوداوالاوي. مناسب للفلل الفاخرة، سفاري خاص، ومطاعم بحرية.';
-    return 'خطة فاخرة مبدئية: وصول VIP إلى كولومبو، تراث سيجيريا، ثقافة كاندي، منطقة الشاي في إيلا، قلعة جالي والساحل الجنوبي. يمكن ربط Gemini لاحقاً.';
+    return 'خطة فاخرة مبدئية: وصول VIP إلى كولومبو، تراث سيجيريا، ثقافة كاندي، منطقة الشاي في إيلا، قلعة جالي والساحل الجنوبي. الرد المباشر من الخادم غير متاح مؤقتاً.';
   }
   if (lower.includes('halal') || lower.includes('family')) {
     return 'Suggested route: Colombo arrival, Kandy cultural stay, Nuwara Eliya tea country, Bentota beach villa. Add private van, family-friendly hotels, halal-friendly restaurants, and slower travel days.';
@@ -40,7 +41,7 @@ function buildLocalReply(prompt: string, rtl = false) {
   if (lower.includes('hill') || lower.includes('tea')) {
     return 'Suggested route: Kandy, Hatton, Nuwara Eliya, Ella. Best for tea bungalows, scenic train views, waterfalls, cool weather, and relaxed premium travel.';
   }
-  return 'Suggested luxury starter plan: Colombo VIP arrival, Sigiriya heritage, Kandy culture, Ella tea country, Galle Fort and south coast. Gemini live planning can be connected later.';
+  return 'Suggested luxury starter plan: Colombo VIP arrival, Sigiriya heritage, Kandy culture, Ella tea country, Galle Fort and south coast. The live concierge is temporarily unavailable, so this premium fallback reply is shown.';
 }
 
 export function AIConciergeScreen({ language = 'en' }: { language?: MobileLanguage }) {
@@ -49,22 +50,37 @@ export function AIConciergeScreen({ language = 'en' }: { language?: MobileLangua
   const textAlign = isRTL ? 'right' : 'left';
   const rowDirection = isRTL ? 'row-reverse' : 'row';
   const [input, setInput] = useState('');
+  const [isSending, setIsSending] = useState(false);
+  const [replyMode, setReplyMode] = useState<'local' | 'live' | 'fallback'>('local');
   const [messages, setMessages] = useState<ChatMessage[]>([
     { id: 'welcome', role: 'assistant', text: isRTL ? 'مرحباً. أستطيع مساعدتك في تصميم routes فاخرة، فنادق، سيارات، خطط حلال، رحلات عائلية، وسفاري مع الساحل.' : 'Welcome. I can help you design luxury routes, hotels, vehicles, halal-friendly plans, family trips and safari/coast combinations.' },
   ]);
-  const canSend = input.trim().length > 0;
+  const canSend = input.trim().length > 0 && !isSending;
 
   const suggested = useMemo(() => (isRTL ? quickPromptsArabic : quickPrompts), [isRTL]);
 
-  const sendPrompt = (text: string) => {
+  const sendPrompt = async (text: string) => {
     const prompt = text.trim();
-    if (!prompt) return;
+    if (!prompt || isSending) return;
+
+    const userMessage: ChatMessage = { id: `user-${Date.now()}`, role: 'user', text: prompt };
+    const nextMessages = [...messages, userMessage];
     setInput('');
+    setIsSending(true);
+    setMessages(nextMessages);
+
+    const apiHistory: ConciergeChatMessage[] = nextMessages
+      .filter((message) => message.role === 'user' || message.role === 'assistant')
+      .map((message) => ({ role: message.role, text: message.text }));
+
+    const reply = await sendConciergeChatMessage({ language, message: prompt, history: apiHistory });
+    const finalReply = reply || buildLocalReply(prompt, isRTL);
+    setReplyMode(reply ? 'live' : 'fallback');
     setMessages((current) => [
       ...current,
-      { id: `user-${Date.now()}`, role: 'user', text: prompt },
-      { id: `assistant-${Date.now()}`, role: 'assistant', text: buildLocalReply(prompt, isRTL) },
+      { id: `assistant-${Date.now()}`, role: 'assistant', text: finalReply },
     ]);
+    setIsSending(false);
   };
 
   return (
@@ -73,9 +89,13 @@ export function AIConciergeScreen({ language = 'en' }: { language?: MobileLangua
       <Text style={[styles.title, { textAlign }]}>{copy.title}</Text>
       <Text style={[styles.text, { textAlign }]}>{copy.text}</Text>
 
+      <View style={[styles.statusPill, { alignSelf: isRTL ? 'flex-end' : 'flex-start' }]}>
+        <Text style={styles.statusText}>{replyMode === 'live' ? 'Live Vercel Concierge' : replyMode === 'fallback' ? 'Fallback concierge' : 'Ready'}</Text>
+      </View>
+
       <View style={[styles.quickWrap, { flexDirection: rowDirection }]}>
         {suggested.map((prompt) => (
-          <Pressable key={prompt} style={styles.quickChip} onPress={() => sendPrompt(prompt)}>
+          <Pressable key={prompt} style={styles.quickChip} onPress={() => sendPrompt(prompt)} disabled={isSending}>
             <Text style={[styles.quickText, { textAlign }]}>{prompt}</Text>
           </Pressable>
         ))}
@@ -91,6 +111,14 @@ export function AIConciergeScreen({ language = 'en' }: { language?: MobileLangua
             </View>
           );
         })}
+        {isSending && (
+          <View style={[styles.message, styles.assistantMessage, { alignSelf: isRTL ? 'flex-end' : 'flex-start' }]}>
+            <View style={[styles.typingRow, { flexDirection: rowDirection }]}>
+              <ActivityIndicator size="small" color="#d4af37" />
+              <Text style={[styles.assistantText, { textAlign }]}>{isRTL ? 'يكتب المساعد...' : 'Concierge is typing...'}</Text>
+            </View>
+          </View>
+        )}
       </View>
 
       <View style={[styles.inputRow, { flexDirection: rowDirection }]}>
@@ -102,11 +130,11 @@ export function AIConciergeScreen({ language = 'en' }: { language?: MobileLangua
           style={[styles.input, { textAlign }]}
         />
         <Pressable onPress={() => sendPrompt(input)} disabled={!canSend} style={[styles.sendButton, !canSend && styles.sendButtonDisabled]}>
-          <Ionicons name={isRTL ? 'send' : 'send'} size={18} color="#080705" />
+          {isSending ? <ActivityIndicator size="small" color="#080705" /> : <Ionicons name="send" size={18} color="#080705" />}
         </Pressable>
       </View>
 
-      <Text style={[styles.note, { textAlign }]}>{isRTL ? 'وضع المعاينة المحلي. يمكن ربط Gemini في مرحلة backend القادمة.' : 'Local preview mode. Gemini live concierge can connect in the next backend phase.'}</Text>
+      <Text style={[styles.note, { textAlign }]}>{isRTL ? 'إذا انتهت حصة Gemini، سيظهر رد بديل فاخر تلقائياً.' : 'If Gemini quota is unavailable, a premium fallback concierge reply is shown automatically.'}</Text>
     </View>
   );
 }
@@ -117,6 +145,8 @@ const styles = StyleSheet.create({
   iconCircleRTL: { alignSelf: 'flex-end' },
   title: { color: '#fff', fontSize: 28, fontWeight: '900', marginTop: 16 },
   text: { color: 'rgba(255,255,255,0.62)', fontSize: 14, lineHeight: 22, marginTop: 10 },
+  statusPill: { marginTop: 12, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(212,175,55,0.08)', paddingHorizontal: 10, paddingVertical: 6 },
+  statusText: { color: '#d4af37', fontSize: 10, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 1 },
   quickWrap: { flexWrap: 'wrap', gap: 8, marginTop: 18 },
   quickChip: { borderRadius: 999, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(212,175,55,0.08)', paddingHorizontal: 12, paddingVertical: 9 },
   quickText: { color: '#d4af37', fontSize: 11, fontWeight: '900' },
@@ -127,6 +157,7 @@ const styles = StyleSheet.create({
   messageText: { fontSize: 13, lineHeight: 20, fontWeight: '700' },
   userText: { color: '#080705' },
   assistantText: { color: 'rgba(255,255,255,0.78)' },
+  typingRow: { alignItems: 'center', gap: 8 },
   inputRow: { gap: 10, alignItems: 'center', marginTop: 18 },
   input: { flex: 1, minHeight: 48, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', backgroundColor: 'rgba(0,0,0,0.20)', paddingHorizontal: 14, color: '#fff' },
   sendButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#d4af37', alignItems: 'center', justifyContent: 'center' },
