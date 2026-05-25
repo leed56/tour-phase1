@@ -51,7 +51,14 @@ function categoryFor(item: MobileCardItem) {
   return 'Heritage';
 }
 
+function hasExactCoordinate(item: MobileCardItem) {
+  return typeof item.latitude === 'number' && typeof item.longitude === 'number' && !Number.isNaN(item.latitude) && !Number.isNaN(item.longitude);
+}
+
 function coordinateFor(item: MobileCardItem, index: number): Coordinate {
+  if (hasExactCoordinate(item)) {
+    return { latitude: item.latitude as number, longitude: item.longitude as number };
+  }
   const text = `${item.id} ${item.title} ${item.subtitle}`.toLowerCase();
   const match = Object.entries(coordinates).find(([key]) => text.includes(key));
   return match?.[1] || fallbackPins[index % fallbackPins.length];
@@ -80,6 +87,7 @@ export function MapPreviewScreen({ language, favorites, extraPOIs = [], onOpen, 
       ...item,
       coordinate: coordinateFor(item, index),
       category: categoryFor(item),
+      exactCoordinate: hasExactCoordinate(item),
     })),
     [pois]
   );
@@ -94,9 +102,7 @@ export function MapPreviewScreen({ language, favorites, extraPOIs = [], onOpen, 
   return (
     <View style={styles.panel}>
       <View style={[styles.topRow, { flexDirection: rowDirection }]}>
-        <View style={styles.iconCircle}>
-          <Ionicons name="map" size={30} color="#d4af37" />
-        </View>
+        <View style={styles.iconCircle}><Ionicons name="map" size={30} color="#d4af37" /></View>
         <View style={{ flex: 1 }}>
           <Text style={[styles.title, { textAlign }]}>{copy.title}</Text>
           <Text style={[styles.text, { textAlign }]}>{copy.text}</Text>
@@ -106,9 +112,7 @@ export function MapPreviewScreen({ language, favorites, extraPOIs = [], onOpen, 
       <View style={[styles.routeStrip, { flexDirection: rowDirection }]}>
         {routeStops.map((stop, index) => (
           <View key={stop} style={styles.routeStop}>
-            <View style={styles.routeDot}>
-              <Text style={styles.routeDotText}>{index + 1}</Text>
-            </View>
+            <View style={styles.routeDot}><Text style={styles.routeDotText}>{index + 1}</Text></View>
             <Text style={styles.routeStopText}>{stop}</Text>
           </View>
         ))}
@@ -116,14 +120,7 @@ export function MapPreviewScreen({ language, favorites, extraPOIs = [], onOpen, 
 
       <View style={[styles.chips, { flexDirection: rowDirection }]}>
         {categories.map((category) => (
-          <Pressable
-            key={category}
-            onPress={() => {
-              setActiveCategory(category);
-              setActivePOI(null);
-            }}
-            style={[styles.chip, activeCategory === category && styles.chipActive]}
-          >
+          <Pressable key={category} onPress={() => { setActiveCategory(category); setActivePOI(null); }} style={[styles.chip, activeCategory === category && styles.chipActive]}>
             <Text style={[styles.chipText, activeCategory === category && styles.chipTextActive]}>{category}</Text>
           </Pressable>
         ))}
@@ -143,21 +140,10 @@ export function MapPreviewScreen({ language, favorites, extraPOIs = [], onOpen, 
           {filteredPOIs.map((poi) => {
             const saved = isSaved(favorites, poi.id);
             const isActive = selected?.id === poi.id;
-
             return (
-              <Marker
-                key={poi.id}
-                coordinate={poi.coordinate}
-                title={poi.title}
-                description={poi.subtitle}
-                onPress={() => setActivePOI(poi)}
-              >
-                <View style={[styles.marker, isActive && styles.markerActive, saved && styles.markerSaved]}>
-                  <Ionicons
-                    name={saved ? 'heart' : 'location'}
-                    size={isActive ? 18 : 14}
-                    color={isActive ? '#080705' : '#d4af37'}
-                  />
+              <Marker key={poi.id} coordinate={poi.coordinate} title={poi.title} description={poi.subtitle} onPress={() => setActivePOI(poi)}>
+                <View style={[styles.marker, isActive && styles.markerActive, saved && styles.markerSaved, poi.exactCoordinate && styles.markerExact]}>
+                  <Ionicons name={saved ? 'heart' : 'location'} size={isActive ? 18 : 14} color={isActive ? '#080705' : '#d4af37'} />
                 </View>
               </Marker>
             );
@@ -174,12 +160,10 @@ export function MapPreviewScreen({ language, favorites, extraPOIs = [], onOpen, 
               <Ionicons name="heart" size={18} color={isSaved(favorites, selected.id) ? '#d4af37' : '#fff'} />
             </Pressable>
           </ImageBackground>
-
           <View style={styles.poiBody}>
             <Text style={[styles.kicker, { textAlign }]}>{categoryFor(selected)} · {selected.rating} ★</Text>
             <Text style={[styles.poiTitle, { textAlign }]}>{selected.title}</Text>
             <Text style={[styles.poiText, { textAlign }]}>{selected.subtitle}</Text>
-
             <Pressable onPress={() => onOpen(selected)} style={[styles.openButton, { flexDirection: rowDirection }]}>
               <Ionicons name="navigate" size={16} color="#080705" />
               <Text style={styles.openButtonText}>{isRTL ? 'فتح التفاصيل' : 'Open POI detail'}</Text>
@@ -189,9 +173,7 @@ export function MapPreviewScreen({ language, favorites, extraPOIs = [], onOpen, 
       )}
 
       <Text style={[styles.note, { textAlign }]}>
-        {isRTL
-          ? 'هذه خريطة حقيقية باستخدام إحداثيات سريلانكا. يمكن تحسينها بمفتاح Google Maps للإنتاج.'
-          : 'This is a real coordinate map of Sri Lanka. Production can be improved with a Google Maps API key and exact POI coordinates from Firebase.'}
+        {isRTL ? 'الخريطة تستخدم إحداثيات دقيقة إذا كانت موجودة في Firebase، وإلا تستخدم مواقع تقريبية.' : 'Map uses exact Firebase latitude/longitude when available; otherwise it uses known Sri Lanka fallback locations.'}
       </Text>
     </View>
   );
@@ -219,6 +201,7 @@ const styles = StyleSheet.create({
   marker: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderColor: 'rgba(212,175,55,0.65)', backgroundColor: 'rgba(0,0,0,0.76)', alignItems: 'center', justifyContent: 'center' },
   markerActive: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#d4af37', borderColor: '#d4af37' },
   markerSaved: { borderColor: '#d4af37' },
+  markerExact: { borderColor: '#f5d76e' },
   poiCard: { marginTop: 16, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(212,175,55,0.16)', backgroundColor: 'rgba(255,255,255,0.05)', overflow: 'hidden' },
   poiImage: { height: 150 },
   poiImageRadius: { borderTopLeftRadius: 24, borderTopRightRadius: 24 },
