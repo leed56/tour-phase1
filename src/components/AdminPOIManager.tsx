@@ -156,6 +156,8 @@ export default function AdminPOIManager() {
   };
 
   const deletePOI = (id: string) => {
+    const poi = items.find((item) => item.id === id);
+    if (!window.confirm(`Delete POI "${poi?.name || id}"? This also removes it from Firebase when sync is active.`)) return;
     void saveItems(items.filter((item) => item.id !== id), 'POI deleted and synced.');
     if (editingId === id) resetForm();
   };
