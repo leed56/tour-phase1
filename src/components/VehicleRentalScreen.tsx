@@ -3,6 +3,7 @@ import { MessageCircle, Users } from 'lucide-react';
 import { vehicleRentals } from '../data/travelBusinessData';
 import { getPublicVehicleListings } from '../services/publicContentRepository';
 import { PublicVehicleRental } from '../services/publicContent';
+import { subscribePublishedInventory } from '../services/firestoreSync';
 
 interface Props {
   onBack: () => void;
@@ -12,17 +13,44 @@ const whatsappNumber = '94770000000';
 
 export default function VehicleRentalScreen({ onBack }: Props) {
   const [vehicles, setVehicles] = useState<PublicVehicleRental[]>(vehicleRentals as PublicVehicleRental[]);
+  const [syncStatus, setSyncStatus] = useState('Loading vehicles...');
 
   useEffect(() => {
     let mounted = true;
+
     getPublicVehicleListings()
       .then((items) => {
-        if (mounted && items.length) setVehicles(items);
+        if (mounted && items.length) {
+          setVehicles(items);
+          setSyncStatus(`Loaded ${items.length} vehicles`);
+        }
       })
       .catch((error) => {
         console.warn('Using fallback vehicle listings', error);
+        if (mounted) setSyncStatus('Using fallback vehicles');
       });
-    return () => { mounted = false; };
+
+    const unsubscribe = subscribePublishedInventory<PublicVehicleRental>(
+      'vehicles',
+      ({ items, status }) => {
+        if (!mounted) return;
+        if (status === 'firebase' && items.length) {
+          setVehicles(items);
+          setSyncStatus(`Live Firebase sync · ${items.length} vehicles`);
+          return;
+        }
+        if (status === 'fallback') setSyncStatus('Using fallback vehicles');
+      },
+      (error) => {
+        console.warn('Vehicle realtime sync fallback', error);
+        if (mounted) setSyncStatus('Vehicle sync fallback active');
+      },
+    );
+
+    return () => {
+      mounted = false;
+      unsubscribe();
+    };
   }, []);
 
   const openWhatsApp = (vehicleName: string) => {
@@ -44,6 +72,7 @@ export default function VehicleRentalScreen({ onBack }: Props) {
         <p className="mt-4 text-sm leading-7 text-white/60">
           Premium cars, vans, and SUVs with private chauffeur support for Sri Lanka tours.
         </p>
+        <p className="mt-3 text-xs text-gold">{syncStatus}</p>
       </div>
 
       <div className="space-y-5">
