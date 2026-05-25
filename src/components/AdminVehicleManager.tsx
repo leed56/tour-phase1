@@ -109,6 +109,8 @@ export default function AdminVehicleManager() {
   };
 
   const deleteVehicle = (id: string) => {
+    const vehicle = items.find((item) => item.id === id);
+    if (!window.confirm(`Delete vehicle "${vehicle?.name || id}"? This also removes it from Firebase when sync is active.`)) return;
     void saveItems(items.filter((item) => item.id !== id));
     if (editingId === id) resetForm();
   };
