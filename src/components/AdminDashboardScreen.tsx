@@ -85,6 +85,7 @@ export default function AdminDashboardScreen({ onBack }: Props) {
 
   const logout = () => {
     sessionStorage.removeItem('crt_admin_logged_in');
+    sessionStorage.removeItem('crt_firebase_admin_logged_in_v2');
     window.location.href = '/admin';
   };
 
@@ -138,12 +139,12 @@ export default function AdminDashboardScreen({ onBack }: Props) {
                 Tourism inventory manager
               </h1>
               <p className="mt-4 max-w-2xl text-sm leading-7 text-white/60">
-                English-only admin CMS for hotels, packages, POIs, vehicles, affiliate links, and booking settings. This is ready for Firebase connection later.
+                English-only admin CMS for hotels, packages, POIs, vehicles, affiliate links, and booking settings. Firebase-backed sync keeps public inventory updated with local fallback.
               </p>
             </div>
             <div className="rounded-[1.5rem] border border-gold/20 bg-gold/10 p-5 text-sm leading-6 text-white/70">
               <p className="font-semibold text-gold">Current mode</p>
-              <p className="mt-2">Local storage CMS. Images can be uploaded as browser previews or pasted as URLs.</p>
+              <p className="mt-2">Firebase CMS when configured, with local fallback for safe editing and demos.</p>
               <p className="mt-3 rounded-full border border-gold/20 bg-black/20 px-3 py-2 text-xs font-semibold text-gold">CMS health: {cmsHealth}</p>
               <button
                 onClick={syncToFirebase}
