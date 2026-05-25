@@ -29,6 +29,7 @@ import {
   Share2
 } from 'lucide-react';
 import { GoogleGenAI } from '@google/genai';
+import AdminPOIManager from './AdminPOIManager';
 import { Screen, Destination, Hotel, Message } from './types';
 
 // Initialize Gemini
@@ -55,6 +56,7 @@ export default function App() {
       case 'ai-planner': return <AIPlannerScreen onComplete={() => setCurrentScreen('itinerary')} />;
       case 'itinerary': return <ItineraryScreen onBack={() => setCurrentScreen('home')} />;
       case 'chat': return <ChatScreen />;
+      case 'admin': return <AdminPOIManager />;
       case 'profile': return <ProfileScreen onLogout={() => { setIsLoggedIn(false); setCurrentScreen('login'); }} />;
       default: return <HomeScreen onNavigate={setCurrentScreen} />;
     }
@@ -103,15 +105,15 @@ export default function App() {
 
         {/* Bottom Navigation */}
         {isLoggedIn && currentScreen !== 'splash' && currentScreen !== 'login' && (
-          <nav className="bg-bg-deep/95 backdrop-blur-xl border-t border-white/5 px-6 pb-8 pt-4 flex items-center justify-between z-50 shrink-0">
+          <nav className="bg-bg-deep/95 backdrop-blur-xl border-t border-white/5 px-4 pb-8 pt-4 flex items-center justify-between z-50 shrink-0">
             <NavItem 
-              icon={<Home size={24} />} 
+              icon={<Home size={22} />} 
               label="Home" 
               active={currentScreen === 'home'} 
               onClick={() => setCurrentScreen('home')} 
             />
             <NavItem 
-              icon={<Compass size={24} />} 
+              icon={<Compass size={22} />} 
               label="Explore" 
               active={currentScreen === 'explore'} 
               onClick={() => setCurrentScreen('explore')} 
@@ -123,16 +125,22 @@ export default function App() {
               <span className={`text-[10px] uppercase tracking-tighter font-bold ${currentScreen === 'ai-planner' ? 'text-gold' : 'text-white/40'}`}>AI Plan</span>
             </div>
             <NavItem 
-              icon={<HotelIcon size={24} />} 
+              icon={<HotelIcon size={22} />} 
               label="Hotels" 
               active={currentScreen === 'hotels'} 
               onClick={() => setCurrentScreen('hotels')} 
             />
             <NavItem 
-              icon={<User size={24} />} 
+              icon={<User size={22} />} 
               label="Profile" 
               active={currentScreen === 'profile'} 
               onClick={() => setCurrentScreen('profile')} 
+            />
+            <NavItem 
+              icon={<ShieldCheck size={22} />} 
+              label="Admin" 
+              active={currentScreen === 'admin'} 
+              onClick={() => setCurrentScreen('admin')} 
             />
           </nav>
         )}
@@ -698,28 +706,9 @@ function ItineraryScreen({ onBack }: { onBack: () => void }) {
       </div>
 
       <div className="mt-12 p-8 bg-bg-card rounded-[32px] border border-white/5">
-        <div className="flex justify-between items-end mb-8">
-          <div>
-            <p className="text-white/30 text-[10px] uppercase tracking-widest font-bold mb-1">Total Package</p>
-            <div className="flex items-baseline gap-1">
-              <span className="text-white text-3xl font-bold serif">$4,850</span>
-              <span className="text-white/30 text-xs">/person</span>
-            </div>
-          </div>
-          <div className="flex -space-x-3">
-            {[1, 2, 3].map(i => (
-              <div key={i} className="w-10 h-10 rounded-full border-2 border-bg-deep bg-bg-card overflow-hidden">
-                <img src={`https://i.pravatar.cc/100?img=${i+10}`} alt="User" referrerPolicy="no-referrer" />
-              </div>
-            ))}
-            <div className="w-10 h-10 rounded-full border-2 border-bg-deep bg-gold flex items-center justify-center text-bg-deep text-xs font-bold">+2</div>
-          </div>
-        </div>
-
-        <button className="w-full bg-gold text-bg-deep py-5 rounded-2xl font-bold cinzel tracking-widest text-sm flex items-center justify-center gap-3 shadow-xl shadow-gold/10">
-          <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center">🌸</div>
-          Save & Book Journey
-        </button>
+        <h3 className="serif-heading text-2xl text-white mb-4">Ready to book?</h3>
+        <p className="text-white/40 text-sm mb-6">Our concierge will arrange all hotels, transfers, and private experiences.</p>
+        <button className="w-full bg-white text-bg-deep py-4 rounded-2xl font-bold text-sm">Contact Concierge</button>
       </div>
     </div>
   );
@@ -727,17 +716,17 @@ function ItineraryScreen({ onBack }: { onBack: () => void }) {
 
 function ItineraryItem({ days, title, desc, emoji, tags }: { days: string, title: string, desc: string, emoji: string, tags: string[] }) {
   return (
-    <div className="flex gap-6 relative">
-      <div className="w-14 h-14 rounded-2xl bg-bg-card border border-white/10 flex items-center justify-center text-3xl relative z-10 shadow-xl">
+    <div className="relative pl-20">
+      <div className="absolute left-0 top-0 w-14 h-14 rounded-full bg-bg-card border border-gold/30 flex items-center justify-center text-2xl z-10">
         {emoji}
       </div>
-      <div className="flex-1 pt-1">
-        <p className="text-gold text-[10px] uppercase tracking-[0.2em] font-bold mb-1">{days}</p>
-        <h3 className="serif-heading text-xl font-bold text-white mb-3">{title}</h3>
-        <p className="text-white/50 text-sm leading-relaxed mb-4">{desc}</p>
-        <div className="flex gap-2">
+      <div>
+        <p className="text-gold text-[10px] uppercase tracking-widest font-bold mb-2">{days}</p>
+        <h3 className="serif-heading text-2xl font-bold text-white mb-3">{title}</h3>
+        <p className="text-white/40 text-sm leading-relaxed mb-4">{desc}</p>
+        <div className="flex flex-wrap gap-2">
           {tags.map(tag => (
-            <span key={tag} className="px-3 py-1.5 rounded-lg bg-white/5 border border-white/5 text-white/40 text-[10px] font-medium">{tag}</span>
+            <span key={tag} className="bg-gold/10 text-gold border border-gold/20 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider">{tag}</span>
           ))}
         </div>
       </div>
@@ -747,80 +736,66 @@ function ItineraryItem({ days, title, desc, emoji, tags }: { days: string, title
 
 function ChatScreen() {
   const [messages, setMessages] = useState<Message[]>([
-    {
-      id: '1',
-      role: 'assistant',
-      content: "Ayubowan, Anika! Welcome back. I've curated a few luxury stays in Kandy based on your preference for colonial architecture. Would you like to see them?",
-      timestamp: new Date()
-    },
-    {
-      id: '2',
-      role: 'user',
-      content: "Yes, please! Also, can you check if there are any private leopard safaris available in Yala for next Tuesday?",
-      timestamp: new Date()
-    },
-    {
-      id: '3',
-      role: 'assistant',
-      content: "Absolutely. I have found an exclusive private safari at Chena Huts. It includes a naturalist guide and a sunset dinner in the dunes. 🐆",
-      timestamp: new Date()
-    }
+    { id: '1', role: 'assistant', content: 'Good day! I am your personal Ceylon Concierge. How may I assist with your Sri Lankan journey?', timestamp: new Date() }
   ]);
+  const [input, setInput] = useState('');
+
+  const handleSend = async () => {
+    if (!input.trim()) return;
+    const userMsg: Message = { id: Date.now().toString(), role: 'user', content: input, timestamp: new Date() };
+    setMessages(prev => [...prev, userMsg]);
+    setInput('');
+
+    try {
+      const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: `You are a luxury travel concierge for Sri Lanka. Answer concisely and elegantly: ${input}`,
+      });
+      const botMsg: Message = { id: (Date.now()+1).toString(), role: 'assistant', content: response.text || 'Allow me to check that for you.', timestamp: new Date() };
+      setMessages(prev => [...prev, botMsg]);
+    } catch (error) {
+      const errorMsg: Message = { id: (Date.now()+1).toString(), role: 'assistant', content: 'I apologize, the concierge line is momentarily busy. Please try again.', timestamp: new Date() };
+      setMessages(prev => [...prev, errorMsg]);
+    }
+  };
 
   return (
     <div className="h-full w-full flex flex-col bg-bg-deep">
       <header className="px-6 pt-12 pb-6 border-b border-white/5 flex items-center gap-4">
-        <button className="text-white/40"><ArrowLeft size={24} /></button>
-        <div className="relative">
-          <div className="w-12 h-12 rounded-full bg-gradient-to-br from-gold-dark to-gold p-0.5">
-            <div className="w-full h-full rounded-full bg-bg-deep flex items-center justify-center text-2xl">🦁</div>
-          </div>
-          <div className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-emerald-500 rounded-full border-2 border-bg-deep"></div>
+        <div className="w-12 h-12 rounded-full bg-gradient-to-br from-gold-dark to-gold p-0.5">
+          <div className="w-full h-full rounded-full bg-bg-deep flex items-center justify-center text-xl">🦁</div>
         </div>
         <div>
-          <h2 className="text-white font-bold text-lg">Ceylon Assistant</h2>
+          <h1 className="serif-heading text-xl font-bold text-white">Ceylon Concierge</h1>
           <div className="flex items-center gap-1.5">
-            <span className="text-emerald-500 text-[10px] font-bold uppercase tracking-widest">Online</span>
-            <span className="text-white/20 text-[10px] uppercase tracking-widest italic">AI Concierge</span>
+            <div className="w-2 h-2 rounded-full bg-green-500"></div>
+            <span className="text-white/40 text-xs">Online now</span>
           </div>
         </div>
-        <button className="ml-auto w-10 h-10 rounded-full bg-white/5 flex items-center justify-center text-white/40">
-          <Plus size={20} />
-        </button>
       </header>
 
-      <div className="flex-1 overflow-y-auto p-6 space-y-8">
-        <div className="text-center">
-          <span className="text-white/20 text-[10px] uppercase tracking-[0.3em] font-bold">Today, 2:30 PM</span>
-        </div>
-
+      <div className="flex-1 overflow-y-auto px-6 py-6 space-y-4">
         {messages.map(msg => (
-          <div key={msg.id} className={`flex gap-3 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
-            {msg.role === 'assistant' && (
-              <div className="w-10 h-10 rounded-full bg-bg-card border border-white/10 flex items-center justify-center text-lg shrink-0">🦁</div>
-            )}
-            <div className={`max-w-[80%] p-5 rounded-3xl text-sm leading-relaxed ${msg.role === 'user' ? 'bg-gold text-bg-deep font-medium' : 'bg-bg-card border border-white/5 text-white/80'}`}>
+          <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+            <div className={`max-w-[80%] p-4 rounded-[24px] text-sm leading-relaxed ${msg.role === 'user' ? 'bg-gold text-bg-deep rounded-tr-none' : 'bg-bg-card text-white/80 rounded-tl-none border border-white/5'}`}>
               {msg.content}
             </div>
           </div>
         ))}
       </div>
 
-      <div className="p-6 pb-12">
-        <div className="relative flex items-center gap-3">
-          <button className="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center text-white/40">
-            <Plus size={24} />
+      <div className="p-6 bg-bg-deep border-t border-white/5">
+        <div className="flex gap-3">
+          <input 
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+            placeholder="Ask your concierge..."
+            className="flex-1 bg-bg-card border border-white/5 rounded-2xl px-5 py-4 text-white text-sm focus:border-gold outline-none"
+          />
+          <button onClick={handleSend} className="w-14 h-14 bg-gold rounded-2xl flex items-center justify-center text-bg-deep shrink-0">
+            <Send size={20} />
           </button>
-          <div className="flex-1 relative">
-            <input 
-              type="text" 
-              placeholder="Message Ceylon Assistant..." 
-              className="w-full bg-bg-card border border-white/5 rounded-full py-4 pl-6 pr-14 text-sm text-white focus:ring-1 focus:ring-gold focus:border-gold transition-all"
-            />
-            <button className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 bg-gold rounded-full flex items-center justify-center text-bg-deep">
-              <Send size={18} />
-            </button>
-          </div>
         </div>
       </div>
     </div>
@@ -830,73 +805,48 @@ function ChatScreen() {
 function ProfileScreen({ onLogout }: { onLogout: () => void }) {
   return (
     <div className="h-full w-full flex flex-col bg-bg-deep overflow-y-auto px-6 pt-12 pb-24">
-      <div className="flex flex-col items-center mb-12 relative">
-        <div className="absolute -top-20 -right-20 w-64 h-64 bg-gold opacity-10 rounded-full blur-[80px]"></div>
-        
+      <div className="flex flex-col items-center mb-10">
         <div className="relative mb-6">
-          <div className="w-32 h-32 rounded-full p-[3px] bg-gradient-to-br from-gold-dark to-gold">
-            <div className="w-full h-full rounded-full bg-bg-card flex items-center justify-center overflow-hidden border-4 border-bg-deep">
-              <span className="text-6xl">🦁</span>
-            </div>
+          <div className="w-28 h-28 rounded-full border-2 border-gold p-1">
+            <img 
+              src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?q=80&w=300&auto=format&fit=crop" 
+              alt="Profile" 
+              className="w-full h-full rounded-full object-cover"
+              referrerPolicy="no-referrer"
+            />
           </div>
-          <div className="absolute -bottom-1 -right-1 bg-gold w-8 h-8 rounded-full flex items-center justify-center border-4 border-bg-deep">
-            <ShieldCheck size={16} className="text-bg-deep" />
+          <div className="absolute bottom-1 right-1 bg-gold w-8 h-8 rounded-full border-4 border-bg-deep flex items-center justify-center">
+            <ShieldCheck size={14} className="text-bg-deep" />
           </div>
         </div>
-
-        <h1 className="serif-heading text-4xl font-bold text-white mb-2 italic">Anika Perera</h1>
-        <p className="text-white/40 text-sm tracking-wide mb-6">anika.p@ceylontravel.com</p>
-        
-        <div className="px-6 py-2 rounded-full bg-gold/10 border border-gold/30 flex items-center gap-2">
-          <Sparkles size={16} className="text-gold" />
-          <span className="text-gold text-xs font-bold tracking-[0.1em] uppercase">Gold Explorer</span>
-        </div>
+        <h1 className="serif-heading text-3xl font-bold text-white">Anika Perera</h1>
+        <p className="text-gold text-xs uppercase tracking-[0.2em] mt-1">Elite Explorer</p>
       </div>
 
-      <div className="grid grid-cols-4 gap-3 mb-12">
-        <StatCard value="3" label="Trips" />
-        <StatCard value="1" label="Country" />
-        <StatCard value="12" label="Reviews" />
-        <StatCard value="4.2k" label="Points" />
+      <div className="grid grid-cols-3 gap-4 mb-10">
+        <StatItem value="12" label="Trips" />
+        <StatItem value="48" label="Places" />
+        <StatItem value="VIP" label="Status" />
       </div>
 
-      <div className="mb-10">
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="serif-heading text-2xl font-bold text-white italic">Recent Journeys</h2>
-          <button className="text-gold text-xs uppercase tracking-widest font-bold">See All</button>
-        </div>
-        <div className="space-y-4">
-          <JourneyItem emoji="🏯" title="Sigiriya & Cultural Triangle" date="Feb 12 — Feb 19, 2025" />
-          <JourneyItem emoji="🌊" title="Southern Beaches & Whales" date="Nov 22 — Nov 30, 2024" />
-        </div>
-      </div>
-
-      <div className="dark-glass rounded-[32px] overflow-hidden mb-8">
+      <div className="bg-bg-card border border-white/5 rounded-[32px] overflow-hidden mb-6">
+        <ProfileLink icon={<Calendar size={20} />} label="My Journeys" />
         <ProfileLink icon={<Bell size={20} />} label="Notifications" />
-        <ProfileLink icon={<ShieldCheck size={20} />} label="Privacy & Security" />
         <ProfileLink icon={<HelpCircle size={20} />} label="Help & Support" />
-        <button 
-          onClick={onLogout}
-          className="w-full p-6 flex items-center gap-4 hover:bg-red-500/5 transition-colors group"
-        >
-          <div className="w-10 h-10 rounded-full bg-red-500/10 flex items-center justify-center text-red-500">
+        <button onClick={onLogout} className="w-full p-6 flex items-center gap-4 text-red-400 hover:bg-red-500/5 transition-colors">
+          <div className="w-10 h-10 rounded-full bg-red-500/10 flex items-center justify-center">
             <LogOut size={20} />
           </div>
-          <span className="text-red-500 font-bold">Sign Out</span>
+          <span className="font-medium">Log Out</span>
         </button>
-      </div>
-
-      <div className="text-center pb-8">
-        <p className="text-white/20 text-[10px] uppercase tracking-[0.3em] mb-1">Ceylon Travel Co.</p>
-        <p className="text-white/20 text-[10px] italic serif">Version 2.4.1 (Premium)</p>
       </div>
     </div>
   );
 }
 
-function StatCard({ value, label }: { value: string, label: string }) {
+function StatItem({ value, label }: { value: string, label: string }) {
   return (
-    <div className="dark-glass rounded-2xl p-4 flex flex-col items-center justify-center">
+    <div className="bg-bg-card border border-white/5 rounded-2xl p-4 flex flex-col items-center">
       <span className="text-white text-xl font-bold serif italic mb-0.5">{value}</span>
       <span className="text-white/30 text-[9px] uppercase tracking-wider font-bold">{label}</span>
     </div>
