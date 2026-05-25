@@ -57,13 +57,46 @@ function buildLocalConciergeAnswer(request: AIConciergeRequest): AIConciergeResp
   };
 }
 
+async function callConciergeBackend(messages: ConciergeMessage[]): Promise<ConciergeResponse | null> {
+  const endpoint = import.meta.env.VITE_AI_CONCIERGE_URL;
+  if (!endpoint) return null;
+
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messages }),
+  });
+
+  if (!response.ok) throw new Error(`AI concierge backend failed: ${response.status}`);
+
+  const data = await response.json() as {
+    ok?: boolean;
+    message?: string;
+    suggestions?: string[];
+    source?: 'gemini';
+  };
+
+  if (!data.ok || !data.message) throw new Error('AI concierge backend returned an invalid response.');
+
+  return {
+    message: data.message,
+    suggestions: Array.isArray(data.suggestions) ? data.suggestions : [],
+    source: 'gemini',
+  };
+}
+
 export async function askAIConcierge(request: AIConciergeRequest): Promise<AIConciergeResponse> {
-  // Gemini connection should be added through Firebase Functions or a secure API route.
-  // Frontend must not call Gemini directly with a secret API key.
   return buildLocalConciergeAnswer(request);
 }
 
 export async function sendConciergeMessage(messages: ConciergeMessage[]): Promise<ConciergeResponse> {
+  try {
+    const backendResponse = await callConciergeBackend(messages);
+    if (backendResponse) return backendResponse;
+  } catch (error) {
+    console.warn('Falling back to local AI concierge preview', error);
+  }
+
   const latest = messages[messages.length - 1]?.content || '';
   const response = await askAIConcierge({ message: latest });
 
