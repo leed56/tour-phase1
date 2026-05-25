@@ -3,7 +3,7 @@ import { Hotel, TourPackage } from '../types';
 import { POI } from '../data/poiData';
 import { VehicleRental } from '../data/travelBusinessData';
 import { adminStoreKeys, readAdminData, writeAdminData } from './adminStore';
-import { getFirebaseDb, hasFirebaseConfig } from './firebase';
+import { firestoreDb, isFirebaseConfigured } from './firebaseClient';
 import { hotels as defaultHotels, tourPackages as defaultPackages } from '../data/premiumContent';
 import { premiumPOIs } from '../data/poiData';
 import { vehicleRentals } from '../data/travelBusinessData';
@@ -26,7 +26,7 @@ function getRequestedAdminBackend(): AdminBackendMode {
   const requested = import.meta.env.VITE_ADMIN_BACKEND;
   if (requested === 'local-storage') return 'local-storage';
   if (requested === 'firebase') return 'firebase';
-  return hasFirebaseConfig() ? 'firebase' : 'local-storage';
+  return isFirebaseConfigured ? 'firebase' : 'local-storage';
 }
 
 class LocalStorageAdminRepository implements AdminRepository {
@@ -66,10 +66,9 @@ class LocalStorageAdminRepository implements AdminRepository {
 class FirebaseAdminRepository implements AdminRepository {
   private async getCollection<T>(name: AdminCollection, fallback: T[]): Promise<T[]> {
     try {
-      const db = getFirebaseDb();
-      if (!db) return fallback;
+      if (!isFirebaseConfigured) return fallback;
 
-      const snapshot = await getDocs(query(collection(db, name), orderBy('updatedAt', 'desc')));
+      const snapshot = await getDocs(query(collection(firestoreDb, name), orderBy('updatedAt', 'desc')));
       const items = snapshot.docs.map((entry) => {
         const data = entry.data();
         const { createdAt: _createdAt, updatedAt: _updatedAt, ...rest } = data;
@@ -83,22 +82,21 @@ class FirebaseAdminRepository implements AdminRepository {
   }
 
   private async saveCollection<T extends { id: string }>(name: AdminCollection, items: T[]): Promise<void> {
-    const db = getFirebaseDb();
-    if (!db) throw new Error('Firebase Firestore is not configured.');
+    if (!isFirebaseConfigured) throw new Error('Firebase Firestore is not configured.');
 
-    const batch = writeBatch(db);
+    const batch = writeBatch(firestoreDb);
     const now = new Date().toISOString();
     const itemIds = new Set(items.map((item) => item.id));
-    const snapshot = await getDocs(collection(db, name));
+    const snapshot = await getDocs(collection(firestoreDb, name));
 
     snapshot.docs.forEach((entry) => {
       if (!itemIds.has(entry.id)) {
-        batch.delete(doc(db, name, entry.id));
+        batch.delete(doc(firestoreDb, name, entry.id));
       }
     });
 
     items.forEach((item) => {
-      batch.set(doc(db, name, item.id), {
+      batch.set(doc(firestoreDb, name, item.id), {
         ...item,
         updatedAt: now,
       }, { merge: true });
