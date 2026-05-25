@@ -7,7 +7,10 @@ import AppContentBridge from './components/AppContentBridge.tsx';
 import './index.css';
 
 const isAdminRoute = window.location.pathname.startsWith('/admin');
-const isAdminLoggedIn = sessionStorage.getItem('crt_admin_logged_in') === 'true';
+
+// Old demo sessions used crt_admin_logged_in. Do not trust that key anymore.
+// Only the Firebase email/password login writes this v2 key.
+const isAdminLoggedIn = sessionStorage.getItem('crt_firebase_admin_logged_in_v2') === 'true';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
