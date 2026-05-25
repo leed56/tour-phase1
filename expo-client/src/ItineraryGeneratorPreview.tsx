@@ -9,13 +9,25 @@ import { buildLuxuryRouteSuggestions } from './TravelRecommendation';
 import { GeneratedItinerary, generateTourismItinerary } from './tourismApi';
 
 type TravelStyle = 'Royal Heritage' | 'Coast & Safari' | 'Tea Country' | 'Family Comfort';
+type BudgetLevel = 'premium' | 'luxury' | 'ultra-luxury';
 
 const stylesList: TravelStyle[] = ['Royal Heritage', 'Coast & Safari', 'Tea Country', 'Family Comfort'];
+const daysOptions = [3, 5, 7, 10];
+const travelerOptions = [1, 2, 4, 6];
+const startLocations = ['Colombo', 'Negombo', 'Kandy', 'Galle'];
+const budgetOptions: BudgetLevel[] = ['premium', 'luxury', 'ultra-luxury'];
+
 const arabicStyleLabels: Record<TravelStyle, string> = {
   'Royal Heritage': 'تراث ملكي',
   'Coast & Safari': 'الساحل والسفاري',
   'Tea Country': 'بلاد الشاي',
   'Family Comfort': 'راحة العائلة',
+};
+
+const budgetLabels: Record<BudgetLevel, string> = {
+  premium: 'Premium',
+  luxury: 'Luxury',
+  'ultra-luxury': 'Ultra Luxury',
 };
 
 function makeDays(style: TravelStyle, rtl = false) {
@@ -106,6 +118,12 @@ export function ItineraryGeneratorPreview({ favorites = [], language = 'en' }: {
   const textAlign = isRTL ? 'right' : 'left';
   const rowDirection = isRTL ? 'row-reverse' : 'row';
   const [style, setStyle] = useState<TravelStyle>('Royal Heritage');
+  const [tripDays, setTripDays] = useState(5);
+  const [travelers, setTravelers] = useState(2);
+  const [budgetLevel, setBudgetLevel] = useState<BudgetLevel>('luxury');
+  const [startLocation, setStartLocation] = useState('Colombo');
+  const [halalFriendly, setHalalFriendly] = useState(true);
+  const [familyFriendly, setFamilyFriendly] = useState(false);
   const [generated, setGenerated] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -118,22 +136,26 @@ export function ItineraryGeneratorPreview({ favorites = [], language = 'en' }: {
     ? isRTL ? `تم استخدام ${favorites.length} أماكن محفوظة كتفضيلات.` : `${favorites.length} saved places used as preference signals.`
     : isRTL ? 'لا توجد أماكن محفوظة بعد. احفظ POIs أو الفنادق لتخصيص هذا المسار.' : 'No saved places yet. Save POIs/hotels to personalize this route.';
 
-  const runGenerate = async () => {
+  const resetOutput = () => {
     setGenerated(false);
     setApiItinerary(null);
     setApiStatus('idle');
     setSaveStatus('idle');
+  };
+
+  const runGenerate = async () => {
+    resetOutput();
     setIsGenerating(true);
 
     const result = await generateTourismItinerary({
       language,
-      days: 5,
-      travelers: 2,
-      budgetLevel: 'luxury',
-      interests: interestsForStyle(style),
-      startLocation: 'Colombo',
-      halalFriendly: true,
-      familyFriendly: style === 'Family Comfort',
+      days: tripDays,
+      travelers,
+      budgetLevel,
+      interests: [...interestsForStyle(style), halalFriendly ? 'halal friendly' : '', familyFriendly ? 'family friendly' : ''].filter(Boolean),
+      startLocation,
+      halalFriendly,
+      familyFriendly,
     });
 
     if (result) {
@@ -154,7 +176,7 @@ export function ItineraryGeneratorPreview({ favorites = [], language = 'en' }: {
     const saved = await saveGeneratedItinerary({
       itinerary,
       language,
-      style,
+      style: `${style} · ${tripDays} days · ${budgetLabels[budgetLevel]} · ${startLocation}`,
       source: apiItinerary ? (apiStatus === 'live' ? 'gemini' : 'fallback') : 'local',
     });
     setSaveStatus(saved ? 'saved' : 'failed');
@@ -174,15 +196,43 @@ export function ItineraryGeneratorPreview({ favorites = [], language = 'en' }: {
       <Text style={[screenStyles.sectionTitle, { textAlign }]}>{isRTL ? 'اختر نمط السفر' : 'Choose travel style'}</Text>
       <View style={[screenStyles.chips, { flexDirection: rowDirection }]}>
         {stylesList.map((item) => (
-          <Pressable key={item} onPress={() => { setStyle(item); setGenerated(false); setApiItinerary(null); setApiStatus('idle'); setSaveStatus('idle'); }} style={[screenStyles.chip, style === item && screenStyles.chipActive]}>
+          <Pressable key={item} onPress={() => { setStyle(item); resetOutput(); }} style={[screenStyles.chip, style === item && screenStyles.chipActive]}>
             <Text style={[screenStyles.chipText, style === item && screenStyles.chipTextActive, { textAlign }]}>{isRTL ? arabicStyleLabels[item] : item}</Text>
           </Pressable>
         ))}
       </View>
 
+      <Text style={[screenStyles.sectionTitle, { textAlign }]}>{isRTL ? 'تفاصيل الرحلة' : 'Trip controls'}</Text>
+      <View style={screenStyles.controlPanel}>
+        <Text style={[screenStyles.controlLabel, { textAlign }]}>{isRTL ? 'عدد الأيام' : 'Days'}</Text>
+        <View style={[screenStyles.chips, { flexDirection: rowDirection }]}>
+          {daysOptions.map((item) => <ControlChip key={item} label={`${item}`} active={tripDays === item} onPress={() => { setTripDays(item); resetOutput(); }} />)}
+        </View>
+
+        <Text style={[screenStyles.controlLabel, { textAlign }]}>{isRTL ? 'المسافرون' : 'Travelers'}</Text>
+        <View style={[screenStyles.chips, { flexDirection: rowDirection }]}>
+          {travelerOptions.map((item) => <ControlChip key={item} label={`${item}`} active={travelers === item} onPress={() => { setTravelers(item); resetOutput(); }} />)}
+        </View>
+
+        <Text style={[screenStyles.controlLabel, { textAlign }]}>{isRTL ? 'نقطة البداية' : 'Start city'}</Text>
+        <View style={[screenStyles.chips, { flexDirection: rowDirection }]}>
+          {startLocations.map((item) => <ControlChip key={item} label={item} active={startLocation === item} onPress={() => { setStartLocation(item); resetOutput(); }} />)}
+        </View>
+
+        <Text style={[screenStyles.controlLabel, { textAlign }]}>{isRTL ? 'مستوى الميزانية' : 'Budget level'}</Text>
+        <View style={[screenStyles.chips, { flexDirection: rowDirection }]}>
+          {budgetOptions.map((item) => <ControlChip key={item} label={budgetLabels[item]} active={budgetLevel === item} onPress={() => { setBudgetLevel(item); resetOutput(); }} />)}
+        </View>
+
+        <View style={[screenStyles.toggleRow, { flexDirection: rowDirection }]}>
+          <TogglePill label={isRTL ? 'حلال' : 'Halal friendly'} active={halalFriendly} onPress={() => { setHalalFriendly(!halalFriendly); resetOutput(); }} />
+          <TogglePill label={isRTL ? 'عائلي' : 'Family friendly'} active={familyFriendly} onPress={() => { setFamilyFriendly(!familyFriendly); resetOutput(); }} />
+        </View>
+      </View>
+
       <Pressable onPress={runGenerate} disabled={isGenerating} style={[screenStyles.generateButton, isGenerating && screenStyles.generateButtonDisabled, { flexDirection: rowDirection }]}>
         {isGenerating ? <ActivityIndicator size="small" color="#080705" /> : <Ionicons name="sparkles" size={18} color="#080705" />}
-        <Text style={screenStyles.generateText}>{isGenerating ? (isRTL ? 'جاري إنشاء الرحلة...' : 'Generating with AI...') : (isRTL ? 'إنشاء الرحلة بالذكاء الاصطناعي' : 'Generate AI itinerary')}</Text>
+        <Text style={screenStyles.generateText}>{isGenerating ? (isRTL ? 'جاري إنشاء الرحلة...' : 'Generating with AI...') : (isRTL ? 'إنشاء الرحلة بالذكاء الاصطناعي' : `Generate ${tripDays}-day AI itinerary`)}</Text>
       </Pressable>
 
       {generated && (
@@ -192,6 +242,7 @@ export function ItineraryGeneratorPreview({ favorites = [], language = 'en' }: {
               ? (isRTL ? 'Gemini مباشر · Vercel API' : 'Live Gemini · Vercel API')
               : (isRTL ? 'معاينة محلية · تعذر الاتصال بالذكاء الاصطناعي' : 'Local fallback · AI API unavailable')}
           </Text>
+          <Text style={[screenStyles.tripMeta, { textAlign }]}>{tripDays} days · {travelers} travelers · {budgetLabels[budgetLevel]} · {startLocation}</Text>
 
           {apiItinerary ? (
             <>
@@ -242,6 +293,14 @@ export function ItineraryGeneratorPreview({ favorites = [], language = 'en' }: {
   );
 }
 
+function ControlChip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  return <Pressable onPress={onPress} style={[screenStyles.controlChip, active && screenStyles.controlChipActive]}><Text style={[screenStyles.controlChipText, active && screenStyles.controlChipTextActive]}>{label}</Text></Pressable>;
+}
+
+function TogglePill({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  return <Pressable onPress={onPress} style={[screenStyles.togglePill, active && screenStyles.togglePillActive]}><Ionicons name={active ? 'checkmark-circle' : 'ellipse-outline'} size={15} color={active ? '#080705' : '#d4af37'} /><Text style={[screenStyles.toggleText, active && screenStyles.toggleTextActive]}>{label}</Text></Pressable>;
+}
+
 const screenStyles = StyleSheet.create({
   panel: { borderRadius: 30, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', padding: 20 },
   topRow: { gap: 14, alignItems: 'flex-start' },
@@ -254,6 +313,17 @@ const screenStyles = StyleSheet.create({
   chipActive: { borderColor: 'rgba(212,175,55,0.70)', backgroundColor: 'rgba(212,175,55,0.14)' },
   chipText: { color: 'rgba(255,255,255,0.60)', fontSize: 11, fontWeight: '900' },
   chipTextActive: { color: '#d4af37' },
+  controlPanel: { marginTop: 12, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(212,175,55,0.14)', backgroundColor: 'rgba(0,0,0,0.16)', padding: 14 },
+  controlLabel: { color: 'rgba(255,255,255,0.72)', fontSize: 11, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 1, marginTop: 12 },
+  controlChip: { borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', backgroundColor: 'rgba(255,255,255,0.05)', paddingHorizontal: 11, paddingVertical: 8 },
+  controlChipActive: { borderColor: 'rgba(212,175,55,0.70)', backgroundColor: 'rgba(212,175,55,0.16)' },
+  controlChipText: { color: 'rgba(255,255,255,0.58)', fontSize: 11, fontWeight: '900' },
+  controlChipTextActive: { color: '#d4af37' },
+  toggleRow: { flexWrap: 'wrap', gap: 8, marginTop: 16 },
+  togglePill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(212,175,55,0.22)', backgroundColor: 'rgba(212,175,55,0.08)', paddingHorizontal: 12, paddingVertical: 9 },
+  togglePillActive: { backgroundColor: '#d4af37', borderColor: '#d4af37' },
+  toggleText: { color: '#d4af37', fontSize: 11, fontWeight: '900' },
+  toggleTextActive: { color: '#080705' },
   generateButton: { marginTop: 18, alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 18, backgroundColor: '#d4af37', paddingVertical: 14 },
   generateButtonDisabled: { opacity: 0.72 },
   generateText: { color: '#080705', fontWeight: '900' },
@@ -262,6 +332,7 @@ const screenStyles = StyleSheet.create({
   generatedBox: { marginTop: 18, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(212,175,55,0.22)', backgroundColor: 'rgba(212,175,55,0.08)', padding: 16 },
   suggestionCard: { marginTop: 12, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(212,175,55,0.16)', backgroundColor: 'rgba(255,255,255,0.05)', padding: 15 },
   routeKicker: { color: '#d4af37', fontSize: 10, letterSpacing: 2, textTransform: 'uppercase', fontWeight: '900' },
+  tripMeta: { color: 'rgba(255,255,255,0.50)', fontSize: 11, lineHeight: 17, marginTop: 7 },
   routeTitle: { color: '#fff', fontSize: 19, fontWeight: '900', marginTop: 8 },
   routeText: { color: 'rgba(255,255,255,0.62)', fontSize: 13, lineHeight: 20, marginTop: 5 },
   goldText: { color: '#d4af37', fontSize: 12, fontWeight: '900', marginTop: 9 },
