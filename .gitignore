@@ -6,3 +6,11 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Local Expo / build outputs
+expo-client/.expo/
+functions/lib/
+
+# Accidental root lock files
+package-lock.json
+expo-client/package-lock.json
