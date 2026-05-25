@@ -3,6 +3,7 @@ import { POI } from '../data/poiData';
 import { PublishStatus } from '../types';
 import { draftItem, getPublishBadge, hideItem, publishItem, toggleFeatured } from '../services/adminPublish';
 import { adminRepository } from '../services/adminRepository';
+import { subscribeCmsRecords } from '../services/firestoreSync';
 import AdminImageUpload from './AdminImageUpload';
 
 type AdminPOI = POI & {
@@ -30,7 +31,7 @@ export default function AdminPOIManager() {
   const [image, setImage] = useState('');
   const [latitude, setLatitude] = useState('');
   const [longitude, setLongitude] = useState('');
-  const [statusMessage, setStatusMessage] = useState('');
+  const [statusMessage, setStatusMessage] = useState('Loading POIs...');
   const [isSaving, setIsSaving] = useState(false);
 
   const loadPOIs = async () => {
@@ -44,7 +45,35 @@ export default function AdminPOIManager() {
   };
 
   useEffect(() => {
+    let isMounted = true;
+
     void loadPOIs();
+
+    const unsubscribe = subscribeCmsRecords<AdminPOI>(
+      'pois',
+      ({ items: liveItems, status }) => {
+        if (!isMounted) return;
+        if (status === 'firebase') {
+          setItems(liveItems);
+          setStatusMessage(`Live Firebase sync · ${liveItems.length} POIs`);
+          return;
+        }
+
+        adminRepository.getPOIs().then((data) => {
+          if (!isMounted) return;
+          setItems(data as AdminPOI[]);
+          setStatusMessage(`Fallback local data · ${(data as AdminPOI[]).length} POIs`);
+        });
+      },
+      (error) => {
+        if (isMounted) setStatusMessage(error.message || 'POI sync failed. Using fallback.');
+      },
+    );
+
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
   }, []);
 
   const resetForm = () => {
