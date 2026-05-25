@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { MapPin } from 'lucide-react';
 import { POIMapPoint, poiMapPoints } from '../data/poiMapData';
-import { getPublicPOIMapPoints } from '../services/publicPoiMapAdapter';
+import { getPublicPOIMapPoints, toMapPoint } from '../services/publicPoiMapAdapter';
+import { subscribePublishedInventory } from '../services/firestoreSync';
+import type { PublicPOI } from '../services/publicContent';
 
 interface Props {
   onBack: () => void;
@@ -10,19 +12,46 @@ interface Props {
 export default function SriLankaMapScreen({ onBack }: Props) {
   const [points, setPoints] = useState<POIMapPoint[]>(poiMapPoints);
   const [selected, setSelected] = useState<POIMapPoint>(poiMapPoints[0]);
+  const [syncStatus, setSyncStatus] = useState('Loading POIs...');
 
   useEffect(() => {
     let mounted = true;
+
     getPublicPOIMapPoints()
       .then((items) => {
         if (!mounted || !items.length) return;
         setPoints(items);
         setSelected(items[0]);
+        setSyncStatus(`Loaded ${items.length} POIs`);
       })
       .catch((error) => {
         console.warn('Using fallback POI map points', error);
+        if (mounted) setSyncStatus('Using fallback POIs');
       });
-    return () => { mounted = false; };
+
+    const unsubscribe = subscribePublishedInventory<PublicPOI>(
+      'pois',
+      ({ items, status }) => {
+        if (!mounted) return;
+        if (status === 'firebase' && items.length) {
+          const mapped = items.map(toMapPoint);
+          setPoints(mapped);
+          setSelected((current) => mapped.find((point) => point.id === current.id) || mapped[0]);
+          setSyncStatus(`Live Firebase sync · ${mapped.length} POIs`);
+          return;
+        }
+        if (status === 'fallback') setSyncStatus('Using fallback POIs');
+      },
+      (error) => {
+        console.warn('POI map realtime sync fallback', error);
+        if (mounted) setSyncStatus('POI sync fallback active');
+      },
+    );
+
+    return () => {
+      mounted = false;
+      unsubscribe();
+    };
   }, []);
 
   return (
@@ -36,6 +65,7 @@ export default function SriLankaMapScreen({ onBack }: Props) {
         <h1 className="serif-heading mt-3 text-4xl font-bold leading-tight text-white">
           Sri Lanka premium map
         </h1>
+        <p className="mt-3 text-xs text-gold">{syncStatus}</p>
       </div>
 
       <div className="luxury-card luxury-border gold-luxury-glow relative overflow-hidden rounded-[2rem] p-4">
