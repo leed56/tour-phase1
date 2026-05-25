@@ -1,9 +1,9 @@
-import { initializeApp, type FirebaseApp } from 'firebase/app';
-import { getAuth, type Auth } from 'firebase/auth';
-import { getFirestore, type Firestore } from 'firebase/firestore';
-import { getStorage, type FirebaseStorage } from 'firebase/storage';
+import { initializeApp } from 'firebase/app';
+import { getAuth } from 'firebase/auth';
+import { getFirestore } from 'firebase/firestore';
+import { getStorage } from 'firebase/storage';
 
-const firebaseConfig = {
+const envFirebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
@@ -11,28 +11,22 @@ const firebaseConfig = {
 };
 
 export const isFirebaseConfigured = Boolean(
-  firebaseConfig.apiKey &&
-  firebaseConfig.authDomain &&
-  firebaseConfig.projectId &&
-  firebaseConfig.storageBucket,
+  envFirebaseConfig.apiKey &&
+  envFirebaseConfig.authDomain &&
+  envFirebaseConfig.projectId &&
+  envFirebaseConfig.storageBucket,
 );
 
-export const firebaseApp: FirebaseApp | null = isFirebaseConfigured ? initializeApp(firebaseConfig) : null;
-export const firebaseAuth: Auth | null = firebaseApp ? getAuth(firebaseApp) : null;
-export const firestoreDb: Firestore | null = firebaseApp ? getFirestore(firebaseApp) : null;
-export const firebaseStorage: FirebaseStorage | null = firebaseApp ? getStorage(firebaseApp) : null;
+const fallbackFirebaseConfig = {
+  apiKey: 'disabled-firebase-api-key',
+  authDomain: 'disabled.firebaseapp.com',
+  projectId: 'disabled-firebase-project',
+  storageBucket: 'disabled-firebase-project.appspot.com',
+};
 
-export function requireFirebaseAuth() {
-  if (!firebaseAuth) throw new Error('Firebase Auth is not configured.');
-  return firebaseAuth;
-}
+const firebaseConfig = isFirebaseConfigured ? envFirebaseConfig : fallbackFirebaseConfig;
 
-export function requireFirestoreDb() {
-  if (!firestoreDb) throw new Error('Firebase Firestore is not configured.');
-  return firestoreDb;
-}
-
-export function requireFirebaseStorage() {
-  if (!firebaseStorage) throw new Error('Firebase Storage is not configured.');
-  return firebaseStorage;
-}
+export const firebaseApp = initializeApp(firebaseConfig);
+export const firebaseAuth = getAuth(firebaseApp);
+export const firestoreDb = getFirestore(firebaseApp);
+export const firebaseStorage = getStorage(firebaseApp);
