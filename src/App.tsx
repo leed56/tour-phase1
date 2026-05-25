@@ -5,15 +5,15 @@
 
 import { useState, useEffect, ReactNode } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { 
-  Home, 
-  Compass, 
-  Hotel as HotelIcon, 
-  Sparkles, 
-  User, 
+import {
+  Home,
+  Compass,
+  Hotel as HotelIcon,
+  Sparkles,
+  User,
   MapPin,
-  ChevronRight, 
-  Send, 
+  ChevronRight,
+  Send,
   ArrowLeft,
   Calendar,
   Wifi,
@@ -21,7 +21,22 @@ import {
   Bell,
   HelpCircle
 } from 'lucide-react';
-import { Screen, Message } from './types';
+import { AppLanguage, Screen, Message } from './types';
+
+const languages: { code: AppLanguage; name: string; nativeName: string; badge: string }[] = [
+  { code: 'en', name: 'English', nativeName: 'English', badge: 'EN' },
+  { code: 'si', name: 'Sinhala', nativeName: 'Sinhala', badge: 'SI' },
+  { code: 'ta', name: 'Tamil', nativeName: 'Tamil', badge: 'TA' },
+  { code: 'ar', name: 'Arabic', nativeName: 'Arabic', badge: 'AR' },
+  { code: 'zh', name: 'Chinese', nativeName: 'Chinese', badge: 'ZH' },
+  { code: 'ru', name: 'Russian', nativeName: 'Russian', badge: 'RU' },
+  { code: 'ja', name: 'Japanese', nativeName: 'Japanese', badge: 'JA' },
+  { code: 'fr', name: 'French', nativeName: 'Francais', badge: 'FR' },
+  { code: 'de', name: 'German', nativeName: 'Deutsch', badge: 'DE' },
+  { code: 'it', name: 'Italian', nativeName: 'Italiano', badge: 'IT' },
+  { code: 'nl', name: 'Dutch', nativeName: 'Nederlands', badge: 'NL' },
+  { code: 'hi', name: 'Hindi', nativeName: 'Hindi', badge: 'HI' },
+];
 
 const conciergeReplies = [
   'For a premium Sri Lanka journey, I recommend combining Sigiriya, Kandy, Ella, Yala and Galle with private transfers and curated local guides.',
@@ -42,10 +57,11 @@ function getConciergeReply(input: string) {
 export default function App() {
   const [currentScreen, setCurrentScreen] = useState<Screen>('splash');
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [selectedLanguage, setSelectedLanguage] = useState<AppLanguage>('en');
 
   useEffect(() => {
     if (currentScreen === 'splash') {
-      const timer = setTimeout(() => setCurrentScreen('login'), 3000);
+      const timer = setTimeout(() => setCurrentScreen('language'), 3000);
       return () => clearTimeout(timer);
     }
   }, [currentScreen]);
@@ -53,6 +69,7 @@ export default function App() {
   const renderScreen = () => {
     switch (currentScreen) {
       case 'splash': return <SplashScreen />;
+      case 'language': return <LanguageScreen selectedLanguage={selectedLanguage} onSelect={(language) => { setSelectedLanguage(language); setCurrentScreen('login'); }} />;
       case 'login': return <LoginScreen onLogin={() => { setIsLoggedIn(true); setCurrentScreen('home'); }} />;
       case 'home': return <HomeScreen onNavigate={setCurrentScreen} />;
       case 'explore': return <ExploreScreen />;
@@ -81,7 +98,7 @@ export default function App() {
         <main className="flex-1 overflow-hidden relative">
           <AnimatePresence mode="wait"><motion.div key={currentScreen} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.3 }} className="h-full w-full">{renderScreen()}</motion.div></AnimatePresence>
         </main>
-        {isLoggedIn && currentScreen !== 'splash' && currentScreen !== 'login' && (
+        {isLoggedIn && currentScreen !== 'splash' && currentScreen !== 'language' && currentScreen !== 'login' && (
           <nav className="bg-bg-deep/95 backdrop-blur-xl border-t border-white/5 px-4 pb-8 pt-4 flex items-center justify-between z-50 shrink-0">
             <NavItem icon={<Home size={22} />} label="Home" active={currentScreen === 'home'} onClick={() => setCurrentScreen('home')} />
             <NavItem icon={<Compass size={22} />} label="Explore" active={currentScreen === 'explore'} onClick={() => setCurrentScreen('explore')} />
@@ -100,10 +117,9 @@ function NavItem({ icon, label, active, onClick }: { icon: ReactNode, label: str
   return <button onClick={onClick} className={`flex flex-col items-center gap-1 transition-all ${active ? 'text-gold' : 'text-white/30 hover:text-white/60'}`}>{icon}<span className="text-[10px] uppercase tracking-tighter font-medium">{label}</span></button>;
 }
 
-function SplashScreen() { return <div className="h-full w-full flex flex-col items-center justify-center bg-bg-deep"><div className="w-32 h-32 rounded-full bg-gradient-to-br from-gold-dark to-gold p-1 mb-12 gold-glow"><div className="w-full h-full rounded-full bg-bg-deep flex items-center justify-center text-6xl">🦁</div></div><span className="cinzel text-gold text-xs tracking-[0.4em] uppercase mb-4">Exquisite Heritage</span><h1 className="serif-heading text-white text-6xl font-bold tracking-tight mb-2">SRI LANKA</h1><p className="serif-heading italic text-gold/80 text-xl">Pearl of the Indian Ocean</p></div>; }
-
+function SplashScreen() { return <div className="h-full w-full flex flex-col items-center justify-center bg-bg-deep"><div className="w-32 h-32 rounded-full bg-gradient-to-br from-gold-dark to-gold p-1 mb-12 gold-glow"><div className="w-full h-full rounded-full bg-bg-deep flex items-center justify-center text-6xl">SL</div></div><span className="cinzel text-gold text-xs tracking-[0.4em] uppercase mb-4">Exquisite Heritage</span><h1 className="serif-heading text-white text-6xl font-bold tracking-tight mb-2">SRI LANKA</h1><p className="serif-heading italic text-gold/80 text-xl">Pearl of the Indian Ocean</p></div>; }
+function LanguageScreen({ selectedLanguage, onSelect }: { selectedLanguage: AppLanguage; onSelect: (language: AppLanguage) => void }) { return <div className="h-full w-full bg-bg-deep overflow-y-auto px-6 pt-12 pb-16"><div className="text-center mb-8"><p className="cinzel text-gold text-[10px] tracking-[0.3em] uppercase mb-3">Choose Language</p><h1 className="serif-heading text-white text-4xl font-bold leading-tight">Select your<br/>travel language</h1><p className="text-white/40 text-sm leading-6 mt-4">Personalize your Sri Lanka journey in one of 12 languages.</p></div><div className="grid grid-cols-2 gap-3">{languages.map((language) => <button key={language.code} onClick={() => onSelect(language.code)} className={`rounded-3xl p-4 border text-left transition-all ${selectedLanguage === language.code ? 'bg-gold text-bg-deep border-gold' : 'bg-bg-card text-white border-white/5 hover:border-gold/40'}`}><div className="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center font-bold mb-3">{language.badge}</div><div className="font-bold text-sm">{language.nativeName}</div><div className={`text-[10px] uppercase tracking-widest mt-1 ${selectedLanguage === language.code ? 'text-bg-deep/60' : 'text-white/35'}`}>{language.name}</div></button>)}</div></div>; }
 function LoginScreen({ onLogin }: { onLogin: () => void }) { return <div className="h-full w-full flex flex-col bg-bg-deep"><div className="h-[45%] w-full relative overflow-hidden"><img src="https://images.unsplash.com/photo-1546708973-b339540b5162?q=80&w=800&auto=format&fit=crop" alt="Sri Lanka Paradise" className="absolute inset-0 w-full h-full object-cover" referrerPolicy="no-referrer"/><div className="absolute inset-0 bg-gradient-to-t from-bg-deep via-transparent to-black/40"></div><div className="absolute bottom-8 left-8 right-8"><h1 className="serif-heading text-white text-4xl font-bold leading-tight">Continue exploring<br/>paradise</h1></div></div><div className="px-8 pt-8 flex flex-col flex-1"><input className="w-full bg-bg-card border-0 border-b border-gold-dark text-white px-4 py-4 rounded-t-lg mb-6" placeholder="Email Address" type="email"/><input className="w-full bg-bg-card border-0 border-b border-gold-dark text-white px-4 py-4 rounded-t-lg mb-6" placeholder="Password" type="password"/><button onClick={onLogin} className="w-full bg-gradient-to-r from-gold-dark to-gold py-4 rounded-xl text-bg-deep font-bold cinzel tracking-widest text-sm shadow-xl mt-2">Begin Journey</button></div></div>; }
-
 function HomeScreen({ onNavigate }: { onNavigate: (s: Screen) => void }) { return <div className="h-full w-full flex flex-col bg-bg-deep overflow-y-auto px-6 pt-12 pb-24"><div className="flex justify-between items-start mb-8"><div><p className="text-gold text-[10px] uppercase tracking-[0.3em] font-bold mb-2">Ayubowan</p><h1 className="serif-heading text-4xl font-bold text-white leading-tight">Discover Sri Lanka</h1></div><button onClick={() => onNavigate('chat')} className="w-12 h-12 rounded-full bg-bg-card border border-gold/20 flex items-center justify-center text-gold"><Send size={18}/></button></div><div className="bg-bg-card rounded-[32px] p-6 border border-gold/20 mb-8"><h2 className="serif-heading text-2xl font-bold text-white mb-3">Premium island journeys</h2><p className="text-white/45 text-sm leading-6 mb-6">Explore heritage, beaches, hill country, wildlife safaris and curated luxury stays.</p><button onClick={() => onNavigate('ai-planner')} className="bg-gold text-bg-deep px-6 py-3 rounded-2xl font-bold">Plan my trip</button></div><div className="grid grid-cols-2 gap-4"><Feature title="Explore" icon={<Compass/>} onClick={() => onNavigate('explore')}/><Feature title="Hotels" icon={<HotelIcon/>} onClick={() => onNavigate('hotels')}/><Feature title="AI Plan" icon={<Sparkles/>} onClick={() => onNavigate('ai-planner')}/><Feature title="Concierge" icon={<Send/>} onClick={() => onNavigate('chat')}/></div></div>; }
 function Feature({ title, icon, onClick }: { title: string; icon: ReactNode; onClick: () => void }) { return <button onClick={onClick} className="bg-bg-card border border-white/5 rounded-3xl p-6 text-left text-white"><div className="text-gold mb-4">{icon}</div><span className="font-bold">{title}</span></button>; }
 function ExploreScreen() { return <div className="h-full overflow-y-auto bg-bg-deep px-6 pt-12 pb-24"><h1 className="serif-heading text-4xl font-bold text-white mb-6">Explore</h1><div className="space-y-4"><Place name="Sigiriya Rock Fortress" region="Central Province"/><Place name="Galle Fort" region="Southern Province"/><Place name="Yala National Park" region="Southern Province"/><Place name="Ella Tea Country" region="Uva Province"/></div></div>; }
