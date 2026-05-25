@@ -77,6 +77,9 @@ export function POIScreen({ favorites, onOpen, onSave, t = fallbackT, extraPOIs 
   const [active, setActive] = useState<CategoryFilter>('All');
   const [query, setQuery] = useState('');
   const categories: CategoryFilter[] = ['All', ...poiCategories];
+  const isRTL = t('tab.home') === 'الرئيسية';
+  const textAlign = isRTL ? 'right' : 'left';
+  const rowDirection = isRTL ? 'row-reverse' : 'row';
 
   const allPois = useMemo(() => {
     const localPois: DisplayPOI[] = premiumPOIs.map((poi) => ({
@@ -111,24 +114,24 @@ export function POIScreen({ favorites, onOpen, onSave, t = fallbackT, extraPOIs 
 
   return (
     <View>
-      <Text style={styles.intro}>{t('poi.intro')}</Text>
+      <Text style={[styles.intro, { textAlign }]}>{t('poi.intro')}</Text>
 
-      <View style={styles.guideBox}>
+      <View style={[styles.guideBox, { flexDirection: rowDirection }]}>
         <View style={styles.guideIcon}><Ionicons name={iconForCategory(active)} size={23} color="#d4af37" /></View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.guideTitle}>{active === 'All' ? t('poi.allPremium') : t(categoryKey(active))}</Text>
-          <Text style={styles.guideText}>{t(guideKey(active))}</Text>
+          <Text style={[styles.guideTitle, { textAlign }]}>{active === 'All' ? t('poi.allPremium') : t(categoryKey(active))}</Text>
+          <Text style={[styles.guideText, { textAlign }]}>{t(guideKey(active))}</Text>
         </View>
       </View>
 
-      <View style={styles.searchBox}>
+      <View style={[styles.searchBox, { flexDirection: rowDirection }]}>
         <Ionicons name="search" size={18} color="#d4af37" />
         <TextInput
           value={query}
           onChangeText={setQuery}
           placeholder={t('poi.searchPlaceholder')}
           placeholderTextColor="rgba(255,255,255,0.34)"
-          style={styles.searchInput}
+          style={[styles.searchInput, { textAlign }]}
         />
       </View>
 
@@ -136,7 +139,7 @@ export function POIScreen({ favorites, onOpen, onSave, t = fallbackT, extraPOIs 
         {categories.map((category) => {
           const count = category === 'All' ? allPois.length : allPois.filter((poi) => poi.category === category).length;
           return (
-            <Pressable key={category} onPress={() => setActive(category)} style={[styles.chip, active === category && styles.chipActive]}>
+            <Pressable key={category} onPress={() => setActive(category)} style={[styles.chip, { flexDirection: rowDirection }, active === category && styles.chipActive]}>
               <Text style={[styles.chipText, active === category && styles.chipTextActive]}>{t(categoryKey(category))}</Text>
               <Text style={[styles.chipCount, active === category && styles.chipCountActive]}>{count}</Text>
             </Pressable>
@@ -144,13 +147,13 @@ export function POIScreen({ favorites, onOpen, onSave, t = fallbackT, extraPOIs 
         })}
       </ScrollView>
 
-      <View style={styles.summaryRow}>
-        <SummaryBox value={String(visible.length)} label={t('poi.curatedPlaces')} />
-        <SummaryBox value={String(familyCount)} label={t('poi.familyFriendly')} />
-        <SummaryBox value={active === 'All' ? String(poiCategories.length) : '1'} label={t('poi.categories')} />
+      <View style={[styles.summaryRow, { flexDirection: rowDirection }]}>
+        <SummaryBox value={String(visible.length)} label={t('poi.curatedPlaces')} rtl={isRTL} />
+        <SummaryBox value={String(familyCount)} label={t('poi.familyFriendly')} rtl={isRTL} />
+        <SummaryBox value={active === 'All' ? String(poiCategories.length) : '1'} label={t('poi.categories')} rtl={isRTL} />
       </View>
 
-      <Text style={styles.count}>{visible.length} {t('poi.matching')}</Text>
+      <Text style={[styles.count, { textAlign }]}>{visible.length} {t('poi.matching')}</Text>
       <View style={styles.cards}>
         {visible.map((poi) => {
           const item: POIListItem = {
@@ -173,21 +176,21 @@ export function POIScreen({ favorites, onOpen, onSave, t = fallbackT, extraPOIs 
             <Pressable key={poi.id} style={styles.card} onPress={() => onOpen(item)}>
               <ImageBackground source={{ uri: item.image }} style={styles.image} imageStyle={styles.imageRadius}>
                 <View style={styles.overlay} />
-                <Pressable style={styles.heart} onPress={() => onSave(item)}>
+                <Pressable style={[styles.heart, isRTL ? styles.heartRTL : styles.heartLTR]} onPress={() => onSave(item)}>
                   <Ionicons name="heart" size={18} color={saved ? '#d4af37' : '#fff'} />
                 </Pressable>
-                <View style={styles.rating}><Text style={styles.ratingText}>{poi.rating} ★</Text></View>
+                <View style={[styles.rating, isRTL ? styles.ratingRTL : styles.ratingLTR]}><Text style={styles.ratingText}>{poi.rating} ★</Text></View>
               </ImageBackground>
               <View style={styles.body}>
-                <Text style={styles.category}>{t(categoryKey(poi.category))}</Text>
-                <Text style={styles.title}>{poi.title}</Text>
-                <Text style={styles.sub}>{poi.location} · {poi.subtitle}</Text>
-                <View style={styles.metaRow}>
+                <Text style={[styles.category, { textAlign }]}>{t(categoryKey(poi.category))}</Text>
+                <Text style={[styles.title, { textAlign }]}>{poi.title}</Text>
+                <Text style={[styles.sub, { textAlign }]}>{poi.location} · {poi.subtitle}</Text>
+                <View style={[styles.metaRow, { flexDirection: rowDirection }]}>
                   <Text style={styles.meta}>{poi.bestTime}</Text>
                   <Text style={styles.meta}>{poi.duration}</Text>
                   {poi.familyFriendly && <Text style={styles.meta}>{t('poi.family')}</Text>}
                 </View>
-                <Text style={styles.luxury}>{poi.luxuryTag}</Text>
+                <Text style={[styles.luxury, { textAlign }]}>{poi.luxuryTag}</Text>
               </View>
             </Pressable>
           );
@@ -197,8 +200,8 @@ export function POIScreen({ favorites, onOpen, onSave, t = fallbackT, extraPOIs 
       {visible.length === 0 && (
         <View style={styles.emptyBox}>
           <Ionicons name="compass" size={30} color="#d4af37" />
-          <Text style={styles.emptyTitle}>{t('poi.emptyTitle')}</Text>
-          <Text style={styles.emptyText}>{t('poi.emptyText')}</Text>
+          <Text style={[styles.emptyTitle, { textAlign }]}>{t('poi.emptyTitle')}</Text>
+          <Text style={[styles.emptyText, { textAlign }]}>{t('poi.emptyText')}</Text>
         </View>
       )}
     </View>
@@ -217,31 +220,31 @@ function iconForCategory(category: CategoryFilter): keyof typeof Ionicons.glyphM
   return 'compass';
 }
 
-function SummaryBox({ value, label }: { value: string; label: string }) {
+function SummaryBox({ value, label, rtl = false }: { value: string; label: string; rtl?: boolean }) {
   return (
     <View style={styles.summaryBox}>
-      <Text style={styles.summaryValue}>{value}</Text>
-      <Text style={styles.summaryLabel}>{label}</Text>
+      <Text style={[styles.summaryValue, { textAlign: rtl ? 'right' : 'left' }]}>{value}</Text>
+      <Text style={[styles.summaryLabel, { textAlign: rtl ? 'right' : 'left' }]}>{label}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   intro: { color: 'rgba(255,255,255,0.62)', fontSize: 14, lineHeight: 22, marginBottom: 14 },
-  guideBox: { flexDirection: 'row', gap: 14, borderRadius: 26, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(212,175,55,0.08)', padding: 16, marginBottom: 14 },
+  guideBox: { gap: 14, borderRadius: 26, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(212,175,55,0.08)', padding: 16, marginBottom: 14 },
   guideIcon: { width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(0,0,0,0.28)', alignItems: 'center', justifyContent: 'center' },
   guideTitle: { color: '#fff', fontSize: 18, fontWeight: '900' },
   guideText: { color: 'rgba(255,255,255,0.58)', fontSize: 13, lineHeight: 20, marginTop: 5 },
-  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', paddingHorizontal: 14, marginBottom: 14 },
+  searchBox: { alignItems: 'center', gap: 10, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', paddingHorizontal: 14, marginBottom: 14 },
   searchInput: { color: '#fff', flex: 1, minHeight: 50, fontSize: 14 },
   chips: { gap: 10, paddingBottom: 16 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', paddingHorizontal: 14, paddingVertical: 10 },
+  chip: { alignItems: 'center', gap: 7, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', paddingHorizontal: 14, paddingVertical: 10 },
   chipActive: { backgroundColor: '#d4af37' },
   chipText: { color: 'rgba(255,255,255,0.72)', fontSize: 12, fontWeight: '900' },
   chipTextActive: { color: '#080705' },
   chipCount: { color: '#d4af37', fontSize: 10, fontWeight: '900', backgroundColor: 'rgba(0,0,0,0.26)', borderRadius: 99, paddingHorizontal: 7, paddingVertical: 2 },
   chipCountActive: { color: '#080705', backgroundColor: 'rgba(255,255,255,0.32)' },
-  summaryRow: { flexDirection: 'row', gap: 10, marginBottom: 14 },
+  summaryRow: { gap: 10, marginBottom: 14 },
   summaryBox: { flex: 1, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(212,175,55,0.14)', backgroundColor: 'rgba(255,255,255,0.055)', padding: 12 },
   summaryValue: { color: '#fff', fontSize: 19, fontWeight: '900' },
   summaryLabel: { color: 'rgba(255,255,255,0.45)', fontSize: 10, marginTop: 4 },
@@ -251,17 +254,21 @@ const styles = StyleSheet.create({
   image: { height: 220 },
   imageRadius: { borderTopLeftRadius: 30, borderTopRightRadius: 30 },
   overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.24)' },
-  heart: { position: 'absolute', top: 14, left: 14, width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(0,0,0,0.62)', alignItems: 'center', justifyContent: 'center' },
-  rating: { position: 'absolute', top: 14, right: 14, borderRadius: 99, backgroundColor: 'rgba(0,0,0,0.62)', paddingHorizontal: 10, paddingVertical: 6 },
+  heart: { position: 'absolute', top: 14, width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(0,0,0,0.62)', alignItems: 'center', justifyContent: 'center' },
+  heartLTR: { left: 14 },
+  heartRTL: { right: 14 },
+  rating: { position: 'absolute', top: 14, borderRadius: 99, backgroundColor: 'rgba(0,0,0,0.62)', paddingHorizontal: 10, paddingVertical: 6 },
+  ratingLTR: { right: 14 },
+  ratingRTL: { left: 14 },
   ratingText: { color: '#fff', fontSize: 12, fontWeight: '900' },
   body: { padding: 18 },
   category: { color: '#d4af37', fontSize: 11, fontWeight: '900', letterSpacing: 2, textTransform: 'uppercase' },
   title: { color: '#fff', fontSize: 24, fontWeight: '900', marginTop: 8 },
   sub: { color: 'rgba(255,255,255,0.58)', fontSize: 13, lineHeight: 20, marginTop: 6 },
-  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  metaRow: { flexWrap: 'wrap', gap: 8, marginTop: 12 },
   meta: { color: 'rgba(255,255,255,0.70)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6, fontSize: 11, fontWeight: '800' },
   luxury: { color: '#d4af37', fontSize: 12, fontWeight: '900', marginTop: 12 },
   emptyBox: { borderRadius: 26, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', padding: 22, alignItems: 'center' },
   emptyTitle: { color: '#fff', fontSize: 20, fontWeight: '900', marginTop: 12 },
-  emptyText: { color: 'rgba(255,255,255,0.55)', textAlign: 'center', lineHeight: 21, marginTop: 8 },
+  emptyText: { color: 'rgba(255,255,255,0.55)', lineHeight: 21, marginTop: 8 },
 });
