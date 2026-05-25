@@ -1,5 +1,5 @@
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
-import { getFirebaseStorage } from './firebase';
+import { firebaseStorage, isFirebaseConfigured } from './firebaseClient';
 
 export type UploadFolder = 'hotels' | 'packages' | 'pois' | 'vehicles' | 'destinations' | 'general';
 
@@ -8,15 +8,23 @@ function safeFileName(name: string): string {
 }
 
 export async function uploadAdminImageToFirebase(file: File, folder: UploadFolder = 'general'): Promise<string> {
-  const storage = getFirebaseStorage();
-  if (!storage) throw new Error('Firebase Storage is not configured.');
+  if (!isFirebaseConfigured) throw new Error('Firebase Storage is not configured.');
 
   const fileName = safeFileName(file.name || 'image.jpg');
-  const imageRef = ref(storage, `admin-uploads/${folder}/${Date.now()}-${fileName}`);
+  const imageRef = ref(firebaseStorage, `admin-uploads/${folder}/${Date.now()}-${fileName}`);
   await uploadBytes(imageRef, file);
   return getDownloadURL(imageRef);
 }
 
+export async function uploadCmsImage(file: File, folder: UploadFolder = 'general'): Promise<string | null> {
+  try {
+    return await uploadAdminImageToFirebase(file, folder);
+  } catch (error) {
+    console.error('Firebase upload failed', error);
+    return null;
+  }
+}
+
 export function canUseFirebaseStorage(): boolean {
-  return Boolean(getFirebaseStorage());
+  return isFirebaseConfigured;
 }
