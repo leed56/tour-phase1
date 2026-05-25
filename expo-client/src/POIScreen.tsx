@@ -252,7 +252,7 @@ const styles = StyleSheet.create({
   summaryValue: { color: '#fff', fontSize: 19, fontWeight: '900' },
   summaryLabel: { color: 'rgba(255,255,255,0.45)', fontSize: 10, marginTop: 4 },
   count: { color: '#d4af37', fontSize: 12, fontWeight: '900', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 14 },
-  cards: { gap: 20, paddingBottom: 80 },
+  cards: { gap: 20, paddingBottom: 100 },
   card: { borderRadius: 30, borderWidth: 1, borderColor: 'rgba(212,175,55,0.16)', backgroundColor: 'rgba(255,255,255,0.055)', overflow: 'hidden' },
   image: { height: 220 },
   imageRadius: { borderTopLeftRadius: 30, borderTopRightRadius: 30 },
