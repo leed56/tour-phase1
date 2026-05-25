@@ -134,7 +134,7 @@ export default function CrowdFeedScreen({ onBack }: Props) {
   );
 }
 
-function Info({ icon, label, value }: { icon: React.ReactNode; label: string }) {
+function Info({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
     <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
       <div className="mb-2 flex items-center gap-2 text-gold">{icon}<span className="text-[10px] uppercase tracking-widest">{label}</span></div>
