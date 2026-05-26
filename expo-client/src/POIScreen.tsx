@@ -28,6 +28,7 @@ type POIListItem = {
 };
 
 type RemotePOIInput = POIListItem | MobileCardItem;
+type POIOptionalFields = Partial<Pick<POIListItem, 'category' | 'location' | 'district' | 'bestTime' | 'duration' | 'luxuryTag' | 'familyFriendly'>>;
 
 type DisplayPOI = {
   id: string;
@@ -58,20 +59,22 @@ function normalizeCategory(category?: string): POICategory {
 }
 
 function toDisplayPOI(item: RemotePOIInput): DisplayPOI {
-  const category = normalizeCategory(item.category);
+  const optional = item as RemotePOIInput & POIOptionalFields;
+  const category = normalizeCategory(optional.category);
+  const location = optional.location || 'Sri Lanka';
   return {
     id: item.id,
     title: item.title,
     category,
-    location: item.location || 'Sri Lanka',
-    district: item.district || item.location || 'Sri Lanka',
+    location,
+    district: optional.district || location,
     subtitle: item.subtitle || 'Premium Sri Lanka experience',
     rating: item.rating || '4.8',
     image: getSafeImageUri(item.image || categoryImages[category]),
-    bestTime: item.bestTime || 'Morning',
-    duration: item.duration || '2–4 hours',
-    luxuryTag: item.luxuryTag || 'Premium curated stop',
-    familyFriendly: item.familyFriendly ?? true,
+    bestTime: optional.bestTime || 'Morning',
+    duration: optional.duration || '2–4 hours',
+    luxuryTag: optional.luxuryTag || 'Premium curated stop',
+    familyFriendly: optional.familyFriendly ?? true,
   };
 }
 
