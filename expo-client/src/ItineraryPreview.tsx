@@ -16,7 +16,7 @@ export function ItineraryPreview({ favorites = [], language = 'en' }: { favorite
 
   return (
     <View style={styles.panel}>
-      <Ionicons name="route" size={32} color="#d4af37" />
+      <Ionicons name="map" size={32} color="#d4af37" />
       <Text style={styles.title}>{copy.title}</Text>
       <Text style={styles.text}>{copy.text}</Text>
 
@@ -58,7 +58,7 @@ const styles = StyleSheet.create({
   routeText: { color: 'rgba(255,255,255,0.62)', fontSize: 13, lineHeight: 20, marginTop: 5 },
   poiText: { color: '#d4af37', fontSize: 12, fontWeight: '900', marginTop: 10 },
   dayCard: { marginTop: 14, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.06)', padding: 14 },
-  day: { color: '#d4af37', fontSize: 11, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 2 },
+  day: { color: '#d4af37', fontSize: 12, fontWeight: '900' },
   dayTitle: { color: '#fff', fontSize: 17, fontWeight: '900', marginTop: 6 },
   dayText: { color: 'rgba(255,255,255,0.58)', fontSize: 13, lineHeight: 20, marginTop: 5 },
 });
