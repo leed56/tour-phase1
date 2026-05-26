@@ -1,17 +1,19 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Image, ImageBackground, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Image, ImageBackground, ImageSourcePropType, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 type Screen = 'home' | 'destinations' | 'hotels' | 'packages' | 'vehicles' | 'pois' | 'itinerary' | 'feed' | 'map' | 'ai' | 'profile';
 type Props = { setScreen: (screen: Screen) => void };
 
-const sigiriya = 'https://images.unsplash.com/photo-1588256556820-a51e0c80fca7?q=80&w=1400&auto=format&fit=crop';
-const beach = 'https://images.unsplash.com/photo-1519046904884-53103b34b206?q=80&w=900&auto=format&fit=crop';
-const mirissa = 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?q=80&w=900&auto=format&fit=crop';
-const galle = 'https://images.unsplash.com/photo-1571501679680-de32f1e7aad4?q=80&w=900&auto=format&fit=crop';
-const ella = 'https://images.unsplash.com/photo-1572802419224-296b0aeee0d9?q=80&w=900&auto=format&fit=crop';
-const vehicle = 'https://images.unsplash.com/photo-1519641471654-76ce0107ad1b?q=80&w=900&auto=format&fit=crop';
-const crowd = 'https://images.unsplash.com/photo-1500534314209-a25ddb2bd429?q=80&w=900&auto=format&fit=crop';
+const heroSigiriya = require('../assets/home/hero-sigiriya.png');
+const aiItinerary = require('../assets/home/ai-itinerary.png');
+const crowdFeed = require('../assets/home/crowd-feed.png');
+const vehicleRentals = require('../assets/home/vehicle-rentals.png');
+const travelConcierge = require('../assets/home/travel-concierge.png');
+const sigiriya = require('../assets/home/sigiriya.png');
+const mirissa = require('../assets/home/mirissa.png');
+const galle = require('../assets/home/galle.png');
+const ella = require('../assets/home/ella.png');
 const avatar = 'https://i.pravatar.cc/120?img=12';
 
 export function LuxuryHomeScreen({ setScreen }: Props) {
@@ -26,28 +28,43 @@ export function LuxuryHomeScreen({ setScreen }: Props) {
   return (
     <View style={styles.root}>
       <LinearGradient colors={['#001916', '#002d26', '#00110f']} style={StyleSheet.absoluteFill} />
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingHorizontal: horizontal }]}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingHorizontal: horizontal }]}> 
         <View style={styles.header}>
           <View style={styles.logoRow}>
             <Text style={styles.logoMark}>♛</Text>
-            <View><Text style={styles.logoMain}>CEYLON</Text><Text style={styles.logoSub}>ROYAL TRAVELS</Text><Text style={styles.logoTiny}>SRI LANKA</Text></View>
+            <View>
+              <Text style={styles.logoMain}>CEYLON</Text>
+              <Text style={styles.logoSub}>ROYAL TRAVELS</Text>
+              <Text style={styles.logoTiny}>SRI LANKA</Text>
+            </View>
           </View>
-          <View style={styles.headerIcons}><Badge name="heart-outline" count="3" /><Badge name="notifications-outline" count="2" /><Image source={{ uri: avatar }} style={styles.avatar} /></View>
+          <View style={styles.headerIcons}>
+            <Badge name="heart-outline" count="3" />
+            <Badge name="notifications-outline" count="2" />
+            <Image source={{ uri: avatar }} style={styles.avatar} />
+          </View>
         </View>
 
         <Text style={styles.hello}>Hello Yasiru 👋</Text>
         <Text style={styles.sub}>Where shall we take you today?</Text>
 
-        <View style={styles.search}><Ionicons name="search-outline" size={23} color="#fff" /><Text numberOfLines={1} style={styles.searchText}>Search destinations, hotels, packages...</Text><Ionicons name="options-outline" size={22} color="#f6b544" /></View>
+        <View style={styles.search}>
+          <Ionicons name="search-outline" size={23} color="#fff" />
+          <Text numberOfLines={1} style={styles.searchText}>Search destinations, hotels, packages...</Text>
+          <Ionicons name="options-outline" size={22} color="#f6b544" />
+        </View>
 
-        <ImageBackground source={{ uri: sigiriya }} style={styles.hero} imageStyle={styles.heroImg}>
+        <ImageBackground source={heroSigiriya} style={styles.hero} imageStyle={styles.heroImg}>
           <LinearGradient colors={['rgba(1,22,18,0.72)', 'rgba(1,22,18,0.24)', 'rgba(1,22,18,0.82)']} style={StyleSheet.absoluteFill} />
           <View style={styles.heroBody}>
             <Text style={styles.kicker}>DISCOVER SRI LANKA</Text>
             <Text style={styles.heroTitle}>Luxury Experiences,{`\n`}Timeless Memories</Text>
             <Text style={styles.heroSub}>Handpicked journeys for{`\n`}discerning travelers.</Text>
             <View style={styles.heroBottom}>
-              <Pressable onPress={() => setScreen('packages')} style={styles.heroBtn}><Text style={styles.heroBtnText}>Explore Now</Text><View style={styles.btnCircle}><Ionicons name="arrow-forward" size={19} color="#ffc86b" /></View></Pressable>
+              <Pressable onPress={() => setScreen('packages')} style={styles.heroBtn}>
+                <Text style={styles.heroBtnText}>Explore Now</Text>
+                <View style={styles.btnCircle}><Ionicons name="arrow-forward" size={19} color="#ffc86b" /></View>
+              </Pressable>
               <View style={styles.dots}><View style={styles.dotActive} /><View style={styles.dot} /><View style={styles.dot} /><View style={styles.dot} /></View>
             </View>
           </View>
@@ -63,13 +80,19 @@ export function LuxuryHomeScreen({ setScreen }: Props) {
         </View>
 
         <View style={[styles.grid, { gap: featureGap }]}> 
-          <Feature width={featureWidth} title="AI Itinerary" text={'Plan your perfect\nSri Lanka trip with AI'} image={beach} onPress={() => setScreen('itinerary')} />
-          <Feature width={featureWidth} title="Crowd Feed" text={'Share & discover\ntravel moments'} image={crowd} onPress={() => setScreen('feed')} />
-          <Feature width={featureWidth} title="Vehicle Rentals" text={'Luxury cars, vans\n& chauffeur services'} image={vehicle} onPress={() => setScreen('vehicles')} />
-          <Feature width={featureWidth} title="Travel Concierge" text={'Chat with our AI\ntravel expert'} robot onPress={() => setScreen('ai')} />
+          <Feature width={featureWidth} title="AI Itinerary" text={'Plan your perfect\nSri Lanka trip with AI'} image={aiItinerary} onPress={() => setScreen('itinerary')} />
+          <Feature width={featureWidth} title="Crowd Feed" text={'Share & discover\ntravel moments'} image={crowdFeed} onPress={() => setScreen('feed')} />
+          <Feature width={featureWidth} title="Vehicle Rentals" text={'Luxury cars, vans\n& chauffeur services'} image={vehicleRentals} onPress={() => setScreen('vehicles')} />
+          <Feature width={featureWidth} title="Travel Concierge" text={'Chat with our AI\ntravel expert'} image={travelConcierge} onPress={() => setScreen('ai')} />
         </View>
 
-        <View style={styles.section}><Text style={styles.sectionTitle}>Popular Destinations</Text><Pressable onPress={() => setScreen('destinations')} style={styles.viewAll}><Text style={styles.viewAllText}>View all</Text><Ionicons name="chevron-forward" color="#f6b544" size={17} /></Pressable></View>
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Popular Destinations</Text>
+          <Pressable onPress={() => setScreen('destinations')} style={styles.viewAll}>
+            <Text style={styles.viewAllText}>View all</Text>
+            <Ionicons name="chevron-forward" color="#f6b544" size={17} />
+          </Pressable>
+        </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.destList}>
           <Destination title="Sigiriya" location="Central Province" rating="4.9" image={sigiriya} onPress={() => setScreen('destinations')} />
           <Destination title="Mirissa" location="Southern Province" rating="4.8" image={mirissa} onPress={() => setScreen('destinations')} />
@@ -81,10 +104,30 @@ export function LuxuryHomeScreen({ setScreen }: Props) {
   );
 }
 
-function Badge({ name, count }: { name: keyof typeof Ionicons.glyphMap; count: string }) { return <View style={styles.badgeWrap}><Ionicons name={name} size={27} color="#fff" /><View style={styles.badge}><Text style={styles.badgeText}>{count}</Text></View></View>; }
-function Category({ icon, label, colors, onPress, width }: { icon: keyof typeof MaterialCommunityIcons.glyphMap; label: string; colors: [string, string]; onPress: () => void; width: number }) { return <Pressable onPress={onPress} style={[styles.catWrap, { width }]}><LinearGradient colors={colors} style={[styles.catBox, { width, height: width }]}><MaterialCommunityIcons name={icon} size={Math.max(22, Math.min(30, width * 0.44))} color="#fff" /></LinearGradient><Text numberOfLines={2} style={styles.catText}>{label}</Text></Pressable>; }
-function Feature({ title, text, image, robot, onPress, width }: { title: string; text: string; image?: string; robot?: boolean; onPress: () => void; width: number }) { const inner = <><LinearGradient colors={['rgba(0,0,0,0.16)', 'rgba(0,0,0,0.76)']} style={StyleSheet.absoluteFill} /><Text style={styles.featureTitle}>{title}</Text><Text style={styles.featureText}>{text}</Text>{robot && <View style={styles.robot}><MaterialCommunityIcons name="robot-excited-outline" size={70} color="#f5d39a" /></View>}<View style={styles.featureArrow}><Ionicons name="arrow-forward" color="#fff" size={18} /></View></>; return <Pressable onPress={onPress} style={[styles.feature, { width }]}>{image ? <ImageBackground source={{ uri: image }} style={styles.featureBg} imageStyle={styles.featureImg}>{inner}</ImageBackground> : <LinearGradient colors={['#13241e', '#07120f']} style={styles.featureBg}>{inner}</LinearGradient>}</Pressable>; }
-function Destination({ title, location, rating, image, onPress }: { title: string; location: string; rating: string; image: string; onPress: () => void }) { return <Pressable onPress={onPress} style={styles.dest}><ImageBackground source={{ uri: image }} style={styles.destBg} imageStyle={styles.destImg}><LinearGradient colors={['rgba(0,0,0,0.02)', 'rgba(0,0,0,0.72)']} style={StyleSheet.absoluteFill} /><View style={styles.rating}><Text style={styles.ratingText}>★ {rating}</Text></View><View style={styles.destCopy}><Text style={styles.destTitle}>{title}</Text><Text style={styles.destLoc}>⌖  {location}</Text></View></ImageBackground></Pressable>; }
+function Badge({ name, count }: { name: keyof typeof Ionicons.glyphMap; count: string }) {
+  return <View style={styles.badgeWrap}><Ionicons name={name} size={27} color="#fff" /><View style={styles.badge}><Text style={styles.badgeText}>{count}</Text></View></View>;
+}
+
+function Category({ icon, label, colors, onPress, width }: { icon: keyof typeof MaterialCommunityIcons.glyphMap; label: string; colors: [string, string]; onPress: () => void; width: number }) {
+  return <Pressable onPress={onPress} style={[styles.catWrap, { width }]}><LinearGradient colors={colors} style={[styles.catBox, { width, height: width }]}><MaterialCommunityIcons name={icon} size={Math.max(22, Math.min(30, width * 0.44))} color="#fff" /></LinearGradient><Text numberOfLines={2} style={styles.catText}>{label}</Text></Pressable>;
+}
+
+function Feature({ title, text, image, onPress, width }: { title: string; text: string; image: ImageSourcePropType; onPress: () => void; width: number }) {
+  return (
+    <Pressable onPress={onPress} style={[styles.feature, { width }]}>
+      <ImageBackground source={image} style={styles.featureBg} imageStyle={styles.featureImg}>
+        <LinearGradient colors={['rgba(0,0,0,0.16)', 'rgba(0,0,0,0.76)']} style={StyleSheet.absoluteFill} />
+        <Text style={styles.featureTitle}>{title}</Text>
+        <Text style={styles.featureText}>{text}</Text>
+        <View style={styles.featureArrow}><Ionicons name="arrow-forward" color="#fff" size={18} /></View>
+      </ImageBackground>
+    </Pressable>
+  );
+}
+
+function Destination({ title, location, rating, image, onPress }: { title: string; location: string; rating: string; image: ImageSourcePropType; onPress: () => void }) {
+  return <Pressable onPress={onPress} style={styles.dest}><ImageBackground source={image} style={styles.destBg} imageStyle={styles.destImg}><LinearGradient colors={['rgba(0,0,0,0.02)', 'rgba(0,0,0,0.72)']} style={StyleSheet.absoluteFill} /><View style={styles.rating}><Text style={styles.ratingText}>★ {rating}</Text></View><View style={styles.destCopy}><Text style={styles.destTitle}>{title}</Text><Text style={styles.destLoc}>⌖  {location}</Text></View></ImageBackground></Pressable>;
+}
 
 const styles = StyleSheet.create({
   root: { flex: 1, marginHorizontal: 0, marginTop: 0 },
@@ -128,7 +171,6 @@ const styles = StyleSheet.create({
   featureTitle: { color: '#fff', fontFamily: 'serif', fontSize: 22, lineHeight: 27, fontWeight: '700' },
   featureText: { color: '#fff', fontSize: 13, lineHeight: 18, marginTop: 6 },
   featureArrow: { position: 'absolute', left: 15, bottom: 15, width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,0.82)', alignItems: 'center', justifyContent: 'center' },
-  robot: { position: 'absolute', right: 8, bottom: 8 },
   section: { marginTop: 12, marginBottom: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sectionTitle: { color: '#fff', fontFamily: 'serif', fontSize: 24, lineHeight: 30, fontWeight: '700' },
   viewAll: { flexDirection: 'row', alignItems: 'center', gap: 4 },
