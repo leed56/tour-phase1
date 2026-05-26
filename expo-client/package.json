@@ -8,7 +8,12 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "clear": "expo start --clear --tunnel"
+    "clear": "expo start --clear --tunnel",
+    "typecheck": "tsc --noEmit",
+    "eas:android:preview": "eas build -p android --profile preview",
+    "eas:android:production": "eas build -p android --profile production",
+    "eas:ios:preview": "eas build -p ios --profile preview",
+    "eas:ios:production": "eas build -p ios --profile production"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
