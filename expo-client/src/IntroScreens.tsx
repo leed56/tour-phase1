@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MobileLanguage, MobileTranslationKey, mobileLanguages } from './mobileI18n';
 import { getMobileOnboardingSlides } from './mobileOnboardingContent';
+import { hasMobileFirebaseConfig, mobileSignIn, mobileSignUp } from './mobileFirebaseAuth';
 
 export function SplashScreen() {
   return (
@@ -68,6 +70,34 @@ export function OnboardingScreen({ index, language = 'en', onNext, onSkip, t }: 
 
 export function LoginPreviewScreen({ onContinue, t }: { onContinue: () => void; t: (key: MobileTranslationKey) => string }) {
   const rtl = t('tab.home') === 'الرئيسية';
+  const [email, setEmail] = useState('guest@ceylonroyaltravels.com');
+  const [password, setPassword] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [status, setStatus] = useState(hasMobileFirebaseConfig() ? 'Firebase login enabled' : 'Preview mode: Firebase config not added yet');
+
+  const authenticate = async (mode: 'signin' | 'signup' | 'preview') => {
+    setIsLoading(true);
+    setStatus(mode === 'preview' ? 'Continuing in preview mode...' : 'Connecting...');
+    try {
+      if (mode === 'preview') {
+        await mobileSignIn(email || 'guest@ceylonroyaltravels.com', password || 'preview');
+      } else if (!email.trim() || password.length < 6) {
+        setStatus('Enter an email and password with at least 6 characters.');
+        setIsLoading(false);
+        return;
+      } else if (mode === 'signup') {
+        await mobileSignUp(email.trim(), password);
+      } else {
+        await mobileSignIn(email.trim(), password);
+      }
+      onContinue();
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Login failed.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <View style={styles.fullPadded}>
       <View style={[styles.logoRingSmall, rtl && styles.alignEnd]}><Text style={styles.logoSmall}>🦁</Text></View>
@@ -75,10 +105,16 @@ export function LoginPreviewScreen({ onContinue, t }: { onContinue: () => void; 
       <Text style={[styles.onboardTitle, rtl && styles.onboardTitleRTL]}>{t('login.title')}</Text>
       <Text style={[styles.onboardText, rtl && styles.onboardTextRTL]}>{t('login.text')}</Text>
       <View style={styles.loginCard}>
-        <Text style={[styles.loginLabel, rtl && styles.textRight]}>{t('login.demo')}</Text>
-        <Text style={[styles.loginValue, rtl && styles.textRight]}>guest@ceylonroyaltravels.com</Text>
+        <Text style={[styles.loginLabel, rtl && styles.textRight]}>{hasMobileFirebaseConfig() ? 'Firebase Auth' : t('login.demo')}</Text>
+        <TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="Email" placeholderTextColor="rgba(255,255,255,0.35)" style={[styles.loginInput, rtl && styles.textRight]} />
+        <TextInput value={password} onChangeText={setPassword} secureTextEntry placeholder="Password" placeholderTextColor="rgba(255,255,255,0.35)" style={[styles.loginInput, rtl && styles.textRight]} />
+        <Text style={[styles.statusText, rtl && styles.textRight]}>{status}</Text>
       </View>
-      <Pressable onPress={onContinue} style={styles.goldButton}><Text style={styles.goldText}>{t('login.continue')}</Text></Pressable>
+      <Pressable disabled={isLoading} onPress={() => authenticate('signin')} style={[styles.goldButton, isLoading && styles.disabled]}>
+        {isLoading ? <ActivityIndicator color="#090805" /> : <Text style={styles.goldText}>{hasMobileFirebaseConfig() ? 'Sign in' : t('login.continue')}</Text>}
+      </Pressable>
+      {hasMobileFirebaseConfig() && <Pressable disabled={isLoading} onPress={() => authenticate('signup')} style={styles.outlineButton}><Text style={styles.outlineText}>Create account</Text></Pressable>}
+      <Pressable disabled={isLoading} onPress={() => authenticate('preview')} style={styles.previewButton}><Text style={styles.previewText}>Continue as guest preview</Text></Pressable>
     </View>
   );
 }
@@ -121,9 +157,16 @@ const styles = StyleSheet.create({
   dotsRTL: { flexDirection: 'row-reverse', alignSelf: 'flex-end' },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.20)' },
   dotActive: { width: 26, backgroundColor: '#d4af37' },
-  goldButton: { marginTop: 34, borderRadius: 20, backgroundColor: '#d4af37', paddingVertical: 16, alignItems: 'center' },
+  goldButton: { marginTop: 24, borderRadius: 20, backgroundColor: '#d4af37', paddingVertical: 16, alignItems: 'center' },
   goldText: { color: '#090805', fontWeight: '900', fontSize: 15 },
-  loginCard: { marginTop: 28, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', padding: 18 },
+  loginCard: { marginTop: 28, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', padding: 18, gap: 10 },
   loginLabel: { color: '#d4af37', fontSize: 11, textTransform: 'uppercase', letterSpacing: 2, fontWeight: '800' },
   loginValue: { color: '#fff', marginTop: 8, fontWeight: '800' },
+  loginInput: { minHeight: 48, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', backgroundColor: 'rgba(0,0,0,0.22)', color: '#fff', paddingHorizontal: 14 },
+  statusText: { color: 'rgba(255,255,255,0.55)', fontSize: 12, lineHeight: 18 },
+  outlineButton: { marginTop: 12, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(212,175,55,0.35)', paddingVertical: 15, alignItems: 'center' },
+  outlineText: { color: '#d4af37', fontWeight: '900' },
+  previewButton: { paddingVertical: 16, alignItems: 'center' },
+  previewText: { color: 'rgba(255,255,255,0.58)', fontWeight: '800' },
+  disabled: { opacity: 0.65 },
 });
