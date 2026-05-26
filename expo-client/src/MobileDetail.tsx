@@ -4,6 +4,7 @@ import { ActivityIndicator, ImageBackground, Pressable, StyleSheet, Text, TextIn
 import { getSafeImageUri } from './mobileImages';
 import { premiumPOIs } from './poiCatalog';
 import { createTourismBookingInquiry } from './tourismApi';
+import { MobileAuthUser } from './mobileFirebaseAuth';
 
 export type MobileDetailItem = {
   id?: string;
@@ -14,7 +15,7 @@ export type MobileDetailItem = {
   type?: string;
 };
 
-export function MobileDetail({ item, saved, onBack, onSave }: { item: MobileDetailItem; saved: boolean; onBack: () => void; onSave: () => void }) {
+export function MobileDetail({ item, user, saved, onBack, onSave }: { item: MobileDetailItem; user?: MobileAuthUser | null; saved: boolean; onBack: () => void; onSave: () => void }) {
   const poi = premiumPOIs.find((entry) => entry.id === item.id || entry.title === item.title);
   const safeImage = getSafeImageUri(item.image);
   const [showInquiry, setShowInquiry] = useState(false);
@@ -42,6 +43,9 @@ export function MobileDetail({ item, saved, onBack, onSave }: { item: MobileDeta
       itemId: item.id,
       itemTitle: item.title,
       itemSubtitle: item.subtitle,
+      userId: user?.uid,
+      userEmail: user?.email,
+      authMode: user?.mode || 'guest',
       createdFrom: 'expo-client',
     });
 
@@ -99,6 +103,7 @@ export function MobileDetail({ item, saved, onBack, onSave }: { item: MobileDeta
       {showInquiry && (
         <View style={styles.inquiryBox}>
           <Text style={styles.inquiryTitle}>Booking inquiry</Text>
+          {!!user?.email && <Text style={styles.accountText}>Signed in as {user.email}</Text>}
           <TextInput value={customerName} onChangeText={setCustomerName} placeholder="Your name" placeholderTextColor="rgba(255,255,255,0.35)" style={styles.input} />
           <TextInput value={phone} onChangeText={setPhone} placeholder="WhatsApp / phone" placeholderTextColor="rgba(255,255,255,0.35)" keyboardType="phone-pad" style={styles.input} />
           <TextInput value={travelDate} onChangeText={setTravelDate} placeholder="Preferred date optional" placeholderTextColor="rgba(255,255,255,0.35)" style={styles.input} />
@@ -142,6 +147,7 @@ const styles = StyleSheet.create({
   goldText: { color: '#0b0905', fontWeight: '900' },
   inquiryBox: { marginTop: 16, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(0,0,0,0.22)', padding: 14, gap: 10 },
   inquiryTitle: { color: '#fff', fontSize: 18, fontWeight: '900' },
+  accountText: { color: 'rgba(255,255,255,0.55)', fontSize: 12, lineHeight: 18 },
   input: { minHeight: 46, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', backgroundColor: 'rgba(255,255,255,0.05)', color: '#fff', paddingHorizontal: 12, paddingVertical: 10 },
   messageInput: { minHeight: 92, textAlignVertical: 'top' },
   status: { color: '#d4af37', fontSize: 12, lineHeight: 18 },
