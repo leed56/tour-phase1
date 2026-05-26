@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { saveFirebaseBookingRequest } from './mobileFirebaseBookings';
 
 export type BookingRequest = {
   id: string;
@@ -42,6 +43,7 @@ export async function saveBookingRequest(request: Omit<BookingRequest, 'id' | 's
   try {
     const existing = await loadBookingRequests();
     await AsyncStorage.setItem(KEY, JSON.stringify([next, ...existing]));
+    await saveFirebaseBookingRequest(next);
   } catch (error) {
     console.warn('Failed to save booking request', error);
   }
