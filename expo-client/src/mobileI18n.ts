@@ -8,6 +8,7 @@ export type MobileTranslationKey =
   | 'header.premiumDetail' | 'header.home' | 'header.destinations' | 'header.hotels' | 'header.packages' | 'header.vehicles' | 'header.pois' | 'header.itinerary' | 'header.feed' | 'header.map' | 'header.ai' | 'header.profile'
   | 'tab.home' | 'tab.explore' | 'tab.trips' | 'tab.pois' | 'tab.profile'
   | 'home.kicker' | 'home.heroTitle' | 'home.heroButton' | 'home.recommended' | 'home.openItinerary' | 'home.topPois' | 'home.seeAll' | 'home.matchedPois'
+  | 'home.title' | 'home.planTrip' | 'home.recommendedRoute'
   | 'profile.languageTitle' | 'profile.collectionTitle' | 'profile.collectionText' | 'profile.emptySaved' | 'profile.savedPois' | 'profile.savedHotels' | 'profile.savedPackages' | 'profile.savedVehicles' | 'profile.savedDestinations'
   | 'poi.intro' | 'poi.searchPlaceholder' | 'poi.allPremium' | 'poi.curatedPlaces' | 'poi.familyFriendly' | 'poi.categories' | 'poi.matching' | 'poi.family' | 'poi.emptyTitle' | 'poi.emptyText'
   | 'poi.cat.All' | 'poi.cat.Heritage' | 'poi.cat.Beach' | 'poi.cat.Hill Country' | 'poi.cat.Wildlife' | 'poi.cat.Adventure' | 'poi.cat.Religious' | 'poi.cat.Food' | 'poi.cat.Shopping'
@@ -68,6 +69,9 @@ const en: Record<MobileTranslationKey, string> = {
   'home.topPois': 'Top Sri Lanka POIs',
   'home.seeAll': 'See all',
   'home.matchedPois': 'matched premium POIs from your saved collection',
+  'home.title': 'Private tours, royal comfort',
+  'home.planTrip': 'Plan my journey',
+  'home.recommendedRoute': 'Recommended for you',
   'profile.languageTitle': 'APP LANGUAGE',
   'profile.collectionTitle': 'Your Collection',
   'profile.collectionText': 'saved luxury picks across POIs, hotels, packages, vehicles and destinations.',
@@ -109,7 +113,7 @@ const en: Record<MobileTranslationKey, string> = {
 
 const dictionaries: Record<MobileLanguage, Partial<Record<MobileTranslationKey, string>>> = {
   en,
-  ar: { ...en, 'language.kicker': 'اختر اللغة', 'language.title': 'اختر لغة السفر', 'onboarding.skip': 'تخطي', 'onboarding.next': 'التالي', 'onboarding.start': 'ابدأ الرحلة', 'login.kicker': 'مرحباً بعودتك', 'login.continue': 'المتابعة كضيف', 'tab.home': 'الرئيسية', 'tab.explore': 'استكشف', 'tab.trips': 'رحلات', 'tab.profile': 'الملف', 'home.heroButton': 'استكشف الرحلات الفاخرة', 'profile.languageTitle': 'لغة التطبيق', 'profile.collectionTitle': 'مجموعتك', 'profile.emptySaved': 'اضغط على القلب لحفظ اختياراتك السياحية.', 'poi.cat.All': 'الكل', 'poi.family': 'عائلي', 'poi.matching': 'أماكن مطابقة' },
+  ar: { ...en, 'language.kicker': 'اختر اللغة', 'language.title': 'اختر لغة السفر', 'onboarding.skip': 'تخطي', 'onboarding.next': 'التالي', 'onboarding.start': 'ابدأ الرحلة', 'login.kicker': 'مرحباً بعودتك', 'login.continue': 'المتابعة كضيف', 'tab.home': 'الرئيسية', 'tab.explore': 'استكشف', 'tab.trips': 'رحلات', 'tab.profile': 'الملف', 'home.heroButton': 'استكشف الرحلات الفاخرة', 'home.planTrip': 'خطط رحلتي', 'profile.languageTitle': 'لغة التطبيق', 'profile.collectionTitle': 'مجموعتك', 'profile.emptySaved': 'اضغط على القلب لحفظ اختياراتك السياحية.', 'poi.cat.All': 'الكل', 'poi.family': 'عائلي', 'poi.matching': 'أماكن مطابقة' },
   zh: { ...en, 'language.kicker': '选择语言', 'language.title': '选择您的旅行语言', 'onboarding.skip': '跳过', 'onboarding.next': '下一步', 'onboarding.start': '开始旅程', 'login.kicker': '欢迎回来', 'login.continue': '以访客继续', 'tab.home': '首页', 'tab.explore': '探索', 'tab.trips': '行程', 'tab.profile': '资料', 'profile.languageTitle': '应用语言', 'profile.collectionTitle': '您的收藏', 'poi.cat.All': '全部', 'poi.family': '家庭', 'poi.matching': '匹配景点' },
   ru: { ...en, 'language.kicker': 'Выберите язык', 'language.title': 'Выберите язык путешествия', 'onboarding.skip': 'Пропустить', 'onboarding.next': 'Далее', 'onboarding.start': 'Начать', 'login.kicker': 'С возвращением', 'login.continue': 'Продолжить как гость', 'tab.home': 'Главная', 'tab.explore': 'Обзор', 'tab.trips': 'Туры', 'tab.profile': 'Профиль', 'profile.languageTitle': 'ЯЗЫК ПРИЛОЖЕНИЯ', 'profile.collectionTitle': 'Ваша коллекция', 'poi.cat.All': 'Все', 'poi.family': 'Семья', 'poi.matching': 'мест найдено' },
   ja: { ...en, 'language.kicker': '言語を選択', 'language.title': '旅行言語を選択', 'onboarding.skip': 'スキップ', 'onboarding.next': '次へ', 'onboarding.start': '旅を始める', 'login.kicker': 'お帰りなさい', 'login.continue': 'ゲストとして続行', 'tab.home': 'ホーム', 'tab.explore': '探索', 'tab.trips': '旅', 'tab.profile': 'プロフィール', 'profile.languageTitle': 'アプリ言語', 'profile.collectionTitle': '保存コレクション', 'poi.cat.All': 'すべて', 'poi.family': '家族向け', 'poi.matching': '件のPOI' },
