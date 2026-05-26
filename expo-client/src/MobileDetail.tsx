@@ -1,7 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { ImageBackground, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, ImageBackground, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { getSafeImageUri } from './mobileImages';
 import { premiumPOIs } from './poiCatalog';
+import { createTourismBookingInquiry } from './tourismApi';
 
 export type MobileDetailItem = {
   id?: string;
@@ -9,11 +11,51 @@ export type MobileDetailItem = {
   subtitle: string;
   image: string;
   rating: string;
+  type?: string;
 };
 
 export function MobileDetail({ item, saved, onBack, onSave }: { item: MobileDetailItem; saved: boolean; onBack: () => void; onSave: () => void }) {
   const poi = premiumPOIs.find((entry) => entry.id === item.id || entry.title === item.title);
   const safeImage = getSafeImageUri(item.image);
+  const [showInquiry, setShowInquiry] = useState(false);
+  const [customerName, setCustomerName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [travelDate, setTravelDate] = useState('');
+  const [message, setMessage] = useState(`I am interested in ${item.title}. Please send details.`);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [status, setStatus] = useState('');
+
+  const submitInquiry = async () => {
+    if (!customerName.trim() || !phone.trim()) {
+      setStatus('Name and WhatsApp number are required.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    setStatus('Sending inquiry...');
+    const result = await createTourismBookingInquiry({
+      customerName,
+      phone,
+      preferredDate: travelDate || undefined,
+      message,
+      source: item.type || 'mobile-detail',
+      itemId: item.id,
+      itemTitle: item.title,
+      itemSubtitle: item.subtitle,
+      createdFrom: 'expo-client',
+    });
+
+    if (result) {
+      setStatus('Inquiry sent. Our booking team will contact you soon.');
+      setCustomerName('');
+      setPhone('');
+      setTravelDate('');
+      setMessage(`I am interested in ${item.title}. Please send details.`);
+    } else {
+      setStatus('Could not send inquiry now. Please try again later or use WhatsApp.');
+    }
+    setIsSubmitting(false);
+  };
 
   return (
     <View style={styles.card}>
@@ -49,7 +91,24 @@ export function MobileDetail({ item, saved, onBack, onSave }: { item: MobileDeta
         <View key={point} style={styles.bullet}><Ionicons name="checkmark-circle" size={18} color="#d4af37" /><Text style={styles.bulletText}>{point}</Text></View>
       ))}
 
-      <Pressable onPress={onSave} style={styles.goldButton}><Text style={styles.goldText}>{saved ? 'Saved to collection' : 'Save to collection'}</Text></Pressable>
+      <View style={styles.actionRow}>
+        <Pressable onPress={onSave} style={styles.secondaryButton}><Text style={styles.secondaryText}>{saved ? 'Saved' : 'Save'}</Text></Pressable>
+        <Pressable onPress={() => setShowInquiry((value) => !value)} style={styles.goldButton}><Text style={styles.goldText}>{showInquiry ? 'Hide inquiry' : 'Request quote'}</Text></Pressable>
+      </View>
+
+      {showInquiry && (
+        <View style={styles.inquiryBox}>
+          <Text style={styles.inquiryTitle}>Booking inquiry</Text>
+          <TextInput value={customerName} onChangeText={setCustomerName} placeholder="Your name" placeholderTextColor="rgba(255,255,255,0.35)" style={styles.input} />
+          <TextInput value={phone} onChangeText={setPhone} placeholder="WhatsApp / phone" placeholderTextColor="rgba(255,255,255,0.35)" keyboardType="phone-pad" style={styles.input} />
+          <TextInput value={travelDate} onChangeText={setTravelDate} placeholder="Preferred date optional" placeholderTextColor="rgba(255,255,255,0.35)" style={styles.input} />
+          <TextInput value={message} onChangeText={setMessage} multiline placeholder="Message" placeholderTextColor="rgba(255,255,255,0.35)" style={[styles.input, styles.messageInput]} />
+          {status ? <Text style={styles.status}>{status}</Text> : null}
+          <Pressable onPress={submitInquiry} disabled={isSubmitting} style={[styles.submitButton, isSubmitting && styles.disabledButton]}>
+            {isSubmitting ? <ActivityIndicator color="#080705" /> : <Text style={styles.submitText}>Send inquiry</Text>}
+          </Pressable>
+        </View>
+      )}
     </View>
   );
 }
@@ -76,6 +135,17 @@ const styles = StyleSheet.create({
   metaText: { color: 'rgba(255,255,255,0.72)', fontSize: 11, fontWeight: '800' },
   bullet: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
   bulletText: { color: 'rgba(255,255,255,0.72)', fontSize: 14 },
-  goldButton: { marginTop: 20, borderRadius: 18, backgroundColor: '#d4af37', paddingVertical: 14, alignItems: 'center' },
+  actionRow: { flexDirection: 'row', gap: 10, marginTop: 20 },
+  secondaryButton: { flex: 0.7, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(212,175,55,0.25)', paddingVertical: 14, alignItems: 'center' },
+  secondaryText: { color: '#d4af37', fontWeight: '900' },
+  goldButton: { flex: 1, borderRadius: 18, backgroundColor: '#d4af37', paddingVertical: 14, alignItems: 'center' },
   goldText: { color: '#0b0905', fontWeight: '900' },
+  inquiryBox: { marginTop: 16, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(0,0,0,0.22)', padding: 14, gap: 10 },
+  inquiryTitle: { color: '#fff', fontSize: 18, fontWeight: '900' },
+  input: { minHeight: 46, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', backgroundColor: 'rgba(255,255,255,0.05)', color: '#fff', paddingHorizontal: 12, paddingVertical: 10 },
+  messageInput: { minHeight: 92, textAlignVertical: 'top' },
+  status: { color: '#d4af37', fontSize: 12, lineHeight: 18 },
+  submitButton: { borderRadius: 16, backgroundColor: '#d4af37', minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  submitText: { color: '#080705', fontWeight: '900' },
+  disabledButton: { opacity: 0.6 },
 });
