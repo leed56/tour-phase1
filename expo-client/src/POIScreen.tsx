@@ -6,6 +6,7 @@ import { MobilePressableScale, MobileFadeIn } from './MobileAnimated';
 import { getSafeImageUri } from './mobileImages';
 import { MobileTranslationKey, createMobileTranslator } from './mobileI18n';
 import { POICategory, categoryImages, poiCategories, premiumPOIs } from './poiCatalog';
+import type { MobileCardItem } from './publicMobileAdapters';
 
 type CategoryFilter = 'All' | POICategory;
 type T = (key: MobileTranslationKey) => string;
@@ -25,6 +26,8 @@ type POIListItem = {
   luxuryTag?: string;
   familyFriendly?: boolean;
 };
+
+type RemotePOIInput = POIListItem | MobileCardItem;
 
 type DisplayPOI = {
   id: string;
@@ -54,7 +57,7 @@ function normalizeCategory(category?: string): POICategory {
   return 'Heritage';
 }
 
-function toDisplayPOI(item: POIListItem): DisplayPOI {
+function toDisplayPOI(item: RemotePOIInput): DisplayPOI {
   const category = normalizeCategory(item.category);
   return {
     id: item.id,
@@ -74,7 +77,7 @@ function toDisplayPOI(item: POIListItem): DisplayPOI {
 
 const fallbackT = createMobileTranslator('en');
 
-export function POIScreen({ favorites, onOpen, onSave, t = fallbackT, extraPOIs = [] }: { favorites: MobileFavorite[]; onOpen: (item: POIListItem) => void; onSave: (item: POIListItem) => void; t?: T; extraPOIs?: POIListItem[] }) {
+export function POIScreen({ favorites, onOpen, onSave, t = fallbackT, extraPOIs = [] }: { favorites: MobileFavorite[]; onOpen: (item: POIListItem) => void; onSave: (item: POIListItem) => void; t?: T; extraPOIs?: RemotePOIInput[] }) {
   const [active, setActive] = useState<CategoryFilter>('All');
   const [query, setQuery] = useState('');
   const categories: CategoryFilter[] = ['All', ...poiCategories];
@@ -187,7 +190,7 @@ export function POIScreen({ favorites, onOpen, onSave, t = fallbackT, extraPOIs 
                   <Text style={[styles.category, { textAlign }]}>{t(categoryKey(poi.category))}</Text>
                   <Text style={[styles.title, { textAlign }]}>{poi.title}</Text>
                   <Text style={[styles.sub, { textAlign }]}>{poi.location} · {poi.subtitle}</Text>
-                  <View style={[styles.metaRow, { flexDirection: rowDirection }]}>
+                  <View style={[styles.metaRow, { flexDirection: rowDirection }]}> 
                     <Text style={styles.meta}>{poi.bestTime}</Text>
                     <Text style={styles.meta}>{poi.duration}</Text>
                     {poi.familyFriendly && <Text style={styles.meta}>{t('poi.family')}</Text>}
