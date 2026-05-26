@@ -6,8 +6,9 @@ import { AIConciergeScreen } from './src/AIConciergeScreen';
 import { ItineraryGeneratorPreview } from './src/ItineraryGeneratorPreview';
 import { LuxuryHomeScreen } from './src/LuxuryHomeScreen';
 import { MobileLanguage } from './src/mobileI18n';
-import { PremiumCrowdScreen, PremiumMapScreen, PremiumProfileScreen } from './src/PremiumScreens';
+import { PremiumCrowdScreen, PremiumMapScreen } from './src/PremiumScreens';
 import { PremiumFlow } from './src/PremiumFlow';
+import { ProfileBookingsScreen } from './src/ProfileBookingsScreen';
 
 type Screen = 'home' | 'destinations' | 'hotels' | 'packages' | 'vehicles' | 'pois' | 'itinerary' | 'feed' | 'map' | 'ai' | 'profile';
 type CatalogueScreen = 'destinations' | 'hotels' | 'packages' | 'vehicles';
@@ -25,7 +26,7 @@ export default function App() {
           {isCatalogue(screen) ? <PremiumFlow screen={screen} setScreen={setScreen} /> : null}
           {screen === 'feed' ? <PremiumCrowdScreen /> : null}
           {screen === 'map' ? <PremiumMapScreen setScreen={setScreen} /> : null}
-          {screen === 'profile' ? <PremiumProfileScreen /> : null}
+          {screen === 'profile' ? <ProfileBookingsScreen /> : null}
           {screen === 'ai' ? <ScreenShell title="AI Concierge" onBack={() => setScreen('home')}><AIConciergeScreen language={language} /></ScreenShell> : null}
           {screen === 'itinerary' ? <ScreenShell title="AI Itinerary Planner" onBack={() => setScreen('home')}><ItineraryGeneratorPreview favorites={[]} language={language} /></ScreenShell> : null}
           <View style={styles.bottomSpacer} />
