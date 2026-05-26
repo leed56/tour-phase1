@@ -10,6 +10,8 @@
     "web": "expo start --web",
     "clear": "expo start --clear --tunnel",
     "typecheck": "tsc --noEmit",
+    "install:clean": "rm -rf node_modules package-lock.json && npm install --legacy-peer-deps",
+    "doctor": "npx expo-doctor",
     "eas:android:preview": "eas build -p android --profile preview",
     "eas:android:production": "eas build -p android --profile production",
     "eas:ios:preview": "eas build -p ios --profile preview",
