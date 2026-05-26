@@ -63,7 +63,7 @@ function mergeRemoteCards(localCards: Item[], remoteCards: Item[]) {
 export default function App() {
   const [stage, setStage] = useState<Stage>('splash');
   const [language, setLanguage] = useState<MobileLanguage>('en');
-  const t = useMemo(() => createTranslator(language), [language]);
+  const t = useMemo(() => createMobileTranslator(language), [language]);
   const [slide, setSlide] = useState(0);
   const [screen, setScreen] = useState<Screen>('home');
   const [selected, setSelected] = useState<Item | null>(null);
