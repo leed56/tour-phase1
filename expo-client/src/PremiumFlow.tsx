@@ -1,0 +1,62 @@
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useState } from 'react';
+import { Image, ImageBackground, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+
+type Screen = 'home' | 'destinations' | 'hotels' | 'packages' | 'vehicles' | 'pois' | 'itinerary' | 'feed' | 'map' | 'ai' | 'profile';
+type Cat = 'destinations' | 'hotels' | 'packages' | 'vehicles';
+type Item = { id: string; cat: Cat; title: string; sub: string; price?: string; rating: string; image: any; desc: string; tags: string[] };
+
+const img = {
+  hero: require('../assets/home/hero-sigiriya.png'),
+  beach: require('../assets/home/mirissa.png'),
+  galle: require('../assets/home/galle.png'),
+  ella: require('../assets/home/ella.png'),
+  car: require('../assets/home/vehicle-rentals.png'),
+  package: require('../assets/home/ai-itinerary.png'),
+};
+
+const DATA: Item[] = [
+  { id: 'sigiriya', cat: 'destinations', title: 'Sigiriya Rock Fortress', sub: 'Sigiriya, Central Province', rating: '4.9', image: img.hero, desc: 'Ancient royal fortress with gardens, viewpoints and UNESCO heritage value.', tags: ['UNESCO', 'Royal Palace', 'Panoramic Views', 'Private Guide'] },
+  { id: 'mirissa', cat: 'destinations', title: 'Mirissa Beach', sub: 'Southern Province', rating: '4.8', image: img.beach, desc: 'Premium beach escape with palm-lined bays, turquoise water and sunset dining.', tags: ['Beach', 'Whale Watching', 'Sunset', 'Villas'] },
+  { id: 'galle', cat: 'destinations', title: 'Galle Fort', sub: 'Southern Province', rating: '4.7', image: img.galle, desc: 'Colonial coastal city with lighthouse views, boutique stays and ocean walks.', tags: ['Fort', 'Lighthouse', 'Dining', 'Culture'] },
+  { id: 'ella', cat: 'destinations', title: 'Ella', sub: 'Uva Province', rating: '4.7', image: img.ella, desc: 'Tea country hills, train views, waterfalls and cool-climate boutique stays.', tags: ['Tea Hills', 'Train', 'Mountains', 'Nature'] },
+  { id: 'kandalama', cat: 'hotels', title: 'Heritance Kandalama', sub: 'Dambulla', price: 'LKR 45,000 / night', rating: '4.8', image: img.hero, desc: 'Nature-integrated luxury hotel close to Sigiriya and Dambulla.', tags: ['Lake View', 'Infinity Pool', 'Fine Dining', 'Near Sigiriya'] },
+  { id: 'shangri-la', cat: 'hotels', title: 'Shangri-La Colombo', sub: 'Colombo', price: 'LKR 85,000 / night', rating: '4.9', image: img.galle, desc: 'Oceanfront city luxury with premium rooms, dining and spa experiences.', tags: ['Ocean View', 'Pool', 'Spa', 'Gym'] },
+  { id: 'six-days', cat: 'packages', title: '6D Best of Sri Lanka', sub: '6 Days / 5 Nights', price: 'LKR 125,000 / person', rating: '4.9', image: img.package, desc: 'Curated cultural triangle, hill country and beach route with private vehicle.', tags: ['Hotels', 'Breakfast', 'Private Vehicle', 'Activities'] },
+  { id: 'beach-escape', cat: 'packages', title: '4D Beach Escape', sub: '4 Days / 3 Nights', price: 'LKR 95,000 / person', rating: '4.8', image: img.beach, desc: 'Short premium south-coast escape with boutique stay and private transfers.', tags: ['Beach Resort', 'Transfers', 'Sunset Cruise', 'Seafood'] },
+  { id: 'land-cruiser', cat: 'vehicles', title: 'Toyota Land Cruiser', sub: 'SUV · 7 Seats', price: 'LKR 40,000 / day', rating: '4.9', image: img.car, desc: 'Powerful luxury SUV for city, coast and hill-country travel.', tags: ['AC', 'Diesel', 'Automatic', 'Insurance'] },
+  { id: 'hiace', cat: 'vehicles', title: 'Toyota Hiace', sub: 'Van · 12 Seats', price: 'LKR 25,000 / day', rating: '4.8', image: img.car, desc: 'Comfortable premium van for families and small groups.', tags: ['Driver', 'AC', 'Large Luggage', 'Family'] },
+];
+
+export function PremiumFlow({ screen, setScreen }: { screen: Cat; setScreen: (screen: Screen) => void }) {
+  const [selected, setSelected] = useState<Item | null>(null);
+  const [booking, setBooking] = useState<Item | null>(null);
+  const items = DATA.filter((x) => x.cat === screen);
+  if (booking) return <Booking item={booking} onBack={() => setBooking(null)} onDone={() => { setBooking(null); setSelected(null); }} />;
+  if (selected) return <Detail item={selected} onBack={() => setSelected(null)} onBook={() => setBooking(selected)} />;
+  return <Catalogue cat={screen} items={items} onBack={() => setScreen('home')} onOpen={setSelected} />;
+}
+
+function Catalogue({ cat, items, onBack, onOpen }: { cat: Cat; items: Item[]; onBack: () => void; onOpen: (item: Item) => void }) {
+  const title = cat === 'destinations' ? 'Destinations' : cat === 'hotels' ? 'Hotels' : cat === 'packages' ? 'Packages' : 'Vehicles';
+  return <View style={s.page}><Top title={title} onBack={onBack} /><View style={s.search}><Ionicons name="search-outline" size={18} color="#aaa" /><Text style={s.searchText}>Search {title.toLowerCase()}...</Text><Ionicons name="options-outline" size={18} color="#f4b744" /></View>{items.map((item) => <Pressable key={item.id} onPress={() => onOpen(item)} style={s.row}><Image source={item.image} style={s.thumb} /><View style={{ flex: 1 }}><Text style={s.rowTitle}>{item.title}</Text><Text style={s.rowSub}>{item.sub}</Text>{item.price && <Text style={s.price}>{item.price}</Text>}</View><Text style={s.rate}>★ {item.rating}</Text></Pressable>)}</View>;
+}
+
+function Detail({ item, onBack, onBook }: { item: Item; onBack: () => void; onBook: () => void }) {
+  return <View style={s.noPad}><ImageBackground source={item.image} style={s.hero}><LinearGradient colors={['rgba(0,0,0,0.1)', 'rgba(0,18,15,0.95)']} style={StyleSheet.absoluteFill} /><View style={s.heroTop}><Round icon="chevron-back" onPress={onBack} /><View style={s.heroActions}><Round icon="heart-outline" onPress={() => {}} /><Round icon="share-social-outline" onPress={() => {}} /></View></View><View style={s.heroText}><Text style={s.heroTitle}>{item.title}</Text><Text style={s.heroSub}>⌖ {item.sub}</Text><Text style={s.heroRate}>★ {item.rating}</Text></View></ImageBackground><View style={s.body}>{item.price && <Text style={s.bigPrice}>{item.price}</Text>}<Text style={s.h2}>Overview</Text><Text style={s.p}>{item.desc}</Text><Text style={s.h2}>Highlights</Text><View style={s.tags}>{item.tags.map((tag) => <View key={tag} style={s.tag}><Ionicons name="checkmark" size={14} color="#f4b744" /><Text style={s.tagText}>{tag}</Text></View>)}</View><Pressable onPress={onBook} style={s.cta}><Text style={s.ctaText}>{item.cat === 'destinations' ? 'Explore Experiences' : 'Book Now'}</Text></Pressable></View></View>;
+}
+
+function Booking({ item, onBack, onDone }: { item: Item; onBack: () => void; onDone: () => void }) {
+  const [sent, setSent] = useState(false);
+  if (sent) return <View style={s.page}><Top title="Request Sent" onBack={onDone} /><View style={s.done}><View style={s.doneIcon}><Ionicons name="checkmark" size={34} color="#071512" /></View><Text style={s.doneTitle}>Booking request created</Text><Text style={s.doneText}>Your premium request for {item.title} is ready for confirmation.</Text><Pressable onPress={onDone} style={s.cta}><Text style={s.ctaText}>Back to Explore</Text></Pressable></View></View>;
+  return <View style={s.page}><Top title="Booking Request" sub={item.title} onBack={onBack} /><View style={s.summary}><Image source={item.image} style={s.sumImg} /><View style={{ flex: 1 }}><Text style={s.rowTitle}>{item.title}</Text><Text style={s.rowSub}>{item.sub}</Text>{item.price && <Text style={s.price}>{item.price}</Text>}</View></View><Field label="Full name" value="Yasiru" /><Field label="Preferred date" value="2026-06-15" /><Field label={item.cat === 'vehicles' ? 'Vehicle / days' : 'Travelers'} value={item.cat === 'vehicles' ? '1 vehicle · 1 day' : '2 travelers'} /><Field label="Phone or WhatsApp" value="" placeholder="Add contact number" /><Field label="Special requests" value="" placeholder="Airport pickup, room type, halal meals..." large /><Pressable onPress={() => setSent(true)} style={s.cta}><Text style={s.ctaText}>Submit Request</Text></Pressable></View>;
+}
+
+function Top({ title, sub, onBack }: { title: string; sub?: string; onBack: () => void }) { return <View style={s.top}><Round icon="chevron-back" onPress={onBack} /><View style={{ flex: 1, alignItems: 'center' }}><Text style={s.topTitle}>{title}</Text>{sub && <Text style={s.topSub}>{sub}</Text>}</View><View style={{ width: 38 }} /></View>; }
+function Round({ icon, onPress }: { icon: keyof typeof Ionicons.glyphMap; onPress: () => void }) { return <Pressable onPress={onPress} style={s.round}><Ionicons name={icon} size={20} color="#fff" /></Pressable>; }
+function Field({ label, value, placeholder, large }: { label: string; value: string; placeholder?: string; large?: boolean }) { const [text, setText] = useState(value); return <View style={s.field}><Text style={s.label}>{label}</Text><TextInput value={text} onChangeText={setText} placeholder={placeholder} placeholderTextColor="rgba(255,255,255,0.35)" multiline={large} style={[s.input, large && s.inputLarge]} /></View>; }
+
+const s = StyleSheet.create({
+  page: { padding: 18, paddingBottom: 120 }, noPad: { paddingBottom: 120 }, top: { height: 44, flexDirection: 'row', alignItems: 'center', marginBottom: 12 }, topTitle: { color: '#fff', fontSize: 17, fontWeight: '900' }, topSub: { color: 'rgba(255,255,255,0.6)', fontSize: 11, marginTop: 2 }, round: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' }, search: { height: 44, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.055)', flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 13, marginBottom: 14 }, searchText: { color: 'rgba(255,255,255,0.55)', flex: 1 }, row: { minHeight: 94, borderRadius: 15, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.055)', flexDirection: 'row', alignItems: 'center', gap: 12, padding: 9, marginBottom: 10 }, thumb: { width: 88, height: 74, borderRadius: 12 }, rowTitle: { color: '#fff', fontSize: 14, fontWeight: '900' }, rowSub: { color: 'rgba(255,255,255,0.6)', fontSize: 11, marginTop: 4 }, price: { color: '#f4b744', fontSize: 12, fontWeight: '900', marginTop: 5 }, rate: { color: '#f4b744', fontSize: 11, fontWeight: '900' }, hero: { height: 410 }, heroTop: { paddingHorizontal: 18, paddingTop: 14, flexDirection: 'row', justifyContent: 'space-between' }, heroActions: { flexDirection: 'row', gap: 10 }, heroText: { position: 'absolute', left: 22, right: 22, bottom: 30 }, heroTitle: { color: '#fff', fontSize: 27, fontWeight: '900' }, heroSub: { color: 'rgba(255,255,255,0.8)', marginTop: 7 }, heroRate: { color: '#f4b744', marginTop: 10, fontWeight: '900' }, body: { padding: 22 }, bigPrice: { color: '#f4b744', fontSize: 21, fontWeight: '900', marginBottom: 16 }, h2: { color: '#fff', fontSize: 17, fontWeight: '900', marginTop: 12 }, p: { color: 'rgba(255,255,255,0.68)', lineHeight: 21, marginTop: 8 }, tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 }, tag: { width: '47%', flexDirection: 'row', gap: 7, alignItems: 'center' }, tagText: { color: 'rgba(255,255,255,0.78)', fontSize: 12 }, cta: { height: 52, borderRadius: 14, backgroundColor: '#f4b744', alignItems: 'center', justifyContent: 'center', marginTop: 24 }, ctaText: { color: '#071512', fontWeight: '900' }, summary: { borderRadius: 17, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.055)', flexDirection: 'row', gap: 12, padding: 10, alignItems: 'center', marginBottom: 16 }, sumImg: { width: 92, height: 82, borderRadius: 13 }, field: { gap: 6, marginBottom: 12 }, label: { color: 'rgba(255,255,255,0.7)', fontSize: 12, fontWeight: '800' }, input: { minHeight: 47, borderRadius: 13, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: 'rgba(255,255,255,0.055)', color: '#fff', paddingHorizontal: 14 }, inputLarge: { minHeight: 88, paddingTop: 12, textAlignVertical: 'top' }, done: { marginTop: 70, alignItems: 'center', borderRadius: 24, padding: 22, backgroundColor: 'rgba(255,255,255,0.055)', borderWidth: 1, borderColor: 'rgba(244,183,68,0.24)' }, doneIcon: { width: 72, height: 72, borderRadius: 36, backgroundColor: '#f4b744', alignItems: 'center', justifyContent: 'center' }, doneTitle: { color: '#fff', fontSize: 23, fontWeight: '900', marginTop: 18 }, doneText: { color: 'rgba(255,255,255,0.68)', textAlign: 'center', lineHeight: 21, marginTop: 10 },
+});
