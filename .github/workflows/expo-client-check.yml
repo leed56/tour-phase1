@@ -1,0 +1,40 @@
+name: Expo Client Check
+
+on:
+  push:
+    branches:
+      - phase-1-premium-upgrade
+    paths:
+      - 'expo-client/**'
+      - '.github/workflows/expo-client-check.yml'
+  pull_request:
+    paths:
+      - 'expo-client/**'
+      - '.github/workflows/expo-client-check.yml'
+  workflow_dispatch:
+
+jobs:
+  expo-client-check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: expo-client
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: expo-client/package-lock.json
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Expo config check
+        run: npx expo config --type public
+
+      - name: TypeScript check
+        run: npx tsc --noEmit
