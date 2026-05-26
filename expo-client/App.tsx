@@ -63,7 +63,7 @@ function mergeRemoteCards(localCards: Item[], remoteCards: Item[]) {
 export default function App() {
   const [stage, setStage] = useState<Stage>('splash');
   const [language, setLanguage] = useState<MobileLanguage>('en');
-  const t = useMemo(() => createMobileTranslator(language), [language]);
+  const t = useMemo(() => createTranslator(language), [language]);
   const [slide, setSlide] = useState(0);
   const [screen, setScreen] = useState<Screen>('home');
   const [selected, setSelected] = useState<Item | null>(null);
@@ -71,6 +71,7 @@ export default function App() {
   const [remoteCards, setRemoteCards] = useState<Item[]>([]);
   const [remotePois, setRemotePois] = useState<MobileCardItem[]>([]);
   const [currentUser, setCurrentUser] = useState<MobileAuthUser | null>(null);
+  const [favoritesOwnerKey, setFavoritesOwnerKey] = useState('device_guest');
   const favoritesLoaded = useRef(false);
   const publicCards = useMemo(() => mergeRemoteCards(getPublicMobileCards(items), remoteCards), [remoteCards]);
 
@@ -104,19 +105,22 @@ export default function App() {
   }, [stage]);
 
   useEffect(() => {
+    const ownerKey = currentUser?.uid || 'device_guest';
     let active = true;
-    loadMobileFavorites().then((saved) => {
+    favoritesLoaded.current = false;
+    setFavoritesOwnerKey(ownerKey);
+    loadMobileFavorites(ownerKey).then((saved) => {
       if (!active) return;
       setFavorites(saved);
       favoritesLoaded.current = true;
     });
     return () => { active = false; };
-  }, []);
+  }, [currentUser?.uid]);
 
   useEffect(() => {
     if (!favoritesLoaded.current) return;
-    saveMobileFavorites(favorites);
-  }, [favorites]);
+    saveMobileFavorites(favorites, favoritesOwnerKey);
+  }, [favorites, favoritesOwnerKey]);
 
   const applyLanguage = (nextLanguage: MobileLanguage, nextStage?: Stage) => {
     setLanguage(nextLanguage);
@@ -132,6 +136,7 @@ export default function App() {
   const logout = async () => {
     await mobileSignOut();
     setCurrentUser(null);
+    setFavorites([]);
     setSelected(null);
     setScreen('home');
     setStage('login');
@@ -309,80 +314,5 @@ function Bottom({ active, setScreen, t }: { active: Screen; setScreen: (screen: 
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#000' },
-  app: { flex: 1, backgroundColor: '#080705' },
-  scrollArea: { flex: 1, marginBottom: 118 },
-  content: { padding: 22, paddingBottom: 70 },
-  header: { flexDirection: 'row', gap: 12 },
-  kicker: { color: '#d4af37', fontSize: 11, textTransform: 'uppercase', letterSpacing: 3, marginTop: 16 },
-  title: { color: '#fff', fontSize: 34, lineHeight: 40, fontWeight: '900', marginTop: 12, marginBottom: 22 },
-  logo: { fontSize: 24, marginTop: 18 },
-  hero: { height: 330, borderRadius: 34, overflow: 'hidden', marginBottom: 18 },
-  heroImg: { borderRadius: 34 },
-  dark: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.28)' },
-  heroText: { flex: 1, justifyContent: 'flex-end', padding: 22 },
-  goldSmall: { color: '#d4af37', fontSize: 12, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 2 },
-  heroTitle: { color: '#fff', fontSize: 32, lineHeight: 36, fontWeight: '900', marginTop: 8 },
-  goldBtn: { marginTop: 18, borderRadius: 18, backgroundColor: '#d4af37', paddingVertical: 14, alignItems: 'center' },
-  goldBtnText: { color: '#0b0905', fontWeight: '900' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  tileWrap: { width: '48%' },
-  tile: { minHeight: 128, borderRadius: 26, borderWidth: 1, borderColor: 'rgba(212,175,55,0.20)', backgroundColor: 'rgba(255,255,255,0.060)', padding: 16, justifyContent: 'space-between' },
-  tileText: { color: '#fff', fontSize: 14, lineHeight: 18, fontWeight: '900' },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 24, marginBottom: 12 },
-  sectionTitle: { color: '#fff', fontSize: 22, fontWeight: '900' },
-  sectionAction: { color: '#d4af37', fontSize: 12, fontWeight: '900' },
-  recommendCard: { borderRadius: 28, borderWidth: 1, borderColor: 'rgba(212,175,55,0.20)', backgroundColor: 'rgba(212,175,55,0.08)', padding: 18 },
-  recommendKicker: { color: '#d4af37', fontSize: 11, letterSpacing: 2, textTransform: 'uppercase', fontWeight: '900' },
-  recommendTitle: { color: '#fff', fontSize: 23, fontWeight: '900', marginTop: 8 },
-  recommendText: { color: 'rgba(255,255,255,0.62)', fontSize: 13, lineHeight: 20, marginTop: 6 },
-  recommendGold: { color: '#d4af37', fontSize: 12, fontWeight: '900', marginTop: 10 },
-  cards: { gap: 20, paddingBottom: 70 },
-  card: { borderRadius: 30, borderWidth: 1, borderColor: 'rgba(212,175,55,0.16)', backgroundColor: 'rgba(255,255,255,0.055)', overflow: 'hidden' },
-  cardImg: { height: 230 },
-  compactImg: { height: 180 },
-  cardImgRadius: { borderTopLeftRadius: 30, borderTopRightRadius: 30 },
-  heart: { position: 'absolute', top: 14, left: 14, width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(0,0,0,0.62)', alignItems: 'center', justifyContent: 'center' },
-  rating: { position: 'absolute', top: 14, right: 14, borderRadius: 99, backgroundColor: 'rgba(0,0,0,0.62)', paddingHorizontal: 10, paddingVertical: 6 },
-  ratingText: { color: '#fff', fontSize: 12, fontWeight: '700' },
-  cardBody: { padding: 18 },
-  cardTitle: { color: '#fff', fontSize: 24, fontWeight: '800' },
-  cardSub: { color: 'rgba(255,255,255,0.58)', fontSize: 13, lineHeight: 20, marginTop: 6 },
-  hint: { color: '#d4af37', fontSize: 12, fontWeight: '800', marginTop: 10 },
-  panel: { borderRadius: 30, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', padding: 22 },
-  panelTitle: { color: '#fff', fontSize: 28, fontWeight: '800', marginTop: 16 },
-  panelText: { color: 'rgba(255,255,255,0.62)', fontSize: 14, lineHeight: 22, marginTop: 10, marginBottom: 10 },
-  sessionBox: { marginTop: 12, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(212,175,55,0.16)', backgroundColor: 'rgba(212,175,55,0.07)', padding: 14 },
-  logoutButton: { marginTop: 12, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', paddingVertical: 11, alignItems: 'center' },
-  logoutText: { color: '#fff', fontWeight: '900' },
-  saved: { marginTop: 12, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.06)', padding: 14 },
-  savedOpen: { borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(212,175,55,0.08)' },
-  savedHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  savedTitle: { color: '#fff', fontWeight: '800' },
-  savedType: { color: '#d4af37', fontSize: 11, marginTop: 4, textTransform: 'uppercase', fontWeight: '900' },
-  savedMeta: { color: 'rgba(255,255,255,0.50)', fontSize: 11, lineHeight: 17, marginTop: 6 },
-  itineraryDetailBox: { marginTop: 12, gap: 10 },
-  savedDayCard: { borderRadius: 16, backgroundColor: 'rgba(0,0,0,0.20)', padding: 12 },
-  savedDayKicker: { color: '#d4af37', fontSize: 10, letterSpacing: 1.5, textTransform: 'uppercase', fontWeight: '900' },
-  savedDayTitle: { color: '#fff', fontSize: 14, fontWeight: '900', marginTop: 5 },
-  savedDayText: { color: 'rgba(255,255,255,0.56)', fontSize: 11, lineHeight: 17, marginTop: 4 },
-  savedDayGold: { color: '#d4af37', fontSize: 11, lineHeight: 17, marginTop: 4, fontWeight: '800' },
-  savedDisclaimer: { color: 'rgba(255,255,255,0.45)', fontSize: 10, lineHeight: 15, marginTop: 4 },
-  savedGroup: { marginTop: 18 },
-  savedGroupTitle: { color: '#fff', fontSize: 15, fontWeight: '900', marginTop: 16, marginBottom: 8 },
-  emptySaved: { color: 'rgba(255,255,255,0.46)', fontSize: 13, lineHeight: 20, marginTop: 14 },
-  summaryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 },
-  summaryPill: { borderRadius: 16, borderWidth: 1, borderColor: 'rgba(212,175,55,0.16)', backgroundColor: 'rgba(255,255,255,0.045)', paddingHorizontal: 13, paddingVertical: 10, minWidth: 76 },
-  summaryPillValue: { color: '#fff', fontSize: 18, fontWeight: '900' },
-  summaryPillLabel: { color: '#d4af37', fontSize: 10, textTransform: 'uppercase', marginTop: 2, fontWeight: '900' },
-  languageMiniGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  languageMini: { borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', paddingHorizontal: 12, paddingVertical: 8 },
-  languageMiniActive: { backgroundColor: '#d4af37', borderColor: '#d4af37' },
-  languageMiniText: { color: 'rgba(255,255,255,0.7)', fontSize: 11, fontWeight: '800' },
-  languageMiniTextActive: { color: '#080705' },
-  tab: { position: 'absolute', left: 18, right: 18, bottom: 22, height: 74, borderRadius: 28, borderWidth: 1, borderColor: 'rgba(212,175,55,0.16)', backgroundColor: 'rgba(14,11,7,0.96)', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 5 },
-  tabItem: { alignItems: 'center', gap: 4, flex: 1 },
-  tabText: { color: 'rgba(255,255,255,0.35)', fontSize: 10, fontWeight: '800' },
-  tabActive: { color: '#d4af37' },
-  bottomSafeSpacer: { height: 20 },
+  safe: { flex: 1, backgroundColor: '#000' }, app: { flex: 1, backgroundColor: '#080705' }, scrollArea: { flex: 1, marginBottom: 118 }, content: { padding: 22, paddingBottom: 70 }, header: { flexDirection: 'row', gap: 12 }, kicker: { color: '#d4af37', fontSize: 11, textTransform: 'uppercase', letterSpacing: 3, marginTop: 16 }, title: { color: '#fff', fontSize: 34, lineHeight: 40, fontWeight: '900', marginTop: 12, marginBottom: 22 }, logo: { fontSize: 24, marginTop: 18 }, hero: { height: 330, borderRadius: 34, overflow: 'hidden', marginBottom: 18 }, heroImg: { borderRadius: 34 }, dark: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.28)' }, heroText: { flex: 1, justifyContent: 'flex-end', padding: 22 }, goldSmall: { color: '#d4af37', fontSize: 12, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 2 }, heroTitle: { color: '#fff', fontSize: 32, lineHeight: 36, fontWeight: '900', marginTop: 8 }, goldBtn: { marginTop: 18, borderRadius: 18, backgroundColor: '#d4af37', paddingVertical: 14, alignItems: 'center' }, goldBtnText: { color: '#0b0905', fontWeight: '900' }, grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 }, tileWrap: { width: '48%' }, tile: { minHeight: 128, borderRadius: 26, borderWidth: 1, borderColor: 'rgba(212,175,55,0.20)', backgroundColor: 'rgba(255,255,255,0.060)', padding: 16, justifyContent: 'space-between' }, tileText: { color: '#fff', fontSize: 14, lineHeight: 18, fontWeight: '900' }, sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 24, marginBottom: 12 }, sectionTitle: { color: '#fff', fontSize: 22, fontWeight: '900' }, sectionAction: { color: '#d4af37', fontSize: 12, fontWeight: '900' }, recommendCard: { borderRadius: 28, borderWidth: 1, borderColor: 'rgba(212,175,55,0.20)', backgroundColor: 'rgba(212,175,55,0.08)', padding: 18 }, recommendKicker: { color: '#d4af37', fontSize: 11, letterSpacing: 2, textTransform: 'uppercase', fontWeight: '900' }, recommendTitle: { color: '#fff', fontSize: 23, fontWeight: '900', marginTop: 8 }, recommendText: { color: 'rgba(255,255,255,0.62)', fontSize: 13, lineHeight: 20, marginTop: 6 }, recommendGold: { color: '#d4af37', fontSize: 12, fontWeight: '900', marginTop: 10 }, cards: { gap: 20, paddingBottom: 70 }, card: { borderRadius: 30, borderWidth: 1, borderColor: 'rgba(212,175,55,0.16)', backgroundColor: 'rgba(255,255,255,0.055)', overflow: 'hidden' }, cardImg: { height: 230 }, compactImg: { height: 180 }, cardImgRadius: { borderTopLeftRadius: 30, borderTopRightRadius: 30 }, heart: { position: 'absolute', top: 14, left: 14, width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(0,0,0,0.62)', alignItems: 'center', justifyContent: 'center' }, rating: { position: 'absolute', top: 14, right: 14, borderRadius: 99, backgroundColor: 'rgba(0,0,0,0.62)', paddingHorizontal: 10, paddingVertical: 6 }, ratingText: { color: '#fff', fontSize: 12, fontWeight: '700' }, cardBody: { padding: 18 }, cardTitle: { color: '#fff', fontSize: 24, fontWeight: '800' }, cardSub: { color: 'rgba(255,255,255,0.58)', fontSize: 13, lineHeight: 20, marginTop: 6 }, hint: { color: '#d4af37', fontSize: 12, fontWeight: '800', marginTop: 10 }, panel: { borderRadius: 30, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', padding: 22 }, panelTitle: { color: '#fff', fontSize: 28, fontWeight: '800', marginTop: 16 }, panelText: { color: 'rgba(255,255,255,0.62)', fontSize: 14, lineHeight: 22, marginTop: 10, marginBottom: 10 }, sessionBox: { marginTop: 12, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(212,175,55,0.16)', backgroundColor: 'rgba(212,175,55,0.07)', padding: 14 }, logoutButton: { marginTop: 12, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', paddingVertical: 11, alignItems: 'center' }, logoutText: { color: '#fff', fontWeight: '900' }, saved: { marginTop: 12, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.06)', padding: 14 }, savedOpen: { borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(212,175,55,0.08)' }, savedHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 10 }, savedTitle: { color: '#fff', fontWeight: '800' }, savedType: { color: '#d4af37', fontSize: 11, marginTop: 4, textTransform: 'uppercase', fontWeight: '900' }, savedMeta: { color: 'rgba(255,255,255,0.50)', fontSize: 11, lineHeight: 17, marginTop: 6 }, itineraryDetailBox: { marginTop: 12, gap: 10 }, savedDayCard: { borderRadius: 16, backgroundColor: 'rgba(0,0,0,0.20)', padding: 12 }, savedDayKicker: { color: '#d4af37', fontSize: 10, letterSpacing: 1.5, textTransform: 'uppercase', fontWeight: '900' }, savedDayTitle: { color: '#fff', fontSize: 14, fontWeight: '900', marginTop: 5 }, savedDayText: { color: 'rgba(255,255,255,0.56)', fontSize: 11, lineHeight: 17, marginTop: 4 }, savedDayGold: { color: '#d4af37', fontSize: 11, lineHeight: 17, marginTop: 4, fontWeight: '800' }, savedDisclaimer: { color: 'rgba(255,255,255,0.45)', fontSize: 10, lineHeight: 15, marginTop: 4 }, savedGroup: { marginTop: 18 }, savedGroupTitle: { color: '#fff', fontSize: 15, fontWeight: '900', marginTop: 16, marginBottom: 8 }, emptySaved: { color: 'rgba(255,255,255,0.46)', fontSize: 13, lineHeight: 20, marginTop: 14 }, summaryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 }, summaryPill: { borderRadius: 16, borderWidth: 1, borderColor: 'rgba(212,175,55,0.16)', backgroundColor: 'rgba(255,255,255,0.045)', paddingHorizontal: 13, paddingVertical: 10, minWidth: 76 }, summaryPillValue: { color: '#fff', fontSize: 18, fontWeight: '900' }, summaryPillLabel: { color: '#d4af37', fontSize: 10, textTransform: 'uppercase', marginTop: 2, fontWeight: '900' }, languageMiniGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, languageMini: { borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', paddingHorizontal: 12, paddingVertical: 8 }, languageMiniActive: { backgroundColor: '#d4af37', borderColor: '#d4af37' }, languageMiniText: { color: 'rgba(255,255,255,0.7)', fontSize: 11, fontWeight: '800' }, languageMiniTextActive: { color: '#080705' }, tab: { position: 'absolute', left: 18, right: 18, bottom: 22, height: 74, borderRadius: 28, borderWidth: 1, borderColor: 'rgba(212,175,55,0.16)', backgroundColor: 'rgba(14,11,7,0.96)', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 5 }, tabItem: { alignItems: 'center', gap: 4, flex: 1 }, tabText: { color: 'rgba(255,255,255,0.35)', fontSize: 10, fontWeight: '800' }, tabActive: { color: '#d4af37' }, bottomSafeSpacer: { height: 20 },
 });
