@@ -95,6 +95,21 @@ export const poiImageRegistry: Record<string, PoiImageAsset[]> = {
     { key: 'colombo-lotus-tower-night', label: 'Lotus Tower night lights', source: 'assets/pois/colombo-lotus-tower/night.png' },
     { key: 'colombo-lotus-tower-viewdeck', label: 'Lotus Tower observation deck view', source: 'assets/pois/colombo-lotus-tower/viewdeck.png' },
   ],
+  'pettah-market': [
+    { key: 'pettah-market-streets', label: 'Pettah Market colorful street scene', source: 'assets/pois/pettah-market/streets.png' },
+    { key: 'pettah-market-spices', label: 'Pettah Market spices and textiles', source: 'assets/pois/pettah-market/spices.png' },
+    { key: 'pettah-market-evening', label: 'Pettah Market evening shopping', source: 'assets/pois/pettah-market/evening.png' },
+  ],
+  'negombo-beach': [
+    { key: 'negombo-beach-lagoon', label: 'Negombo beach and lagoon', source: 'assets/pois/negombo-beach/lagoon.png' },
+    { key: 'negombo-beach-fishing-boats', label: 'Negombo fishing boats on shore', source: 'assets/pois/negombo-beach/fishing-boats.png' },
+    { key: 'negombo-beach-sunset', label: 'Negombo beach sunset', source: 'assets/pois/negombo-beach/sunset.png' },
+  ],
+  'wilpattu-park': [
+    { key: 'wilpattu-park-lakes', label: 'Wilpattu villu lakes landscape', source: 'assets/pois/wilpattu-park/lakes.png' },
+    { key: 'wilpattu-park-leopard', label: 'Wilpattu leopard safari', source: 'assets/pois/wilpattu-park/leopard.png' },
+    { key: 'wilpattu-park-jeep', label: 'Wilpattu national park jeep trail', source: 'assets/pois/wilpattu-park/jeep.png' },
+  ],
 };
 
 export function getPoiImages(poiId: string) {
