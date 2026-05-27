@@ -65,6 +65,21 @@ export const poiImageRegistry: Record<string, PoiImageAsset[]> = {
     { key: 'little-adams-peak-trail', label: 'Little Adams Peak tea estate trail', source: 'assets/pois/little-adams-peak/trail.png' },
     { key: 'little-adams-peak-view', label: 'Little Adams Peak mountain panorama', source: 'assets/pois/little-adams-peak/view.png' },
   ],
+  'ravana-falls': [
+    { key: 'ravana-falls-cascade', label: 'Ravana Falls main cascade', source: 'assets/pois/ravana-falls/cascade.png' },
+    { key: 'ravana-falls-forest', label: 'Ravana Falls tropical forest view', source: 'assets/pois/ravana-falls/forest.png' },
+    { key: 'ravana-falls-pool', label: 'Ravana Falls lower rock pool', source: 'assets/pois/ravana-falls/pool.png' },
+  ],
+  'nuwara-eliya-lake': [
+    { key: 'nuwara-eliya-lake-gregory', label: 'Gregory Lake scenic waterfront', source: 'assets/pois/nuwara-eliya-lake/gregory.png' },
+    { key: 'nuwara-eliya-lake-boats', label: 'Gregory Lake boat rides', source: 'assets/pois/nuwara-eliya-lake/boats.png' },
+    { key: 'nuwara-eliya-lake-hills', label: 'Gregory Lake misty hill view', source: 'assets/pois/nuwara-eliya-lake/hills.png' },
+  ],
+  'horton-plains': [
+    { key: 'horton-plains-worlds-end', label: 'Horton Plains Worlds End viewpoint', source: 'assets/pois/horton-plains/worlds-end.png' },
+    { key: 'horton-plains-grassland', label: 'Horton Plains highland grassland', source: 'assets/pois/horton-plains/grassland.png' },
+    { key: 'horton-plains-bakers-falls', label: 'Horton Plains Bakers Falls', source: 'assets/pois/horton-plains/bakers-falls.png' },
+  ],
 };
 
 export function getPoiImages(poiId: string) {
