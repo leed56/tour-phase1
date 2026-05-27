@@ -50,6 +50,21 @@ export const poiImageRegistry: Record<string, PoiImageAsset[]> = {
     { key: 'hikkaduwa-beach-surf', label: 'Hikkaduwa surf beach', source: 'assets/pois/hikkaduwa-beach/surf.png' },
     { key: 'hikkaduwa-beach-turtle', label: 'Hikkaduwa turtle beach', source: 'assets/pois/hikkaduwa-beach/turtle.png' },
   ],
+  'yala-national-park': [
+    { key: 'yala-national-park-leopard', label: 'Yala leopard safari scene', source: 'assets/pois/yala-national-park/leopard.png' },
+    { key: 'yala-national-park-elephants', label: 'Yala elephants near waterhole', source: 'assets/pois/yala-national-park/elephants.png' },
+    { key: 'yala-national-park-safari', label: 'Yala luxury jeep safari trail', source: 'assets/pois/yala-national-park/safari.png' },
+  ],
+  'ella-nine-arch': [
+    { key: 'ella-nine-arch-train', label: 'Nine Arch Bridge with blue train', source: 'assets/pois/ella-nine-arch/train.png' },
+    { key: 'ella-nine-arch-forest', label: 'Nine Arch Bridge forest view', source: 'assets/pois/ella-nine-arch/forest.png' },
+    { key: 'ella-nine-arch-walkway', label: 'Nine Arch Bridge stone arches walkway', source: 'assets/pois/ella-nine-arch/walkway.png' },
+  ],
+  'little-adams-peak': [
+    { key: 'little-adams-peak-sunrise', label: 'Little Adams Peak sunrise ridge', source: 'assets/pois/little-adams-peak/sunrise.png' },
+    { key: 'little-adams-peak-trail', label: 'Little Adams Peak tea estate trail', source: 'assets/pois/little-adams-peak/trail.png' },
+    { key: 'little-adams-peak-view', label: 'Little Adams Peak mountain panorama', source: 'assets/pois/little-adams-peak/view.png' },
+  ],
 };
 
 export function getPoiImages(poiId: string) {
