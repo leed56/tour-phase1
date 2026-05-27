@@ -155,6 +155,21 @@ export const poiImageRegistry: Record<string, PoiImageAsset[]> = {
     { key: 'pasikuda-beach-resort-coast', label: 'Pasikuda resort coastline', source: 'assets/pois/pasikuda-beach/resort-coast.png' },
     { key: 'pasikuda-beach-sunrise', label: 'Pasikuda sunrise beach', source: 'assets/pois/pasikuda-beach/sunrise.png' },
   ],
+  'jaffna-fort': [
+    { key: 'jaffna-fort-ramparts', label: 'Jaffna Fort historic ramparts', source: 'assets/pois/jaffna-fort/ramparts.png' },
+    { key: 'jaffna-fort-gateway', label: 'Jaffna Fort stone gateway', source: 'assets/pois/jaffna-fort/gateway.png' },
+    { key: 'jaffna-fort-sunset', label: 'Jaffna Fort sunset view', source: 'assets/pois/jaffna-fort/sunset.png' },
+  ],
+  'nallur-temple': [
+    { key: 'nallur-temple-gopuram', label: 'Nallur Kandaswamy Temple golden gopuram', source: 'assets/pois/nallur-temple/gopuram.png' },
+    { key: 'nallur-temple-courtyard', label: 'Nallur temple courtyard', source: 'assets/pois/nallur-temple/courtyard.png' },
+    { key: 'nallur-temple-festival', label: 'Nallur temple festival atmosphere', source: 'assets/pois/nallur-temple/festival.png' },
+  ],
+  'delft-island': [
+    { key: 'delft-island-baobab', label: 'Delft Island ancient baobab tree', source: 'assets/pois/delft-island/baobab.png' },
+    { key: 'delft-island-wild-horses', label: 'Delft Island wild horses', source: 'assets/pois/delft-island/wild-horses.png' },
+    { key: 'delft-island-coral-walls', label: 'Delft Island coral stone walls', source: 'assets/pois/delft-island/coral-walls.png' },
+  ],
 };
 
 export function getPoiImages(poiId: string) {
