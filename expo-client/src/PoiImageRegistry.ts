@@ -170,6 +170,21 @@ export const poiImageRegistry: Record<string, PoiImageAsset[]> = {
     { key: 'delft-island-wild-horses', label: 'Delft Island wild horses', source: 'assets/pois/delft-island/wild-horses.png' },
     { key: 'delft-island-coral-walls', label: 'Delft Island coral stone walls', source: 'assets/pois/delft-island/coral-walls.png' },
   ],
+  'mannar-island': [
+    { key: 'mannar-island-baobab-tree', label: 'Mannar ancient baobab tree', source: 'assets/pois/mannar-island/baobab-tree.png' },
+    { key: 'mannar-island-adams-bridge', label: 'Mannar Adam Bridge sandbanks', source: 'assets/pois/mannar-island/adams-bridge.png' },
+    { key: 'mannar-island-coastal-road', label: 'Mannar coastal road and lagoons', source: 'assets/pois/mannar-island/coastal-road.png' },
+  ],
+  'kalpitiya': [
+    { key: 'kalpitiya-lagoon-kitesurfing', label: 'Kalpitiya Lagoon kitesurfing', source: 'assets/pois/kalpitiya/kitesurfing.png' },
+    { key: 'kalpitiya-lagoon-dolphins', label: 'Kalpitiya dolphin watching', source: 'assets/pois/kalpitiya/dolphins.png' },
+    { key: 'kalpitiya-lagoon-sandbar', label: 'Kalpitiya lagoon sandbar', source: 'assets/pois/kalpitiya/sandbar.png' },
+  ],
+  'knuckles-range': [
+    { key: 'knuckles-range-mountain-ridges', label: 'Knuckles mountain ridges', source: 'assets/pois/knuckles-range/mountain-ridges.png' },
+    { key: 'knuckles-range-hiking-trail', label: 'Knuckles hiking trail', source: 'assets/pois/knuckles-range/hiking-trail.png' },
+    { key: 'knuckles-range-mist-forest', label: 'Knuckles mist forest', source: 'assets/pois/knuckles-range/mist-forest.png' },
+  ],
 };
 
 export function getPoiImages(poiId: string) {
