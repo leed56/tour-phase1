@@ -125,6 +125,21 @@ export const poiImageRegistry: Record<string, PoiImageAsset[]> = {
     { key: 'polonnaruwa-ruins-royal-palace', label: 'Polonnaruwa royal palace ruins', source: 'assets/pois/polonnaruwa-ruins/royal-palace.png' },
     { key: 'polonnaruwa-ruins-vatadage', label: 'Polonnaruwa Vatadage circular relic house', source: 'assets/pois/polonnaruwa-ruins/vatadage.png' },
   ],
+  'minneriya-park': [
+    { key: 'minneriya-park-elephant-gathering', label: 'Minneriya elephant gathering', source: 'assets/pois/minneriya-park/elephant-gathering.png' },
+    { key: 'minneriya-park-lake', label: 'Minneriya lake and grassland', source: 'assets/pois/minneriya-park/lake.png' },
+    { key: 'minneriya-park-safari', label: 'Minneriya jeep safari trail', source: 'assets/pois/minneriya-park/safari.png' },
+  ],
+  'trincomalee-beach': [
+    { key: 'trincomalee-beach-ocean', label: 'Trincomalee turquoise ocean beach', source: 'assets/pois/trincomalee-beach/ocean.png' },
+    { key: 'trincomalee-beach-koneswaram', label: 'Trincomalee coast near Koneswaram', source: 'assets/pois/trincomalee-beach/koneswaram.png' },
+    { key: 'trincomalee-beach-harbour', label: 'Trincomalee harbour coastline', source: 'assets/pois/trincomalee-beach/harbour.png' },
+  ],
+  'nilaveli-beach': [
+    { key: 'nilaveli-beach-white-sand', label: 'Nilaveli white sand beach', source: 'assets/pois/nilaveli-beach/white-sand.png' },
+    { key: 'nilaveli-beach-clear-water', label: 'Nilaveli clear blue water', source: 'assets/pois/nilaveli-beach/clear-water.png' },
+    { key: 'nilaveli-beach-sunrise', label: 'Nilaveli beach sunrise', source: 'assets/pois/nilaveli-beach/sunrise.png' },
+  ],
 };
 
 export function getPoiImages(poiId: string) {
