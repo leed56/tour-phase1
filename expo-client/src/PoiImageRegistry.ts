@@ -110,6 +110,21 @@ export const poiImageRegistry: Record<string, PoiImageAsset[]> = {
     { key: 'wilpattu-park-leopard', label: 'Wilpattu leopard safari', source: 'assets/pois/wilpattu-park/leopard.png' },
     { key: 'wilpattu-park-jeep', label: 'Wilpattu national park jeep trail', source: 'assets/pois/wilpattu-park/jeep.png' },
   ],
+  'anuradhapura-sacred-city': [
+    { key: 'anuradhapura-sacred-city-ruwanwelisaya', label: 'Anuradhapura Ruwanwelisaya stupa', source: 'assets/pois/anuradhapura-sacred-city/ruwanwelisaya.png' },
+    { key: 'anuradhapura-sacred-city-bo-tree', label: 'Anuradhapura sacred Bodhi tree', source: 'assets/pois/anuradhapura-sacred-city/bo-tree.png' },
+    { key: 'anuradhapura-sacred-city-moonstone', label: 'Anuradhapura ancient moonstone detail', source: 'assets/pois/anuradhapura-sacred-city/moonstone.png' },
+  ],
+  'mihintale': [
+    { key: 'mihintale-stairs', label: 'Mihintale ancient stone stairway', source: 'assets/pois/mihintale/stairs.png' },
+    { key: 'mihintale-stupa', label: 'Mihintale white stupa viewpoint', source: 'assets/pois/mihintale/stupa.png' },
+    { key: 'mihintale-sunset', label: 'Mihintale sunset panorama', source: 'assets/pois/mihintale/sunset.png' },
+  ],
+  'polonnaruwa-ruins': [
+    { key: 'polonnaruwa-ruins-gal-vihara', label: 'Polonnaruwa Gal Vihara Buddha statues', source: 'assets/pois/polonnaruwa-ruins/gal-vihara.png' },
+    { key: 'polonnaruwa-ruins-royal-palace', label: 'Polonnaruwa royal palace ruins', source: 'assets/pois/polonnaruwa-ruins/royal-palace.png' },
+    { key: 'polonnaruwa-ruins-vatadage', label: 'Polonnaruwa Vatadage circular relic house', source: 'assets/pois/polonnaruwa-ruins/vatadage.png' },
+  ],
 };
 
 export function getPoiImages(poiId: string) {
