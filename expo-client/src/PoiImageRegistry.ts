@@ -35,6 +35,21 @@ export const poiImageRegistry: Record<string, PoiImageAsset[]> = {
     { key: 'galle-fort-streets', label: 'Galle Fort colonial streets', source: 'assets/pois/galle-fort/streets.png' },
     { key: 'galle-fort-sunset', label: 'Galle Fort wall sunset', source: 'assets/pois/galle-fort/sunset.png' },
   ],
+  'mirissa-beach': [
+    { key: 'mirissa-beach-coconut-hill', label: 'Mirissa Coconut Tree Hill viewpoint', source: 'assets/pois/mirissa-beach/coconut-hill.png' },
+    { key: 'mirissa-beach-bay', label: 'Mirissa turquoise beach bay', source: 'assets/pois/mirissa-beach/bay.png' },
+    { key: 'mirissa-beach-sunset', label: 'Mirissa beach sunset', source: 'assets/pois/mirissa-beach/sunset.png' },
+  ],
+  'unawatuna-beach': [
+    { key: 'unawatuna-beach-golden-sand', label: 'Unawatuna golden sand beach', source: 'assets/pois/unawatuna-beach/golden-sand.png' },
+    { key: 'unawatuna-beach-jungle-beach', label: 'Unawatuna Jungle Beach cove', source: 'assets/pois/unawatuna-beach/jungle-beach.png' },
+    { key: 'unawatuna-beach-palm-shore', label: 'Unawatuna palm shore', source: 'assets/pois/unawatuna-beach/palm-shore.png' },
+  ],
+  'hikkaduwa-beach': [
+    { key: 'hikkaduwa-beach-coral', label: 'Hikkaduwa coral reef water', source: 'assets/pois/hikkaduwa-beach/coral.png' },
+    { key: 'hikkaduwa-beach-surf', label: 'Hikkaduwa surf beach', source: 'assets/pois/hikkaduwa-beach/surf.png' },
+    { key: 'hikkaduwa-beach-turtle', label: 'Hikkaduwa turtle beach', source: 'assets/pois/hikkaduwa-beach/turtle.png' },
+  ],
 };
 
 export function getPoiImages(poiId: string) {
