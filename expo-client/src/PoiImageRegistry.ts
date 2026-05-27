@@ -140,6 +140,21 @@ export const poiImageRegistry: Record<string, PoiImageAsset[]> = {
     { key: 'nilaveli-beach-clear-water', label: 'Nilaveli clear blue water', source: 'assets/pois/nilaveli-beach/clear-water.png' },
     { key: 'nilaveli-beach-sunrise', label: 'Nilaveli beach sunrise', source: 'assets/pois/nilaveli-beach/sunrise.png' },
   ],
+  'pigeon-island': [
+    { key: 'pigeon-island-coral-reef', label: 'Pigeon Island coral reef snorkeling', source: 'assets/pois/pigeon-island/coral-reef.png' },
+    { key: 'pigeon-island-tropical-beach', label: 'Pigeon Island tropical beach', source: 'assets/pois/pigeon-island/tropical-beach.png' },
+    { key: 'pigeon-island-clear-water', label: 'Pigeon Island clear blue water', source: 'assets/pois/pigeon-island/clear-water.png' },
+  ],
+  'arugam-bay': [
+    { key: 'arugam-bay-surf', label: 'Arugam Bay surf point', source: 'assets/pois/arugam-bay/surf.png' },
+    { key: 'arugam-bay-beach', label: 'Arugam Bay golden beach', source: 'assets/pois/arugam-bay/beach.png' },
+    { key: 'arugam-bay-sunset', label: 'Arugam Bay sunset coast', source: 'assets/pois/arugam-bay/sunset.png' },
+  ],
+  'pasikuda-beach': [
+    { key: 'pasikuda-beach-shallow-bay', label: 'Pasikuda shallow turquoise bay', source: 'assets/pois/pasikuda-beach/shallow-bay.png' },
+    { key: 'pasikuda-beach-resort-coast', label: 'Pasikuda resort coastline', source: 'assets/pois/pasikuda-beach/resort-coast.png' },
+    { key: 'pasikuda-beach-sunrise', label: 'Pasikuda sunrise beach', source: 'assets/pois/pasikuda-beach/sunrise.png' },
+  ],
 };
 
 export function getPoiImages(poiId: string) {
