@@ -80,6 +80,21 @@ export const poiImageRegistry: Record<string, PoiImageAsset[]> = {
     { key: 'horton-plains-grassland', label: 'Horton Plains highland grassland', source: 'assets/pois/horton-plains/grassland.png' },
     { key: 'horton-plains-bakers-falls', label: 'Horton Plains Bakers Falls', source: 'assets/pois/horton-plains/bakers-falls.png' },
   ],
+  'adams-peak': [
+    { key: 'adams-peak-stairway', label: 'Adams Peak sacred stairway lights', source: 'assets/pois/adams-peak/stairway.png' },
+    { key: 'adams-peak-sunrise', label: 'Adams Peak summit sunrise', source: 'assets/pois/adams-peak/sunrise.png' },
+    { key: 'adams-peak-pilgrimage', label: 'Adams Peak pilgrimage trail', source: 'assets/pois/adams-peak/pilgrimage.png' },
+  ],
+  'colombo-galle-face': [
+    { key: 'colombo-galle-face-ocean', label: 'Galle Face Green ocean promenade', source: 'assets/pois/colombo-galle-face/ocean.png' },
+    { key: 'colombo-galle-face-sunset', label: 'Galle Face Green sunset skyline', source: 'assets/pois/colombo-galle-face/sunset.png' },
+    { key: 'colombo-galle-face-street-food', label: 'Galle Face Green street food evening', source: 'assets/pois/colombo-galle-face/street-food.png' },
+  ],
+  'colombo-lotus-tower': [
+    { key: 'colombo-lotus-tower-skyline', label: 'Lotus Tower Colombo skyline', source: 'assets/pois/colombo-lotus-tower/skyline.png' },
+    { key: 'colombo-lotus-tower-night', label: 'Lotus Tower night lights', source: 'assets/pois/colombo-lotus-tower/night.png' },
+    { key: 'colombo-lotus-tower-viewdeck', label: 'Lotus Tower observation deck view', source: 'assets/pois/colombo-lotus-tower/viewdeck.png' },
+  ],
 };
 
 export function getPoiImages(poiId: string) {
