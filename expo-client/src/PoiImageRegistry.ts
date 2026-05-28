@@ -1,10 +1,16 @@
+import { poiImageRegistryBatch37 } from './PoiImageRegistryBatch37';
+import { poiImageRegistryBatch40 } from './PoiImageRegistryBatch40';
+import { poiImageRegistryBatch43 } from './PoiImageRegistryBatch43';
+import { poiImageRegistryBatch46 } from './PoiImageRegistryBatch46';
+import { poiImageRegistryBatch49 } from './PoiImageRegistryBatch49';
+
 export type PoiImageAsset = {
   key: string;
   label: string;
   source: string;
 };
 
-export const poiImageRegistry: Record<string, PoiImageAsset[]> = {
+export const basePoiImageRegistry: Record<string, PoiImageAsset[]> = {
   'sigiriya-rock': [
     { key: 'sigiriya-rock-hero', label: 'Sigiriya Lion Rock golden hour hero', source: 'assets/pois/sigiriya-rock/hero.png' },
     { key: 'sigiriya-rock-gardens', label: 'Sigiriya royal gardens and forest view', source: 'assets/pois/sigiriya-rock/gardens.png' },
@@ -187,10 +193,27 @@ export const poiImageRegistry: Record<string, PoiImageAsset[]> = {
   ],
 };
 
+export const poiImageRegistry: Record<string, PoiImageAsset[]> = {
+  ...basePoiImageRegistry,
+  ...poiImageRegistryBatch37,
+  ...poiImageRegistryBatch40,
+  ...poiImageRegistryBatch43,
+  ...poiImageRegistryBatch46,
+  ...poiImageRegistryBatch49,
+};
+
 export function getPoiImages(poiId: string) {
   return poiImageRegistry[poiId] || [];
 }
 
 export function getPoiCoverImage(poiId: string) {
   return getPoiImages(poiId)[0];
+}
+
+export function getPoiImageCount() {
+  return Object.values(poiImageRegistry).reduce((total, images) => total + images.length, 0);
+}
+
+export function getPoiRegistryCount() {
+  return Object.keys(poiImageRegistry).length;
 }
