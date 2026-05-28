@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { Image, ImageBackground, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { saveBookingRequest } from './BookingStorage';
-import { canUsePremiumHotelAi, findCheapestHotelsNearPoi } from './PoiHotelVehicleData';
+import { canUsePremiumHotelAi, findCheapestHotelsNearPoi, vehicles } from './PoiHotelVehicleData';
 import { getPoiImages } from './PoiImageRegistry';
 
 type Screen = 'home' | 'destinations' | 'hotels' | 'packages' | 'vehicles' | 'pois' | 'itinerary' | 'feed' | 'map' | 'ai' | 'profile';
@@ -21,18 +21,36 @@ const img = {
   package: require('../assets/home/ai-itinerary.png'),
 };
 
-const DATA: Item[] = [
+const destinationItems: Item[] = [
   { id: 'sigiriya', poiId: 'sigiriya-rock', cat: 'destinations', title: 'Sigiriya Rock Fortress', sub: 'Sigiriya, Central Province', rating: '4.9', image: img.hero, desc: 'Ancient royal fortress with gardens, viewpoints and UNESCO heritage value.', tags: ['UNESCO', 'Royal Palace', 'Panoramic Views', 'Private Guide'] },
   { id: 'mirissa', poiId: 'mirissa-beach', cat: 'destinations', title: 'Mirissa Beach', sub: 'Southern Province', rating: '4.8', image: img.beach, desc: 'Premium beach escape with palm-lined bays, turquoise water and sunset dining.', tags: ['Beach', 'Whale Watching', 'Sunset', 'Villas'] },
   { id: 'galle', poiId: 'galle-fort', cat: 'destinations', title: 'Galle Fort', sub: 'Southern Province', rating: '4.7', image: img.galle, desc: 'Colonial coastal city with lighthouse views, boutique stays and ocean walks.', tags: ['Fort', 'Lighthouse', 'Dining', 'Culture'] },
   { id: 'ella', poiId: 'ella-nine-arch', cat: 'destinations', title: 'Ella', sub: 'Uva Province', rating: '4.7', image: img.ella, desc: 'Tea country hills, train views, waterfalls and cool-climate boutique stays.', tags: ['Tea Hills', 'Train', 'Mountains', 'Nature'] },
+];
+
+const hotelItems: Item[] = [
   { id: 'kandalama', cat: 'hotels', title: 'Heritance Kandalama', sub: 'Dambulla', price: 'LKR 45,000 / night', rating: '4.8', image: img.hero, desc: 'Nature-integrated luxury hotel close to Sigiriya and Dambulla.', tags: ['Lake View', 'Infinity Pool', 'Fine Dining', 'Near Sigiriya'] },
   { id: 'shangri-la', cat: 'hotels', title: 'Shangri-La Colombo', sub: 'Colombo', price: 'LKR 85,000 / night', rating: '4.9', image: img.galle, desc: 'Oceanfront city luxury with premium rooms, dining and spa experiences.', tags: ['Ocean View', 'Pool', 'Spa', 'Gym'] },
+];
+
+const packageItems: Item[] = [
   { id: 'six-days', cat: 'packages', title: '6D Best of Sri Lanka', sub: '6 Days / 5 Nights', price: 'LKR 125,000 / person', rating: '4.9', image: img.package, desc: 'Curated cultural triangle, hill country and beach route with private vehicle.', tags: ['Hotels', 'Breakfast', 'Private Vehicle', 'Activities'] },
   { id: 'beach-escape', cat: 'packages', title: '4D Beach Escape', sub: '4 Days / 3 Nights', price: 'LKR 95,000 / person', rating: '4.8', image: img.beach, desc: 'Short premium south-coast escape with boutique stay and private transfers.', tags: ['Beach Resort', 'Transfers', 'Sunset Cruise', 'Seafood'] },
-  { id: 'land-cruiser', cat: 'vehicles', title: 'Toyota Land Cruiser', sub: 'SUV · 7 Seats', price: 'LKR 40,000 / day', rating: '4.9', image: img.car, desc: 'Powerful luxury SUV for city, coast and hill-country travel.', tags: ['AC', 'Diesel', 'Automatic', 'Insurance'] },
-  { id: 'hiace', cat: 'vehicles', title: 'Toyota Hiace', sub: 'Van · 12 Seats', price: 'LKR 25,000 / day', rating: '4.8', image: img.car, desc: 'Comfortable premium van for families and small groups.', tags: ['Driver', 'AC', 'Large Luggage', 'Family'] },
 ];
+
+const vehicleItems: Item[] = vehicles.map((vehicle, index) => ({
+  id: vehicle.id,
+  cat: 'vehicles',
+  title: vehicle.name,
+  sub: `${vehicle.type.toUpperCase()} · ${vehicle.seats} seats`,
+  price: `LKR ${vehicle.pricePerDayLkr.toLocaleString()} / day`,
+  rating: (4.5 + ((index % 5) * 0.1)).toFixed(1),
+  image: img.car,
+  desc: `Premium ${vehicle.type} rental for Sri Lanka airport transfers, city rides, hill-country trips, and custom tours.`,
+  tags: vehicle.features,
+}));
+
+const DATA: Item[] = [...destinationItems, ...hotelItems, ...packageItems, ...vehicleItems];
 
 export function PremiumFlow({ screen, setScreen }: { screen: Cat; setScreen: (screen: Screen) => void }) {
   const [selected, setSelected] = useState<Item | null>(null);
@@ -45,7 +63,7 @@ export function PremiumFlow({ screen, setScreen }: { screen: Cat; setScreen: (sc
 
 function Catalogue({ cat, items, onBack, onOpen }: { cat: Cat; items: Item[]; onBack: () => void; onOpen: (item: Item) => void }) {
   const title = cat === 'destinations' ? 'Destinations' : cat === 'hotels' ? 'Hotels' : cat === 'packages' ? 'Packages' : 'Vehicles';
-  return <View style={s.page}><Top title={title} onBack={onBack} /><View style={s.search}><Ionicons name="search-outline" size={18} color="#aaa" /><Text style={s.searchText}>Search {title.toLowerCase()}...</Text><Ionicons name="options-outline" size={18} color="#f4b744" /></View>{items.map((item) => <Pressable key={item.id} onPress={() => onOpen(item)} style={s.row}><Image source={item.image} style={s.thumb} /><View style={{ flex: 1 }}><Text style={s.rowTitle}>{item.title}</Text><Text style={s.rowSub}>{item.sub}</Text>{item.price && <Text style={s.price}>{item.price}</Text>}</View><Text style={s.rate}>★ {item.rating}</Text></Pressable>)}</View>;
+  return <View style={s.page}><Top title={title} onBack={onBack} /><View style={s.search}><Ionicons name="search-outline" size={18} color="#aaa" /><Text style={s.searchText}>Search {title.toLowerCase()}...</Text><Ionicons name="options-outline" size={18} color="#f4b744" /></View>{cat === 'vehicles' ? <View style={s.catalogueNote}><Ionicons name="car-sport-outline" size={18} color="#f4b744" /><Text style={s.aiText}>{items.length} rental options loaded from the production mock vehicle layer.</Text></View> : null}{items.map((item) => <Pressable key={item.id} onPress={() => onOpen(item)} style={s.row}><Image source={item.image} style={s.thumb} /><View style={{ flex: 1 }}><Text style={s.rowTitle}>{item.title}</Text><Text style={s.rowSub}>{item.sub}</Text>{item.price && <Text style={s.price}>{item.price}</Text>}</View><Text style={s.rate}>★ {item.rating}</Text></Pressable>)}</View>;
 }
 
 function Detail({ item, onBack, onBook }: { item: Item; onBack: () => void; onBook: () => void }) {
@@ -83,6 +101,7 @@ const s = StyleSheet.create({
   round: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' },
   search: { height: 44, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.055)', flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 13, marginBottom: 14 },
   searchText: { color: 'rgba(255,255,255,0.55)', flex: 1 },
+  catalogueNote: { borderRadius: 15, borderWidth: 1, borderColor: 'rgba(244,183,68,0.18)', backgroundColor: 'rgba(244,183,68,0.06)', flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, marginBottom: 12 },
   row: { minHeight: 94, borderRadius: 15, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.055)', flexDirection: 'row', alignItems: 'center', gap: 12, padding: 9, marginBottom: 10 },
   thumb: { width: 88, height: 74, borderRadius: 12 },
   rowTitle: { color: '#fff', fontSize: 14, fontWeight: '900' },
