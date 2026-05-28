@@ -1,10 +1,12 @@
+import { verifiedPoiImageRegistryBatch2 } from './VerifiedPoiImageRegistryBatch2';
+
 export type VerifiedPoiImageAsset = {
   key: string;
   label: string;
   source: number;
 };
 
-export const verifiedPoiImageRegistry: Record<string, VerifiedPoiImageAsset[]> = {
+const verifiedPoiImageRegistryBase: Record<string, VerifiedPoiImageAsset[]> = {
   'sigiriya-rock': [
     {
       key: 'sigiriya-rock-cover',
@@ -56,6 +58,11 @@ export const verifiedPoiImageRegistry: Record<string, VerifiedPoiImageAsset[]> =
       source: require('../assets/pois/galle-fort/gallery-2.jpg'),
     },
   ],
+};
+
+export const verifiedPoiImageRegistry: Record<string, VerifiedPoiImageAsset[]> = {
+  ...verifiedPoiImageRegistryBase,
+  ...verifiedPoiImageRegistryBatch2,
 };
 
 export function getVerifiedPoiImages(poiId: string) {
