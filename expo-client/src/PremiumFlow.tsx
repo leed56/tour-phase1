@@ -4,61 +4,51 @@ import { useState } from 'react';
 import { Image, ImageBackground, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { saveBookingRequest } from './BookingStorage';
 import { canUsePremiumHotelAi, findCheapestHotelsNearPoi, pois, vehicles } from './PoiHotelVehicleData';
+import { getVerifiedPoiCoverImage, getVerifiedPoiImages } from './VerifiedPoiImageRegistry';
 import { getVehicleImages } from './VehicleImageRegistry';
 
 type Screen = 'home' | 'destinations' | 'hotels' | 'packages' | 'vehicles' | 'pois' | 'itinerary' | 'feed' | 'map' | 'ai' | 'profile';
 type Cat = 'destinations' | 'hotels' | 'packages' | 'vehicles';
 type VehicleFilter = 'all' | 'suv' | 'luxury' | 'van' | 'budget';
-type Item = { id: string; poiId?: string; vehicleType?: string; cat: Cat; title: string; sub: string; price?: string; rating: string; image: any; desc: string; tags: string[] };
+type Item = { id: string; poiId?: string; vehicleType?: string; cat: Cat; title: string; sub: string; price?: string; rating: string; image: any; desc: string; tags: string[]; imageVerified?: boolean };
 
 const currentPlanId = 'explorer';
 
 const img = {
+  pendingPoi: require('../assets/home/ai-itinerary.png'),
   hero: require('../assets/home/hero-sigiriya.png'),
-  beach: require('../assets/home/mirissa.png'),
-  galle: require('../assets/home/galle.png'),
-  ella: require('../assets/home/ella.png'),
   car: require('../assets/home/vehicle-rentals.png'),
   package: require('../assets/home/ai-itinerary.png'),
 };
-
-function imagesForPoiCategory(categoryOrTitle: string, fallback: any) {
-  const text = categoryOrTitle.toLowerCase();
-  if (text.includes('beach') || text.includes('bay') || text.includes('lagoon') || text.includes('island') || text.includes('coast')) return [img.beach, img.galle, img.ella];
-  if (text.includes('fort') || text.includes('temple') || text.includes('city') || text.includes('market') || text.includes('tower') || text.includes('culture') || text.includes('religious')) return [img.galle, img.hero, img.ella];
-  if (text.includes('park') || text.includes('wildlife') || text.includes('elephant') || text.includes('safari')) return [img.hero, img.ella, img.beach];
-  if (text.includes('nature') || text.includes('adventure') || text.includes('falls') || text.includes('peak') || text.includes('range') || text.includes('plains')) return [img.ella, img.hero, img.beach];
-  return [fallback, img.beach, img.galle];
-}
-
-function imageForPoiCategory(category: string) {
-  return imagesForPoiCategory(category, img.hero)[0];
-}
 
 function descriptionForPoi(name: string, category: string, area: string) {
   return `${name} is a curated ${category} experience around ${area}, selected for premium Sri Lanka travel planning, local stays, guided experiences, and nearby hotel discovery.`;
 }
 
-const destinationItems: Item[] = pois.map((poi, index) => ({
-  id: poi.id,
-  poiId: poi.id,
-  cat: 'destinations',
-  title: poi.name,
-  sub: `${poi.area}, ${poi.province} Province`,
-  rating: (4.5 + ((index % 5) * 0.1)).toFixed(1),
-  image: imageForPoiCategory(`${poi.category} ${poi.name}`),
-  desc: descriptionForPoi(poi.name, poi.category, poi.area),
-  tags: poi.tags,
-}));
+const destinationItems: Item[] = pois.map((poi, index) => {
+  const verifiedCover = getVerifiedPoiCoverImage(poi.id);
+  return {
+    id: poi.id,
+    poiId: poi.id,
+    cat: 'destinations',
+    title: poi.name,
+    sub: `${poi.area}, ${poi.province} Province`,
+    rating: (4.5 + ((index % 5) * 0.1)).toFixed(1),
+    image: verifiedCover?.source || img.pendingPoi,
+    imageVerified: Boolean(verifiedCover),
+    desc: descriptionForPoi(poi.name, poi.category, poi.area),
+    tags: poi.tags,
+  };
+});
 
 const hotelItems: Item[] = [
   { id: 'kandalama', cat: 'hotels', title: 'Heritance Kandalama', sub: 'Dambulla', price: 'LKR 45,000 / night', rating: '4.8', image: img.hero, desc: 'Nature-integrated luxury hotel close to Sigiriya and Dambulla.', tags: ['Lake View', 'Infinity Pool', 'Fine Dining', 'Near Sigiriya'] },
-  { id: 'shangri-la', cat: 'hotels', title: 'Shangri-La Colombo', sub: 'Colombo', price: 'LKR 85,000 / night', rating: '4.9', image: img.galle, desc: 'Oceanfront city luxury with premium rooms, dining and spa experiences.', tags: ['Ocean View', 'Pool', 'Spa', 'Gym'] },
+  { id: 'shangri-la', cat: 'hotels', title: 'Shangri-La Colombo', sub: 'Colombo', price: 'LKR 85,000 / night', rating: '4.9', image: img.hero, desc: 'Oceanfront city luxury with premium rooms, dining and spa experiences.', tags: ['Ocean View', 'Pool', 'Spa', 'Gym'] },
 ];
 
 const packageItems: Item[] = [
   { id: 'six-days', cat: 'packages', title: '6D Best of Sri Lanka', sub: '6 Days / 5 Nights', price: 'LKR 125,000 / person', rating: '4.9', image: img.package, desc: 'Curated cultural triangle, hill country and beach route with private vehicle.', tags: ['Hotels', 'Breakfast', 'Private Vehicle', 'Activities'] },
-  { id: 'beach-escape', cat: 'packages', title: '4D Beach Escape', sub: '4 Days / 3 Nights', price: 'LKR 95,000 / person', rating: '4.8', image: img.beach, desc: 'Short premium south-coast escape with boutique stay and private transfers.', tags: ['Beach Resort', 'Transfers', 'Sunset Cruise', 'Seafood'] },
+  { id: 'beach-escape', cat: 'packages', title: '4D Beach Escape', sub: '4 Days / 3 Nights', price: 'LKR 95,000 / person', rating: '4.8', image: img.package, desc: 'Short premium south-coast escape with boutique stay and private transfers.', tags: ['Beach Resort', 'Transfers', 'Sunset Cruise', 'Seafood'] },
 ];
 
 const vehicleItems: Item[] = vehicles.map((vehicle, index) => ({
@@ -70,6 +60,7 @@ const vehicleItems: Item[] = vehicles.map((vehicle, index) => ({
   price: `LKR ${vehicle.pricePerDayLkr.toLocaleString()} / day`,
   rating: (4.5 + ((index % 5) * 0.1)).toFixed(1),
   image: img.car,
+  imageVerified: true,
   desc: `Premium ${vehicle.type} rental for Sri Lanka airport transfers, city rides, hill-country trips, and custom tours.`,
   tags: vehicle.features,
 }));
@@ -90,15 +81,15 @@ function Catalogue({ cat, items, onBack, onOpen }: { cat: Cat; items: Item[]; on
   const [vehicleFilter, setVehicleFilter] = useState<VehicleFilter>('all');
   const title = cat === 'destinations' ? 'Destinations' : cat === 'hotels' ? 'Hotels' : cat === 'packages' ? 'Packages' : 'Vehicles';
   const visibleItems = cat === 'vehicles' ? items.filter((item) => vehicleFilter === 'all' || (vehicleFilter === 'budget' ? Number(item.price?.replace(/[^0-9]/g, '') || 0) <= 22000 : item.vehicleType === vehicleFilter)) : items;
-  return <View style={s.page}><Top title={title} onBack={onBack} /><View style={s.search}><Ionicons name="search-outline" size={18} color="#aaa" /><Text style={s.searchText}>Search {title.toLowerCase()}...</Text><Ionicons name="options-outline" size={18} color="#f4b744" /></View>{cat === 'destinations' ? <View style={s.catalogueNote}><Ionicons name="map-outline" size={18} color="#f4b744" /><Text style={s.aiText}>{visibleItems.length} POIs loaded with local image galleries and nearby hotels.</Text></View> : null}{cat === 'vehicles' ? <View><View style={s.catalogueNote}><Ionicons name="car-sport-outline" size={18} color="#f4b744" /><Text style={s.aiText}>{visibleItems.length} of {items.length} rental options loaded from the production mock vehicle layer.</Text></View><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filterRow}>{vehicleFilters.map((filter) => <Pressable key={filter.id} onPress={() => setVehicleFilter(filter.id)} style={[s.filterChip, vehicleFilter === filter.id && s.filterChipActive]}><Text style={[s.filterText, vehicleFilter === filter.id && s.filterTextActive]}>{filter.label}</Text></Pressable>)}</ScrollView></View> : null}{visibleItems.map((item) => <Pressable key={item.id} onPress={() => onOpen(item)} style={s.row}><Image source={item.image} style={s.thumb} resizeMode="cover" /><View style={{ flex: 1 }}><Text style={s.rowTitle}>{item.title}</Text><Text style={s.rowSub}>{item.sub}</Text>{item.price && <Text style={s.price}>{item.price}</Text>}</View><Text style={s.rate}>★ {item.rating}</Text></Pressable>)}</View>;
+  return <View style={s.page}><Top title={title} onBack={onBack} /><View style={s.search}><Ionicons name="search-outline" size={18} color="#aaa" /><Text style={s.searchText}>Search {title.toLowerCase()}...</Text><Ionicons name="options-outline" size={18} color="#f4b744" /></View>{cat === 'destinations' ? <View style={s.catalogueNote}><Ionicons name="shield-checkmark-outline" size={18} color="#f4b744" /><Text style={s.aiText}>{visibleItems.length} POIs loaded. Images show only after exact assets are verified.</Text></View> : null}{cat === 'vehicles' ? <View><View style={s.catalogueNote}><Ionicons name="car-sport-outline" size={18} color="#f4b744" /><Text style={s.aiText}>{visibleItems.length} of {items.length} rental options loaded from the production mock vehicle layer.</Text></View><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filterRow}>{vehicleFilters.map((filter) => <Pressable key={filter.id} onPress={() => setVehicleFilter(filter.id)} style={[s.filterChip, vehicleFilter === filter.id && s.filterChipActive]}><Text style={[s.filterText, vehicleFilter === filter.id && s.filterTextActive]}>{filter.label}</Text></Pressable>)}</ScrollView></View> : null}{visibleItems.map((item) => <Pressable key={item.id} onPress={() => onOpen(item)} style={s.row}><View style={s.thumbWrap}><Image source={item.image} style={s.thumb} resizeMode="cover" />{item.cat === 'destinations' && !item.imageVerified ? <View style={s.pendingBadge}><Ionicons name="image-outline" size={14} color="#f4b744" /></View> : null}</View><View style={{ flex: 1 }}><Text style={s.rowTitle}>{item.title}</Text><Text style={s.rowSub}>{item.sub}</Text>{item.price && <Text style={s.price}>{item.price}</Text>}{item.cat === 'destinations' && !item.imageVerified ? <Text style={s.pendingText}>Exact image pending</Text> : null}</View><Text style={s.rate}>★ {item.rating}</Text></Pressable>)}</View>;
 }
 
 function Detail({ item, onBack, onBook }: { item: Item; onBack: () => void; onBook: () => void }) {
-  const poiGalleryImages = item.cat === 'destinations' ? imagesForPoiCategory(`${item.title} ${item.tags.join(' ')}`, item.image) : [];
+  const verifiedPoiImages = item.poiId ? getVerifiedPoiImages(item.poiId) : [];
   const vehicleImages = item.cat === 'vehicles' ? getVehicleImages(item.id) : [];
   const hasPremiumHotelAi = canUsePremiumHotelAi(currentPlanId);
   const nearbyHotels = item.poiId ? findCheapestHotelsNearPoi(item.poiId, hasPremiumHotelAi ? 5 : 3, hasPremiumHotelAi) : [];
-  return <View style={s.noPad}><ImageBackground source={item.image} style={s.hero}><LinearGradient colors={['rgba(0,0,0,0.1)', 'rgba(0,18,15,0.95)']} style={StyleSheet.absoluteFill} /><View style={s.heroTop}><Round icon="chevron-back" onPress={onBack} /><View style={s.heroActions}><Round icon="heart-outline" onPress={() => {}} /><Round icon="share-social-outline" onPress={() => {}} /></View></View><View style={s.heroText}><Text style={s.heroTitle}>{item.title}</Text><Text style={s.heroSub}>⌖ {item.sub}</Text><Text style={s.heroRate}>★ {item.rating}</Text></View></ImageBackground><View style={s.body}>{item.price && <Text style={s.bigPrice}>{item.price}</Text>}<Text style={s.h2}>Overview</Text><Text style={s.p}>{item.desc}</Text>{poiGalleryImages.length ? <View><View style={s.sectionHeader}><Text style={s.h2}>Destination gallery</Text><Text style={s.galleryCount}>3 local views</Text></View><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.gallery}>{poiGalleryImages.map((imageSource, index) => <View key={`${item.id}-gallery-${index}`} style={s.galleryCard}><Image source={imageSource} style={s.galleryImage} resizeMode="cover" /><Text style={s.galleryLabel}>{index === 0 ? `${item.title} hero view` : index === 1 ? 'Nearby travel atmosphere' : 'Premium trip inspiration'}</Text></View>)}</ScrollView></View> : null}{vehicleImages.length ? <View><View style={s.sectionHeader}><Text style={s.h2}>Vehicle gallery</Text><Text style={s.galleryCount}>{vehicleImages.length} mapped assets</Text></View><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.gallery}>{vehicleImages.map((image) => <View key={image.key} style={s.galleryCard}><Image source={item.image} style={s.galleryImage} resizeMode="cover" /><Text style={s.galleryLabel}>{image.label}</Text></View>)}</ScrollView></View> : null}{nearbyHotels.length ? <View><View style={s.sectionHeader}><Text style={s.h2}>Cheapest nearby hotels</Text><Text style={s.galleryCount}>{hasPremiumHotelAi ? 'Royal AI unlocked' : 'Free plan preview'}</Text></View><View style={hasPremiumHotelAi ? s.aiUnlocked : s.aiLocked}><Ionicons name={hasPremiumHotelAi ? 'sparkles-outline' : 'lock-closed-outline'} size={18} color="#f4b744" /><Text style={s.aiText}>{hasPremiumHotelAi ? 'Premium AI can compare more hotel options, traveler style, and itinerary fit.' : 'Upgrade to Royal to unlock deeper AI hotel matching beyond the cheapest preview.'}</Text></View>{nearbyHotels.map((hotel) => <View key={hotel.id} style={s.hotelCard}><View style={s.hotelIcon}><Ionicons name="bed-outline" size={22} color="#f4b744" /></View><View style={{ flex: 1 }}><Text style={s.rowTitle}>{hotel.name}</Text><Text style={s.rowSub}>{hotel.area} · ★ {hotel.rating}</Text><Text style={s.price}>From USD {hotel.nightlyPriceUsd} / night</Text></View><Pressable onPress={() => Linking.openURL(hotel.bookingUrl)} style={s.hotelButton}><Text style={s.hotelButtonText}>Open</Text></Pressable></View>)}<Text style={s.disclaimer}>Prices are mock estimates. Final rates and availability open through the Booking.com affiliate search.</Text></View> : <View style={s.aiLocked}><Ionicons name="bed-outline" size={18} color="#f4b744" /><Text style={s.aiText}>Nearby hotel affiliate results are being prepared for this POI.</Text></View>}<Text style={s.h2}>Highlights</Text><View style={s.tags}>{item.tags.map((tag) => <View key={tag} style={s.tag}><Ionicons name="checkmark" size={14} color="#f4b744" /><Text style={s.tagText}>{tag}</Text></View>)}</View><Pressable onPress={onBook} style={s.cta}><Text style={s.ctaText}>{item.cat === 'destinations' ? 'Explore Experiences' : 'Book Now'}</Text></Pressable></View></View>;
+  return <View style={s.noPad}><ImageBackground source={item.image} style={s.hero}><LinearGradient colors={['rgba(0,0,0,0.1)', 'rgba(0,18,15,0.95)']} style={StyleSheet.absoluteFill} /><View style={s.heroTop}><Round icon="chevron-back" onPress={onBack} /><View style={s.heroActions}><Round icon="heart-outline" onPress={() => {}} /><Round icon="share-social-outline" onPress={() => {}} /></View></View><View style={s.heroText}><Text style={s.heroTitle}>{item.title}</Text><Text style={s.heroSub}>⌖ {item.sub}</Text><Text style={s.heroRate}>★ {item.rating}</Text>{item.cat === 'destinations' && !item.imageVerified ? <Text style={s.heroPending}>Official image pending verification</Text> : null}</View></ImageBackground><View style={s.body}>{item.price && <Text style={s.bigPrice}>{item.price}</Text>}<Text style={s.h2}>Overview</Text><Text style={s.p}>{item.desc}</Text>{item.cat === 'destinations' ? <View><View style={s.sectionHeader}><Text style={s.h2}>Destination gallery</Text><Text style={s.galleryCount}>{verifiedPoiImages.length ? `${verifiedPoiImages.length} verified` : 'pending'}</Text></View>{verifiedPoiImages.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.gallery}>{verifiedPoiImages.map((image) => <View key={image.key} style={s.galleryCard}><Image source={image.source} style={s.galleryImage} resizeMode="cover" /><Text style={s.galleryLabel}>{image.label}</Text></View>)}</ScrollView> : <View style={s.pendingPanel}><Ionicons name="shield-checkmark-outline" size={26} color="#f4b744" /><Text style={s.pendingTitle}>Exact POI images pending</Text><Text style={s.pendingBody}>No image is shown here until a real local file is verified to match {item.title}. This prevents wrong destination photos.</Text></View>}</View> : null}{vehicleImages.length ? <View><View style={s.sectionHeader}><Text style={s.h2}>Vehicle gallery</Text><Text style={s.galleryCount}>{vehicleImages.length} mapped assets</Text></View><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.gallery}>{vehicleImages.map((image) => <View key={image.key} style={s.galleryCard}><Image source={item.image} style={s.galleryImage} resizeMode="cover" /><Text style={s.galleryLabel}>{image.label}</Text></View>)}</ScrollView></View> : null}{nearbyHotels.length ? <View><View style={s.sectionHeader}><Text style={s.h2}>Cheapest nearby hotels</Text><Text style={s.galleryCount}>{hasPremiumHotelAi ? 'Royal AI unlocked' : 'Free plan preview'}</Text></View><View style={hasPremiumHotelAi ? s.aiUnlocked : s.aiLocked}><Ionicons name={hasPremiumHotelAi ? 'sparkles-outline' : 'lock-closed-outline'} size={18} color="#f4b744" /><Text style={s.aiText}>{hasPremiumHotelAi ? 'Premium AI can compare more hotel options, traveler style, and itinerary fit.' : 'Upgrade to Royal to unlock deeper AI hotel matching beyond the cheapest preview.'}</Text></View>{nearbyHotels.map((hotel) => <View key={hotel.id} style={s.hotelCard}><View style={s.hotelIcon}><Ionicons name="bed-outline" size={22} color="#f4b744" /></View><View style={{ flex: 1 }}><Text style={s.rowTitle}>{hotel.name}</Text><Text style={s.rowSub}>{hotel.area} · ★ {hotel.rating}</Text><Text style={s.price}>From USD {hotel.nightlyPriceUsd} / night</Text></View><Pressable onPress={() => Linking.openURL(hotel.bookingUrl)} style={s.hotelButton}><Text style={s.hotelButtonText}>Open</Text></Pressable></View>)}<Text style={s.disclaimer}>Prices are mock estimates. Final rates and availability open through the Booking.com affiliate search.</Text></View> : <View style={s.aiLocked}><Ionicons name="bed-outline" size={18} color="#f4b744" /><Text style={s.aiText}>Nearby hotel affiliate results are being prepared for this POI.</Text></View>}<Text style={s.h2}>Highlights</Text><View style={s.tags}>{item.tags.map((tag) => <View key={tag} style={s.tag}><Ionicons name="checkmark" size={14} color="#f4b744" /><Text style={s.tagText}>{tag}</Text></View>)}</View><Pressable onPress={onBook} style={s.cta}><Text style={s.ctaText}>{item.cat === 'destinations' ? 'Explore Experiences' : 'Book Now'}</Text></Pressable></View></View>;
 }
 
 function Booking({ item, onBack, onDone }: { item: Item; onBack: () => void; onDone: () => void }) {
@@ -136,7 +127,10 @@ const s = StyleSheet.create({
   filterText: { color: 'rgba(255,255,255,0.72)', fontSize: 12, fontWeight: '800' },
   filterTextActive: { color: '#f4b744' },
   row: { minHeight: 94, borderRadius: 15, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.055)', flexDirection: 'row', alignItems: 'center', gap: 12, padding: 9, marginBottom: 10 },
-  thumb: { width: 88, height: 74, borderRadius: 12 },
+  thumbWrap: { width: 88, height: 74, borderRadius: 12, overflow: 'hidden', position: 'relative' },
+  thumb: { width: '100%', height: '100%' },
+  pendingBadge: { position: 'absolute', right: 6, bottom: 6, width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(0,18,15,0.82)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(244,183,68,0.35)' },
+  pendingText: { color: 'rgba(244,183,68,0.82)', fontSize: 10, fontWeight: '800', marginTop: 5 },
   rowTitle: { color: '#fff', fontSize: 14, fontWeight: '900' },
   rowSub: { color: 'rgba(255,255,255,0.6)', fontSize: 11, marginTop: 4 },
   price: { color: '#f4b744', fontSize: 12, fontWeight: '900', marginTop: 5 },
@@ -148,6 +142,7 @@ const s = StyleSheet.create({
   heroTitle: { color: '#fff', fontSize: 27, fontWeight: '900' },
   heroSub: { color: 'rgba(255,255,255,0.8)', marginTop: 7 },
   heroRate: { color: '#f4b744', marginTop: 10, fontWeight: '900' },
+  heroPending: { color: 'rgba(244,183,68,0.9)', marginTop: 8, fontSize: 12, fontWeight: '900' },
   body: { padding: 22 },
   bigPrice: { color: '#f4b744', fontSize: 21, fontWeight: '900', marginBottom: 16 },
   h2: { color: '#fff', fontSize: 17, fontWeight: '900', marginTop: 12 },
@@ -158,6 +153,9 @@ const s = StyleSheet.create({
   galleryCard: { width: 190, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(244,183,68,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', overflow: 'hidden' },
   galleryImage: { height: 118, width: '100%' },
   galleryLabel: { color: '#fff', fontSize: 12, fontWeight: '800', lineHeight: 17, padding: 12 },
+  pendingPanel: { borderRadius: 17, borderWidth: 1, borderColor: 'rgba(244,183,68,0.22)', backgroundColor: 'rgba(244,183,68,0.07)', padding: 16, marginTop: 12 },
+  pendingTitle: { color: '#fff', fontSize: 15, fontWeight: '900', marginTop: 10 },
+  pendingBody: { color: 'rgba(255,255,255,0.66)', fontSize: 12, lineHeight: 18, marginTop: 7 },
   aiLocked: { borderRadius: 15, borderWidth: 1, borderColor: 'rgba(244,183,68,0.18)', backgroundColor: 'rgba(244,183,68,0.06)', flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, marginTop: 10 },
   aiUnlocked: { borderRadius: 15, borderWidth: 1, borderColor: 'rgba(244,183,68,0.36)', backgroundColor: 'rgba(244,183,68,0.12)', flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, marginTop: 10 },
   aiText: { color: 'rgba(255,255,255,0.76)', flex: 1, fontSize: 12, lineHeight: 17, fontWeight: '700' },
