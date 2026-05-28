@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { Image, ImageBackground, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, ImageBackground, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { saveBookingRequest } from './BookingStorage';
+import { getPoiImages } from './PoiImageRegistry';
 
 type Screen = 'home' | 'destinations' | 'hotels' | 'packages' | 'vehicles' | 'pois' | 'itinerary' | 'feed' | 'map' | 'ai' | 'profile';
 type Cat = 'destinations' | 'hotels' | 'packages' | 'vehicles';
-type Item = { id: string; cat: Cat; title: string; sub: string; price?: string; rating: string; image: any; desc: string; tags: string[] };
+type Item = { id: string; poiId?: string; cat: Cat; title: string; sub: string; price?: string; rating: string; image: any; desc: string; tags: string[] };
 
 const img = {
   hero: require('../assets/home/hero-sigiriya.png'),
@@ -18,10 +19,10 @@ const img = {
 };
 
 const DATA: Item[] = [
-  { id: 'sigiriya', cat: 'destinations', title: 'Sigiriya Rock Fortress', sub: 'Sigiriya, Central Province', rating: '4.9', image: img.hero, desc: 'Ancient royal fortress with gardens, viewpoints and UNESCO heritage value.', tags: ['UNESCO', 'Royal Palace', 'Panoramic Views', 'Private Guide'] },
-  { id: 'mirissa', cat: 'destinations', title: 'Mirissa Beach', sub: 'Southern Province', rating: '4.8', image: img.beach, desc: 'Premium beach escape with palm-lined bays, turquoise water and sunset dining.', tags: ['Beach', 'Whale Watching', 'Sunset', 'Villas'] },
-  { id: 'galle', cat: 'destinations', title: 'Galle Fort', sub: 'Southern Province', rating: '4.7', image: img.galle, desc: 'Colonial coastal city with lighthouse views, boutique stays and ocean walks.', tags: ['Fort', 'Lighthouse', 'Dining', 'Culture'] },
-  { id: 'ella', cat: 'destinations', title: 'Ella', sub: 'Uva Province', rating: '4.7', image: img.ella, desc: 'Tea country hills, train views, waterfalls and cool-climate boutique stays.', tags: ['Tea Hills', 'Train', 'Mountains', 'Nature'] },
+  { id: 'sigiriya', poiId: 'sigiriya-rock', cat: 'destinations', title: 'Sigiriya Rock Fortress', sub: 'Sigiriya, Central Province', rating: '4.9', image: img.hero, desc: 'Ancient royal fortress with gardens, viewpoints and UNESCO heritage value.', tags: ['UNESCO', 'Royal Palace', 'Panoramic Views', 'Private Guide'] },
+  { id: 'mirissa', poiId: 'mirissa-beach', cat: 'destinations', title: 'Mirissa Beach', sub: 'Southern Province', rating: '4.8', image: img.beach, desc: 'Premium beach escape with palm-lined bays, turquoise water and sunset dining.', tags: ['Beach', 'Whale Watching', 'Sunset', 'Villas'] },
+  { id: 'galle', poiId: 'galle-fort', cat: 'destinations', title: 'Galle Fort', sub: 'Southern Province', rating: '4.7', image: img.galle, desc: 'Colonial coastal city with lighthouse views, boutique stays and ocean walks.', tags: ['Fort', 'Lighthouse', 'Dining', 'Culture'] },
+  { id: 'ella', poiId: 'ella-nine-arch', cat: 'destinations', title: 'Ella', sub: 'Uva Province', rating: '4.7', image: img.ella, desc: 'Tea country hills, train views, waterfalls and cool-climate boutique stays.', tags: ['Tea Hills', 'Train', 'Mountains', 'Nature'] },
   { id: 'kandalama', cat: 'hotels', title: 'Heritance Kandalama', sub: 'Dambulla', price: 'LKR 45,000 / night', rating: '4.8', image: img.hero, desc: 'Nature-integrated luxury hotel close to Sigiriya and Dambulla.', tags: ['Lake View', 'Infinity Pool', 'Fine Dining', 'Near Sigiriya'] },
   { id: 'shangri-la', cat: 'hotels', title: 'Shangri-La Colombo', sub: 'Colombo', price: 'LKR 85,000 / night', rating: '4.9', image: img.galle, desc: 'Oceanfront city luxury with premium rooms, dining and spa experiences.', tags: ['Ocean View', 'Pool', 'Spa', 'Gym'] },
   { id: 'six-days', cat: 'packages', title: '6D Best of Sri Lanka', sub: '6 Days / 5 Nights', price: 'LKR 125,000 / person', rating: '4.9', image: img.package, desc: 'Curated cultural triangle, hill country and beach route with private vehicle.', tags: ['Hotels', 'Breakfast', 'Private Vehicle', 'Activities'] },
@@ -45,7 +46,8 @@ function Catalogue({ cat, items, onBack, onOpen }: { cat: Cat; items: Item[]; on
 }
 
 function Detail({ item, onBack, onBook }: { item: Item; onBack: () => void; onBook: () => void }) {
-  return <View style={s.noPad}><ImageBackground source={item.image} style={s.hero}><LinearGradient colors={['rgba(0,0,0,0.1)', 'rgba(0,18,15,0.95)']} style={StyleSheet.absoluteFill} /><View style={s.heroTop}><Round icon="chevron-back" onPress={onBack} /><View style={s.heroActions}><Round icon="heart-outline" onPress={() => {}} /><Round icon="share-social-outline" onPress={() => {}} /></View></View><View style={s.heroText}><Text style={s.heroTitle}>{item.title}</Text><Text style={s.heroSub}>⌖ {item.sub}</Text><Text style={s.heroRate}>★ {item.rating}</Text></View></ImageBackground><View style={s.body}>{item.price && <Text style={s.bigPrice}>{item.price}</Text>}<Text style={s.h2}>Overview</Text><Text style={s.p}>{item.desc}</Text><Text style={s.h2}>Highlights</Text><View style={s.tags}>{item.tags.map((tag) => <View key={tag} style={s.tag}><Ionicons name="checkmark" size={14} color="#f4b744" /><Text style={s.tagText}>{tag}</Text></View>)}</View><Pressable onPress={onBook} style={s.cta}><Text style={s.ctaText}>{item.cat === 'destinations' ? 'Explore Experiences' : 'Book Now'}</Text></Pressable></View></View>;
+  const poiImages = item.poiId ? getPoiImages(item.poiId) : [];
+  return <View style={s.noPad}><ImageBackground source={item.image} style={s.hero}><LinearGradient colors={['rgba(0,0,0,0.1)', 'rgba(0,18,15,0.95)']} style={StyleSheet.absoluteFill} /><View style={s.heroTop}><Round icon="chevron-back" onPress={onBack} /><View style={s.heroActions}><Round icon="heart-outline" onPress={() => {}} /><Round icon="share-social-outline" onPress={() => {}} /></View></View><View style={s.heroText}><Text style={s.heroTitle}>{item.title}</Text><Text style={s.heroSub}>⌖ {item.sub}</Text><Text style={s.heroRate}>★ {item.rating}</Text></View></ImageBackground><View style={s.body}>{item.price && <Text style={s.bigPrice}>{item.price}</Text>}<Text style={s.h2}>Overview</Text><Text style={s.p}>{item.desc}</Text>{poiImages.length ? <View><View style={s.sectionHeader}><Text style={s.h2}>Destination gallery</Text><Text style={s.galleryCount}>{poiImages.length} curated views</Text></View><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.gallery}>{poiImages.map((image) => <View key={image.key} style={s.galleryCard}><View style={s.galleryPlaceholder}><Ionicons name="image-outline" size={26} color="#f4b744" /><Text style={s.gallerySource}>{image.source}</Text></View><Text style={s.galleryLabel}>{image.label}</Text></View>)}</ScrollView></View> : null}<Text style={s.h2}>Highlights</Text><View style={s.tags}>{item.tags.map((tag) => <View key={tag} style={s.tag}><Ionicons name="checkmark" size={14} color="#f4b744" /><Text style={s.tagText}>{tag}</Text></View>)}</View><Pressable onPress={onBook} style={s.cta}><Text style={s.ctaText}>{item.cat === 'destinations' ? 'Explore Experiences' : 'Book Now'}</Text></Pressable></View></View>;
 }
 
 function Booking({ item, onBack, onDone }: { item: Item; onBack: () => void; onDone: () => void }) {
@@ -68,5 +70,51 @@ function Round({ icon, onPress }: { icon: keyof typeof Ionicons.glyphMap; onPres
 function Field({ label, value, onChangeText, placeholder, large }: { label: string; value: string; onChangeText: (value: string) => void; placeholder?: string; large?: boolean }) { return <View style={s.field}><Text style={s.label}>{label}</Text><TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="rgba(255,255,255,0.35)" multiline={large} style={[s.input, large && s.inputLarge]} /></View>; }
 
 const s = StyleSheet.create({
-  page: { padding: 18, paddingBottom: 120 }, noPad: { paddingBottom: 120 }, top: { height: 44, flexDirection: 'row', alignItems: 'center', marginBottom: 12 }, topTitle: { color: '#fff', fontSize: 17, fontWeight: '900' }, topSub: { color: 'rgba(255,255,255,0.6)', fontSize: 11, marginTop: 2 }, round: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' }, search: { height: 44, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.055)', flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 13, marginBottom: 14 }, searchText: { color: 'rgba(255,255,255,0.55)', flex: 1 }, row: { minHeight: 94, borderRadius: 15, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.055)', flexDirection: 'row', alignItems: 'center', gap: 12, padding: 9, marginBottom: 10 }, thumb: { width: 88, height: 74, borderRadius: 12 }, rowTitle: { color: '#fff', fontSize: 14, fontWeight: '900' }, rowSub: { color: 'rgba(255,255,255,0.6)', fontSize: 11, marginTop: 4 }, price: { color: '#f4b744', fontSize: 12, fontWeight: '900', marginTop: 5 }, rate: { color: '#f4b744', fontSize: 11, fontWeight: '900' }, hero: { height: 410 }, heroTop: { paddingHorizontal: 18, paddingTop: 14, flexDirection: 'row', justifyContent: 'space-between' }, heroActions: { flexDirection: 'row', gap: 10 }, heroText: { position: 'absolute', left: 22, right: 22, bottom: 30 }, heroTitle: { color: '#fff', fontSize: 27, fontWeight: '900' }, heroSub: { color: 'rgba(255,255,255,0.8)', marginTop: 7 }, heroRate: { color: '#f4b744', marginTop: 10, fontWeight: '900' }, body: { padding: 22 }, bigPrice: { color: '#f4b744', fontSize: 21, fontWeight: '900', marginBottom: 16 }, h2: { color: '#fff', fontSize: 17, fontWeight: '900', marginTop: 12 }, p: { color: 'rgba(255,255,255,0.68)', lineHeight: 21, marginTop: 8 }, tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 }, tag: { width: '47%', flexDirection: 'row', gap: 7, alignItems: 'center' }, tagText: { color: 'rgba(255,255,255,0.78)', fontSize: 12 }, cta: { height: 52, borderRadius: 14, backgroundColor: '#f4b744', alignItems: 'center', justifyContent: 'center', marginTop: 24 }, ctaText: { color: '#071512', fontWeight: '900' }, summary: { borderRadius: 17, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.055)', flexDirection: 'row', gap: 12, padding: 10, alignItems: 'center', marginBottom: 16 }, sumImg: { width: 92, height: 82, borderRadius: 13 }, field: { gap: 6, marginBottom: 12 }, label: { color: 'rgba(255,255,255,0.7)', fontSize: 12, fontWeight: '800' }, input: { minHeight: 47, borderRadius: 13, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: 'rgba(255,255,255,0.055)', color: '#fff', paddingHorizontal: 14 }, inputLarge: { minHeight: 88, paddingTop: 12, textAlignVertical: 'top' }, done: { marginTop: 70, alignItems: 'center', borderRadius: 24, padding: 22, backgroundColor: 'rgba(255,255,255,0.055)', borderWidth: 1, borderColor: 'rgba(244,183,68,0.24)' }, doneIcon: { width: 72, height: 72, borderRadius: 36, backgroundColor: '#f4b744', alignItems: 'center', justifyContent: 'center' }, doneTitle: { color: '#fff', fontSize: 23, fontWeight: '900', marginTop: 18 }, doneText: { color: 'rgba(255,255,255,0.68)', textAlign: 'center', lineHeight: 21, marginTop: 10 },
+  page: { padding: 18, paddingBottom: 120 },
+  noPad: { paddingBottom: 120 },
+  top: { height: 44, flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
+  topTitle: { color: '#fff', fontSize: 17, fontWeight: '900' },
+  topSub: { color: 'rgba(255,255,255,0.6)', fontSize: 11, marginTop: 2 },
+  round: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' },
+  search: { height: 44, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.055)', flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 13, marginBottom: 14 },
+  searchText: { color: 'rgba(255,255,255,0.55)', flex: 1 },
+  row: { minHeight: 94, borderRadius: 15, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.055)', flexDirection: 'row', alignItems: 'center', gap: 12, padding: 9, marginBottom: 10 },
+  thumb: { width: 88, height: 74, borderRadius: 12 },
+  rowTitle: { color: '#fff', fontSize: 14, fontWeight: '900' },
+  rowSub: { color: 'rgba(255,255,255,0.6)', fontSize: 11, marginTop: 4 },
+  price: { color: '#f4b744', fontSize: 12, fontWeight: '900', marginTop: 5 },
+  rate: { color: '#f4b744', fontSize: 11, fontWeight: '900' },
+  hero: { height: 410 },
+  heroTop: { paddingHorizontal: 18, paddingTop: 14, flexDirection: 'row', justifyContent: 'space-between' },
+  heroActions: { flexDirection: 'row', gap: 10 },
+  heroText: { position: 'absolute', left: 22, right: 22, bottom: 30 },
+  heroTitle: { color: '#fff', fontSize: 27, fontWeight: '900' },
+  heroSub: { color: 'rgba(255,255,255,0.8)', marginTop: 7 },
+  heroRate: { color: '#f4b744', marginTop: 10, fontWeight: '900' },
+  body: { padding: 22 },
+  bigPrice: { color: '#f4b744', fontSize: 21, fontWeight: '900', marginBottom: 16 },
+  h2: { color: '#fff', fontSize: 17, fontWeight: '900', marginTop: 12 },
+  p: { color: 'rgba(255,255,255,0.68)', lineHeight: 21, marginTop: 8 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 8 },
+  galleryCount: { color: 'rgba(255,255,255,0.5)', fontSize: 11, fontWeight: '800' },
+  gallery: { gap: 12, paddingTop: 12, paddingRight: 18 },
+  galleryCard: { width: 190, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(244,183,68,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', overflow: 'hidden' },
+  galleryPlaceholder: { height: 118, alignItems: 'center', justifyContent: 'center', padding: 12, backgroundColor: 'rgba(244,183,68,0.08)' },
+  gallerySource: { color: 'rgba(255,255,255,0.48)', fontSize: 10, textAlign: 'center', marginTop: 8 },
+  galleryLabel: { color: '#fff', fontSize: 12, fontWeight: '800', lineHeight: 17, padding: 12 },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 },
+  tag: { width: '47%', flexDirection: 'row', gap: 7, alignItems: 'center' },
+  tagText: { color: 'rgba(255,255,255,0.78)', fontSize: 12 },
+  cta: { height: 52, borderRadius: 14, backgroundColor: '#f4b744', alignItems: 'center', justifyContent: 'center', marginTop: 24 },
+  ctaText: { color: '#071512', fontWeight: '900' },
+  summary: { borderRadius: 17, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.055)', flexDirection: 'row', gap: 12, padding: 10, alignItems: 'center', marginBottom: 16 },
+  sumImg: { width: 92, height: 82, borderRadius: 13 },
+  field: { gap: 6, marginBottom: 12 },
+  label: { color: 'rgba(255,255,255,0.7)', fontSize: 12, fontWeight: '800' },
+  input: { minHeight: 47, borderRadius: 13, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: 'rgba(255,255,255,0.055)', color: '#fff', paddingHorizontal: 14 },
+  inputLarge: { minHeight: 88, paddingTop: 12, textAlignVertical: 'top' },
+  done: { marginTop: 70, alignItems: 'center', borderRadius: 22, borderWidth: 1, borderColor: 'rgba(244,183,68,0.2)', backgroundColor: 'rgba(255,255,255,0.055)', padding: 24 },
+  doneIcon: { width: 68, height: 68, borderRadius: 34, backgroundColor: '#f4b744', alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
+  doneTitle: { color: '#fff', fontSize: 20, fontWeight: '900' },
+  doneText: { color: 'rgba(255,255,255,0.65)', textAlign: 'center', lineHeight: 20, marginTop: 8 },
 });
