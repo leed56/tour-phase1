@@ -10,6 +10,22 @@ Branch:
 
 ---
 
+# Active Firebase Project
+
+Project ID:
+- torism-8b895
+
+Configured services:
+- Firebase App
+- Firebase Auth (planned)
+- Firestore
+- Firebase Storage
+
+Current mobile initialization file:
+- src/firebase.ts
+
+---
+
 # Authentication Targets
 
 ## Google Sign-In
@@ -90,6 +106,17 @@ EXPO_PUBLIC_FIREBASE_APP_ID=
 
 ---
 
+# Current Firebase Fallback Config
+
+These values are currently wired into src/firebase.ts as fallback development config.
+Production should migrate to EAS secrets or .env variables.
+
+- projectId: torism-8b895
+- authDomain: torism-8b895.firebaseapp.com
+- storageBucket: torism-8b895.firebasestorage.app
+
+---
+
 # Recommended Future Auth Flow
 
 Splash
@@ -118,9 +145,9 @@ Splash
 
 # Recommended Next Production Steps
 
-1. Add Firebase project config
+1. Enable Firebase Authentication providers
 2. Add Expo auth packages
-3. Add session persistence
+3. Add session persistence with AsyncStorage
 4. Add protected auth navigation
 5. Add EAS config
 6. Add Android preview build
@@ -128,3 +155,4 @@ Splash
 8. Add production app icons/splash
 9. Replace mock vehicle assets
 10. Replace placeholder POI galleries
+11. Move Firebase config to EAS secrets
