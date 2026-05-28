@@ -1,4 +1,5 @@
 import { verifiedPoiImageRegistryBatch2 } from './VerifiedPoiImageRegistryBatch2';
+import { verifiedPoiImageRegistryBatch3 } from './VerifiedPoiImageRegistryBatch3';
 
 export type VerifiedPoiImageAsset = {
   key: string;
@@ -63,6 +64,7 @@ const verifiedPoiImageRegistryBase: Record<string, VerifiedPoiImageAsset[]> = {
 export const verifiedPoiImageRegistry: Record<string, VerifiedPoiImageAsset[]> = {
   ...verifiedPoiImageRegistryBase,
   ...verifiedPoiImageRegistryBatch2,
+  ...verifiedPoiImageRegistryBatch3,
 };
 
 export function getVerifiedPoiImages(poiId: string) {
