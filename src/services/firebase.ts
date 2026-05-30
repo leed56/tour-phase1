@@ -1,4 +1,4 @@
-import { initializeApp, type FirebaseApp } from 'firebase/app';
+import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, type Auth } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
 import { getStorage, type FirebaseStorage } from 'firebase/storage';
@@ -30,7 +30,7 @@ export function hasFirebaseConfig() {
 
 export function getFirebaseApp() {
   if (!hasFirebaseConfig()) return null;
-  if (!firebaseApp) firebaseApp = initializeApp(firebaseConfig);
+  if (!firebaseApp) firebaseApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
   return firebaseApp;
 }
 

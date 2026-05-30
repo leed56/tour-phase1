@@ -6,8 +6,12 @@ service firebase.storage {
       return request.auth != null;
     }
 
+    function adminEmail() {
+      return signedIn() && request.auth.token.email == 'admin@ceylonroyaltravels.com';
+    }
+
     function adminUser() {
-      return signedIn() && request.auth.token.admin == true;
+      return signedIn() && (request.auth.token.admin == true || adminEmail());
     }
 
     function isImage() {

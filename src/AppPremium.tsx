@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowLeft, Heart, Hotel, MapPin, Package, Share2, Sparkles, Star } from 'lucide-react';
 import OnboardingScreen from './components/OnboardingScreen';
 import AuthScreen from './components/AuthScreen';
 import PremiumToast from './components/PremiumToast';
 import PremiumBottomNav from './components/PremiumBottomNav';
 import { destinations, hotels, onboardingSlides, tourPackages } from './data/premiumContent';
+import { createTranslator } from './i18n/translations';
 import { Destination, FavoriteItem, Hotel as HotelType, Screen, TourPackage } from './types';
 
 export default function AppPremium() {
@@ -15,6 +16,7 @@ export default function AppPremium() {
   const [selectedDestination, setSelectedDestination] = useState<Destination>(destinations[0]);
   const [selectedHotel, setSelectedHotel] = useState<HotelType>(hotels[0]);
   const [selectedPackage, setSelectedPackage] = useState<TourPackage>(tourPackages[0]);
+  const t = useMemo(() => createTranslator('en'), []);
 
   useEffect(() => {
     if (screen === 'splash') {
@@ -57,6 +59,7 @@ export default function AppPremium() {
           total={onboardingSlides.length}
           onSkip={() => setScreen('login')}
           onNext={() => onboardingIndex === onboardingSlides.length - 1 ? setScreen('login') : setOnboardingIndex(onboardingIndex + 1)}
+          t={t}
         />
       </Frame>
     );
@@ -65,7 +68,7 @@ export default function AppPremium() {
   if (screen === 'login') {
     return (
       <Frame>
-        <AuthScreen onSuccess={(message) => { showToast(message); setScreen('home'); }} />
+        <AuthScreen onSuccess={(message) => { showToast(message); setScreen('home'); }} t={t} />
         <PremiumToast message={toast} />
       </Frame>
     );
@@ -90,7 +93,7 @@ export default function AppPremium() {
   );
 }
 
-function Frame({ children }: { children: React.ReactNode }) {
+function Frame({ children }: { children: ReactNode }) {
   return <div className="flex h-screen w-full items-center justify-center bg-black"><div className="relative h-full max-h-[932px] w-full max-w-[430px] overflow-hidden bg-bg-deep text-white md:rounded-[54px]">{children}</div></div>;
 }
 
@@ -102,7 +105,7 @@ function Home({ onNavigate }: { onNavigate: (s: Screen) => void }) {
   return <Scroll><p className="cinzel text-[10px] uppercase tracking-[0.3em] text-gold">Luxury Travel Companion</p><h1 className="serif-heading mt-3 text-4xl font-bold">Plan your royal Sri Lanka journey</h1><div className="mt-8 grid grid-cols-2 gap-4"><HomeTile icon={<MapPin />} label="Destinations" onClick={() => onNavigate('explore')} /><HomeTile icon={<Hotel />} label="Hotels" onClick={() => onNavigate('hotels')} /><HomeTile icon={<Package />} label="Packages" onClick={() => onNavigate('packages')} /><HomeTile icon={<Sparkles />} label="AI Planner" onClick={() => onNavigate('packages')} /></div><HeroCard /></Scroll>;
 }
 
-function HomeTile({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
+function HomeTile({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
   return <button onClick={onClick} className="rounded-[2rem] border border-gold/20 bg-bg-card p-5 text-left shadow-xl"><div className="mb-5 text-gold">{icon}</div><span className="font-semibold">{label}</span></button>;
 }
 
@@ -111,18 +114,18 @@ function HeroCard() {
 }
 
 function Explore({ onBack, onOpen }: { onBack: () => void; onOpen: (d: Destination) => void }) {
-  return <List title="Explore Destinations" onBack={onBack}>{destinations.map((item) => <Card key={item.id} title={item.name} sub={item.region} image={item.image} rating={item.rating} onClick={() => onOpen(item)} />)}</List>;
+  return <List title="Explore Destinations" onBack={onBack}>{destinations.map((item) => <div key={item.id}><Card title={item.name} sub={item.region} image={item.image} rating={item.rating} onClick={() => onOpen(item)} /></div>)}</List>;
 }
 
 function Hotels({ onBack, onOpen }: { onBack: () => void; onOpen: (h: HotelType) => void }) {
-  return <List title="Luxury Hotels" onBack={onBack}>{hotels.map((item) => <Card key={item.id} title={item.name} sub={`From $${item.price}/night`} image={item.image} rating={item.rating} onClick={() => onOpen(item)} />)}</List>;
+  return <List title="Luxury Hotels" onBack={onBack}>{hotels.map((item) => <div key={item.id}><Card title={item.name} sub={`From $${item.price}/night`} image={item.image} rating={item.rating} onClick={() => onOpen(item)} /></div>)}</List>;
 }
 
 function Packages({ onBack, onOpen }: { onBack: () => void; onOpen: (p: TourPackage) => void }) {
-  return <List title="Tour Packages" onBack={onBack}>{tourPackages.map((item) => <Card key={item.id} title={item.title} sub={`${item.days} · From $${item.priceFrom}`} image={item.image} rating={item.rating} onClick={() => onOpen(item)} />)}</List>;
+  return <List title="Tour Packages" onBack={onBack}>{tourPackages.map((item) => <div key={item.id}><Card title={item.title} sub={`${item.days} · From $${item.priceFrom}`} image={item.image} rating={item.rating} onClick={() => onOpen(item)} /></div>)}</List>;
 }
 
-function List({ title, onBack, children }: { title: string; onBack: () => void; children: React.ReactNode }) {
+function List({ title, onBack, children }: { title: string; onBack: () => void; children: ReactNode }) {
   return <Scroll><Back onClick={onBack} /><h1 className="serif-heading mb-6 mt-6 text-4xl font-bold">{title}</h1><div className="space-y-5">{children}</div></Scroll>;
 }
 
@@ -141,5 +144,5 @@ function Detail({ title, image, sub, body, points, onBack, favorite, onFavorite,
 }
 
 function Back({ onClick }: { onClick: () => void }) { return <Round onClick={onClick}><ArrowLeft size={18} /></Round>; }
-function Round({ onClick, children }: { onClick: () => void; children: React.ReactNode }) { return <button onClick={onClick} className="flex h-11 w-11 items-center justify-center rounded-full border border-white/10 bg-black/50 backdrop-blur-xl">{children}</button>; }
-function Scroll({ children }: { children: React.ReactNode }) { return <div className="h-full overflow-y-auto px-6 pt-14 pb-32">{children}</div>; }
+function Round({ onClick, children }: { onClick: () => void; children: ReactNode }) { return <button onClick={onClick} className="flex h-11 w-11 items-center justify-center rounded-full border border-white/10 bg-black/50 backdrop-blur-xl">{children}</button>; }
+function Scroll({ children }: { children: ReactNode }) { return <div className="h-full overflow-y-auto px-6 pt-14 pb-32">{children}</div>; }

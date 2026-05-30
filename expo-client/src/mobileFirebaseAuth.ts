@@ -1,5 +1,4 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getApp, getApps, initializeApp } from 'firebase/app';
 import {
   createUserWithEmailAndPassword,
   getAuth,
@@ -8,6 +7,9 @@ import {
   signOut,
   type User,
 } from 'firebase/auth';
+import { getMobileFirebaseApp, hasMobileFirebaseConfig } from './mobileFirebaseApp';
+
+export { hasMobileFirebaseConfig } from './mobileFirebaseApp';
 
 export type MobileAuthUser = {
   uid: string;
@@ -17,28 +19,8 @@ export type MobileAuthUser = {
 
 const PREVIEW_USER_KEY = 'crt_mobile_preview_user_v1';
 
-function getEnv(name: string) {
-  const value = process.env[name];
-  return typeof value === 'string' && value.trim().length ? value.trim() : '';
-}
-
-export function hasMobileFirebaseConfig() {
-  return Boolean(
-    getEnv('EXPO_PUBLIC_FIREBASE_API_KEY') &&
-    getEnv('EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN') &&
-    getEnv('EXPO_PUBLIC_FIREBASE_PROJECT_ID') &&
-    getEnv('EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET')
-  );
-}
-
 function getFirebaseAuth() {
-  const app = getApps().length ? getApp() : initializeApp({
-    apiKey: getEnv('EXPO_PUBLIC_FIREBASE_API_KEY'),
-    authDomain: getEnv('EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN'),
-    projectId: getEnv('EXPO_PUBLIC_FIREBASE_PROJECT_ID'),
-    storageBucket: getEnv('EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET'),
-  });
-  return getAuth(app);
+  return getAuth(getMobileFirebaseApp());
 }
 
 function toMobileUser(user: User): MobileAuthUser {

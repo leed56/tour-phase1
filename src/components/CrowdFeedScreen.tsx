@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Flame, MapPin, Sparkles, Users } from 'lucide-react';
 import { premiumPOIs } from '../data/poiData';
 import { getPublicPOIListings } from '../services/publicContentRepository';
@@ -134,7 +134,7 @@ export default function CrowdFeedScreen({ onBack }: Props) {
   );
 }
 
-function Info({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+function Info({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
   return (
     <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
       <div className="mb-2 flex items-center gap-2 text-gold">{icon}<span className="text-[10px] uppercase tracking-widest">{label}</span></div>

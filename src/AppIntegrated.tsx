@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Car, Check, Compass, Globe2, Heart, Hotel, Map, MessageCircle, Package, Radio, Route, Sparkles, Star } from 'lucide-react';
 import OnboardingScreen from './components/OnboardingScreen';
 import AuthScreen from './components/AuthScreen';
@@ -87,7 +87,7 @@ export default function AppIntegrated() {
   );
 }
 
-function Frame({ children }: { children: React.ReactNode }) {
+function Frame({ children }: { children: ReactNode }) {
   return <div className="flex h-screen w-full items-center justify-center bg-black"><div className="relative h-full max-h-[932px] w-full max-w-[430px] overflow-hidden bg-bg-deep text-white md:rounded-[54px]">{children}</div></div>;
 }
 
@@ -133,7 +133,7 @@ function LanguageSelect({ selected, onChoose, t }: { selected: AppLanguage; onCh
 }
 
 function Home({ onNavigate, t }: { onNavigate: (screen: Screen) => void; t: (key: TranslationKey) => string }) {
-  const tiles: [string, Screen, React.ReactNode][] = [
+  const tiles: [string, Screen, ReactNode][] = [
     [t('nav.destinations'), 'explore', <Compass />],
     [t('nav.hotels'), 'hotels', <Hotel />],
     [t('nav.packages'), 'packages', <Package />],
@@ -176,6 +176,6 @@ function Bottom({ active, onNavigate }: { active: Screen; onNavigate: (screen: S
   return <div className="absolute bottom-0 left-0 right-0 z-50 border-t border-gold/15 bg-bg-deep/95 px-5 pb-7 pt-3 backdrop-blur-xl"><div className="luxury-card flex justify-between rounded-[1.7rem] px-4 py-3">{nav.map(([route, icon]) => <button key={route} onClick={() => onNavigate(route)} className={active === route ? 'text-gold' : 'text-white/35'}>{icon}</button>)}</div></div>;
 }
 
-function Scroll({ children }: { children: React.ReactNode }) {
+function Scroll({ children }: { children: ReactNode }) {
   return <div className="no-scrollbar h-full overflow-y-auto px-6 pt-14 pb-32">{children}</div>;
 }

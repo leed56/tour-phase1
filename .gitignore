@@ -9,6 +9,7 @@ coverage/
 
 # Local Expo / build outputs
 expo-client/.expo/
+expo-client/.npm-cache/
 functions/lib/
 
 # Accidental root lock files

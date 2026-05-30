@@ -1,36 +1,129 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
-import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AIConciergeScreen } from './src/AIConciergeScreen';
 import { ItineraryGeneratorPreview } from './src/ItineraryGeneratorPreview';
+import { LanguageSelectScreen, LoginPreviewScreen, OnboardingScreen, SafetyAwarenessScreen, SplashScreen } from './src/IntroScreens';
 import { LuxuryHomeScreen } from './src/LuxuryHomeScreen';
-import { MobileLanguage } from './src/mobileI18n';
+import { createMobileTranslator, loadMobileLanguage, MobileLanguage, saveMobileLanguage } from './src/mobileI18n';
+import { getMobileOnboardingSlides } from './src/mobileOnboardingContent';
 import { PremiumCrowdScreen, PremiumMapScreen } from './src/PremiumScreens';
 import { PremiumFlow } from './src/PremiumFlow';
 import { ProfileBookingsScreen } from './src/ProfileBookingsScreen';
 
+type AppStage = 'splash' | 'language' | 'safety' | 'onboarding' | 'login' | 'app';
 type Screen = 'home' | 'destinations' | 'hotels' | 'packages' | 'vehicles' | 'pois' | 'itinerary' | 'feed' | 'map' | 'ai' | 'profile';
 type CatalogueScreen = 'destinations' | 'hotels' | 'packages' | 'vehicles';
 
+const homeImageAssets = [
+  require('./assets/home/hero-sigiriya.png'),
+  require('./assets/home/ai-itinerary.png'),
+  require('./assets/home/crowd-feed.png'),
+  require('./assets/home/vehicle-rentals.png'),
+  require('./assets/home/travel-concierge.png'),
+  require('./assets/home/sigiriya.png'),
+  require('./assets/home/mirissa.png'),
+  require('./assets/home/galle.png'),
+  require('./assets/home/ella.png'),
+  require('./assets/pois/dambulla-cave-temple/cover.jpg'),
+  require('./assets/pois/yala-national-park/cover.jpg'),
+];
+
 export default function App() {
-  const [language] = useState<MobileLanguage>('en');
+  const [stage, setStage] = useState<AppStage>('splash');
+  const [language, setLanguage] = useState<MobileLanguage>('en');
+  const [onboardingIndex, setOnboardingIndex] = useState(0);
   const [screen, setScreen] = useState<Screen>('home');
+  const t = useMemo(() => createMobileTranslator(language), [language]);
+  const onboardingSlides = useMemo(() => getMobileOnboardingSlides(language), [language]);
+
+  useEffect(() => {
+    let active = true;
+    loadMobileLanguage().then((savedLanguage) => {
+      if (active) {
+        setLanguage(savedLanguage);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    homeImageAssets.forEach((asset) => {
+      const source = Image.resolveAssetSource(asset);
+      if (source?.uri) {
+        Image.prefetch(source.uri).catch(() => undefined);
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (stage !== 'splash') {
+      return undefined;
+    }
+
+    const timer = setTimeout(() => setStage('language'), 1200);
+    return () => clearTimeout(timer);
+  }, [stage]);
+
+  const chooseLanguage = (nextLanguage: MobileLanguage) => {
+    setLanguage(nextLanguage);
+    setOnboardingIndex(0);
+    saveMobileLanguage(nextLanguage).catch((error) => {
+      console.warn('Failed to save mobile language', error);
+    });
+    setStage('safety');
+  };
+
+  const nextOnboarding = () => {
+    if (onboardingIndex >= onboardingSlides.length - 1) {
+      setStage('login');
+      return;
+    }
+
+    setOnboardingIndex((index) => index + 1);
+  };
+
+  if (stage === 'splash') {
+    return <SplashScreen />;
+  }
+
+  if (stage === 'language') {
+    return <LanguageSelectScreen selected={language} onChoose={chooseLanguage} t={t} />;
+  }
+
+  if (stage === 'safety') {
+    return <SafetyAwarenessScreen language={language} onNext={() => setStage('onboarding')} />;
+  }
+
+  if (stage === 'onboarding') {
+    return <OnboardingScreen index={onboardingIndex} language={language} onNext={nextOnboarding} onSkip={() => setStage('login')} t={t} />;
+  }
+
+  if (stage === 'login') {
+    return <LoginPreviewScreen language={language} onContinue={() => setStage('app')} t={t} />;
+  }
 
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar style="light" />
       <View style={styles.app}>
-        <ScrollView style={styles.scrollArea} contentContainerStyle={screen === 'home' ? styles.homeContent : styles.content} showsVerticalScrollIndicator={false}>
-          {screen === 'home' ? <LuxuryHomeScreen setScreen={setScreen} /> : null}
-          {isCatalogue(screen) ? <PremiumFlow screen={screen} setScreen={setScreen} /> : null}
-          {screen === 'feed' ? <PremiumCrowdScreen /> : null}
-          {screen === 'map' ? <PremiumMapScreen setScreen={setScreen} /> : null}
-          {screen === 'profile' ? <ProfileBookingsScreen /> : null}
-          {screen === 'ai' ? <ScreenShell title="AI Concierge" onBack={() => setScreen('home')}><AIConciergeScreen language={language} /></ScreenShell> : null}
-          {screen === 'itinerary' ? <ScreenShell title="AI Itinerary Planner" onBack={() => setScreen('home')}><ItineraryGeneratorPreview favorites={[]} language={language} /></ScreenShell> : null}
-          <View style={styles.bottomSpacer} />
-        </ScrollView>
+        {screen === 'home' ? (
+          <LuxuryHomeScreen setScreen={setScreen} />
+        ) : (
+          <ScrollView style={styles.scrollArea} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+            {isCatalogue(screen) ? <PremiumFlow screen={screen} setScreen={setScreen} /> : null}
+            {screen === 'feed' ? <PremiumCrowdScreen /> : null}
+            {screen === 'map' ? <PremiumMapScreen setScreen={setScreen} /> : null}
+            {screen === 'profile' ? <ProfileBookingsScreen /> : null}
+            {screen === 'ai' ? <ScreenShell title="AI Concierge" onBack={() => setScreen('home')}><AIConciergeScreen language={language} /></ScreenShell> : null}
+            {screen === 'itinerary' ? <ScreenShell title="AI Itinerary Planner" onBack={() => setScreen('home')}><ItineraryGeneratorPreview favorites={[]} language={language} /></ScreenShell> : null}
+            <View style={styles.bottomSpacer} />
+          </ScrollView>
+        )}
         <Bottom active={screen} setScreen={setScreen} />
       </View>
     </SafeAreaView>
@@ -41,7 +134,7 @@ function isCatalogue(screen: Screen): screen is CatalogueScreen {
   return screen === 'destinations' || screen === 'hotels' || screen === 'packages' || screen === 'vehicles';
 }
 
-function ScreenShell({ title, onBack, children }: { title: string; onBack: () => void; children: React.ReactNode }) {
+function ScreenShell({ title, onBack, children }: { title: string; onBack: () => void; children: ReactNode }) {
   return <View style={styles.shell}><View style={styles.topBar}><Pressable onPress={onBack} style={styles.backButton}><Ionicons name="chevron-back" size={22} color="#fff" /></Pressable><Text style={styles.shellTitle}>{title}</Text><View style={{ width: 38 }} /></View>{children}</View>;
 }
 
@@ -59,5 +152,5 @@ function Bottom({ active, setScreen }: { active: Screen; setScreen: (screen: Scr
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#00120f' }, app: { flex: 1, backgroundColor: '#00120f' }, scrollArea: { flex: 1, marginBottom: 92 }, homeContent: { padding: 0 }, content: { padding: 0 }, shell: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 120 }, topBar: { height: 44, flexDirection: 'row', alignItems: 'center', marginBottom: 12 }, backButton: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.10)', alignItems: 'center', justifyContent: 'center' }, shellTitle: { color: '#fff', flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '800' }, bottomSpacer: { height: 10 }, tab: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 92, borderTopWidth: 1, borderTopColor: 'rgba(244,183,68,0.17)', backgroundColor: 'rgba(0,28,22,0.98)', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingBottom: 12 }, tabItem: { alignItems: 'center', gap: 4, minWidth: 62 }, tabText: { color: 'rgba(255,255,255,0.78)', fontSize: 13 }, tabActive: { color: '#f4b744' },
+  safe: { flex: 1, backgroundColor: '#00120f' }, app: { flex: 1, backgroundColor: '#00120f' }, scrollArea: { flex: 1, marginBottom: 92 }, content: { padding: 0 }, shell: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 120 }, topBar: { height: 44, flexDirection: 'row', alignItems: 'center', marginBottom: 12 }, backButton: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.10)', alignItems: 'center', justifyContent: 'center' }, shellTitle: { color: '#fff', flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '800' }, bottomSpacer: { height: 10 }, tab: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 92, borderTopWidth: 1, borderTopColor: 'rgba(244,183,68,0.17)', backgroundColor: 'rgba(0,28,22,0.98)', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingBottom: 12 }, tabItem: { alignItems: 'center', gap: 4, minWidth: 62 }, tabText: { color: 'rgba(255,255,255,0.78)', fontSize: 13 }, tabActive: { color: '#f4b744' },
 });

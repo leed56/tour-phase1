@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-export type MobileLanguage = 'ar' | 'zh' | 'ru' | 'ja' | 'fr' | 'pl' | 'en' | 'ta' | 'si' | 'de' | 'nl' | 'it' | 'hi';
+export type MobileLanguage = 'en' | 'fr' | 'de' | 'ru' | 'ar' | 'ja' | 'zh' | 'ko' | 'it' | 'pl' | 'hi' | 'ta' | 'si' | 'nl';
 export type MobileTranslationKey =
   | 'language.kicker' | 'language.title' | 'language.subtitle'
   | 'onboarding.skip' | 'onboarding.next' | 'onboarding.start'
@@ -17,19 +17,20 @@ export type MobileTranslationKey =
 export const MOBILE_LANGUAGE_KEY = 'ceylon_royal_travels_language_v1';
 
 export const mobileLanguages: { code: MobileLanguage; englishName: string; nativeName: string; direction: 'ltr' | 'rtl' }[] = [
-  { code: 'ar', englishName: 'Arabic', nativeName: 'العربية', direction: 'rtl' },
-  { code: 'zh', englishName: 'Chinese', nativeName: '中文', direction: 'ltr' },
-  { code: 'ru', englishName: 'Russian', nativeName: 'Русский', direction: 'ltr' },
-  { code: 'ja', englishName: 'Japanese', nativeName: '日本語', direction: 'ltr' },
-  { code: 'fr', englishName: 'French', nativeName: 'Français', direction: 'ltr' },
-  { code: 'pl', englishName: 'Polish', nativeName: 'Polski', direction: 'ltr' },
   { code: 'en', englishName: 'English', nativeName: 'English', direction: 'ltr' },
+  { code: 'fr', englishName: 'French', nativeName: 'Francais', direction: 'ltr' },
+  { code: 'de', englishName: 'German', nativeName: 'Deutsch', direction: 'ltr' },
+  { code: 'ru', englishName: 'Russian', nativeName: 'Русский', direction: 'ltr' },
+  { code: 'ar', englishName: 'Arabic', nativeName: 'العربية', direction: 'rtl' },
+  { code: 'ja', englishName: 'Japanese', nativeName: '日本語', direction: 'ltr' },
+  { code: 'zh', englishName: 'Chinese', nativeName: '中文', direction: 'ltr' },
+  { code: 'ko', englishName: 'Korean', nativeName: '한국어', direction: 'ltr' },
+  { code: 'it', englishName: 'Italian', nativeName: 'Italiano', direction: 'ltr' },
+  { code: 'pl', englishName: 'Polish', nativeName: 'Polski', direction: 'ltr' },
+  { code: 'hi', englishName: 'Hindi', nativeName: 'हिन्दी', direction: 'ltr' },
   { code: 'ta', englishName: 'Tamil', nativeName: 'தமிழ்', direction: 'ltr' },
   { code: 'si', englishName: 'Sinhala', nativeName: 'සිංහල', direction: 'ltr' },
-  { code: 'de', englishName: 'German', nativeName: 'Deutsch', direction: 'ltr' },
   { code: 'nl', englishName: 'Dutch', nativeName: 'Nederlands', direction: 'ltr' },
-  { code: 'it', englishName: 'Italian', nativeName: 'Italiano', direction: 'ltr' },
-  { code: 'hi', englishName: 'Hindi', nativeName: 'हिन्दी', direction: 'ltr' },
 ];
 
 const en: Record<MobileTranslationKey, string> = {
@@ -111,20 +112,116 @@ const en: Record<MobileTranslationKey, string> = {
   'poi.guide.Shopping': 'Premium malls, gem stops, souvenirs, crafts, city precincts and boutique shopping.',
 };
 
-const dictionaries: Record<MobileLanguage, Partial<Record<MobileTranslationKey, string>>> = {
+const introDictionaries: Partial<Record<MobileLanguage, Partial<Record<MobileTranslationKey, string>>>> = {
+  fr: {
+    'language.kicker': 'Choisir la langue',
+    'language.title': 'Choisissez votre langue de voyage',
+    'language.subtitle': 'Votre choix sera garde pour cette preview mobile.',
+    'onboarding.skip': 'Passer',
+    'onboarding.next': 'Suivant',
+    'onboarding.start': 'Commencer',
+  },
+  de: {
+    'language.kicker': 'Sprache waehlen',
+    'language.title': 'Waehlen Sie Ihre Reisesprache',
+    'language.subtitle': 'Ihre Auswahl wird fuer diese mobile Vorschau gespeichert.',
+    'onboarding.skip': 'Ueberspringen',
+    'onboarding.next': 'Weiter',
+    'onboarding.start': 'Reise starten',
+  },
+  ru: {
+    'language.kicker': 'Выбор языка',
+    'language.title': 'Выберите язык путешествия',
+    'language.subtitle': 'Ваш выбор будет сохранен для мобильного просмотра.',
+    'onboarding.skip': 'Пропустить',
+    'onboarding.next': 'Далее',
+    'onboarding.start': 'Начать',
+  },
+  ar: {
+    'language.kicker': 'اختيار اللغة',
+    'language.title': 'اختر لغة السفر',
+    'language.subtitle': 'سيتم حفظ اختيارك لهذه المعاينة على الهاتف.',
+    'onboarding.skip': 'تخطي',
+    'onboarding.next': 'التالي',
+    'onboarding.start': 'ابدأ الرحلة',
+  },
+  ja: {
+    'language.kicker': '言語を選択',
+    'language.title': '旅行で使う言語を選択',
+    'language.subtitle': 'この選択はモバイルプレビューに保存されます。',
+    'onboarding.skip': 'スキップ',
+    'onboarding.next': '次へ',
+    'onboarding.start': '開始',
+  },
+  zh: {
+    'language.kicker': '选择语言',
+    'language.title': '选择你的旅行语言',
+    'language.subtitle': '你的选择会保存到此移动预览。',
+    'onboarding.skip': '跳过',
+    'onboarding.next': '下一步',
+    'onboarding.start': '开始旅程',
+  },
+  ko: {
+    'language.kicker': '언어 선택',
+    'language.title': '여행 언어를 선택하세요',
+    'language.subtitle': '선택한 언어가 모바일 미리보기에 저장됩니다.',
+    'onboarding.skip': '건너뛰기',
+    'onboarding.next': '다음',
+    'onboarding.start': '시작하기',
+  },
+  it: {
+    'language.kicker': 'Seleziona lingua',
+    'language.title': 'Scegli la lingua del viaggio',
+    'language.subtitle': 'La scelta verra salvata per questa anteprima mobile.',
+    'onboarding.skip': 'Salta',
+    'onboarding.next': 'Avanti',
+    'onboarding.start': 'Inizia',
+  },
+  pl: {
+    'language.kicker': 'Wybierz jezyk',
+    'language.title': 'Wybierz jezyk podrozy',
+    'language.subtitle': 'Wybor zostanie zapisany dla tej wersji mobilnej.',
+    'onboarding.skip': 'Pomin',
+    'onboarding.next': 'Dalej',
+    'onboarding.start': 'Start',
+  },
+  hi: {
+    'language.kicker': 'भाषा चुनें',
+    'language.title': 'अपनी यात्रा भाषा चुनें',
+    'language.subtitle': 'आपकी पसंद इस मोबाइल प्रीव्यू में सेव रहेगी।',
+    'onboarding.skip': 'छोड़ें',
+    'onboarding.next': 'आगे',
+    'onboarding.start': 'यात्रा शुरू करें',
+  },
+  ta: {
+    'language.kicker': 'மொழியை தேர்வு செய்யவும்',
+    'language.title': 'உங்கள் பயண மொழியை தேர்வு செய்யவும்',
+    'language.subtitle': 'இந்த மொபைல் முன்னோட்டத்திற்கு உங்கள் தேர்வு சேமிக்கப்படும்.',
+    'onboarding.skip': 'தவிர்க்க',
+    'onboarding.next': 'அடுத்து',
+    'onboarding.start': 'பயணம் தொடங்கு',
+  },
+  si: {
+    'language.kicker': 'භාෂාව තෝරන්න',
+    'language.title': 'ඔබගේ ගමන් භාෂාව තෝරන්න',
+    'language.subtitle': 'මෙම මොබයිල් පෙරදසුන සඳහා ඔබගේ තේරීම සුරැකේ.',
+    'onboarding.skip': 'මඟ හරින්න',
+    'onboarding.next': 'ඊළඟ',
+    'onboarding.start': 'ගමන අරඹන්න',
+  },
+  nl: {
+    'language.kicker': 'Taal kiezen',
+    'language.title': 'Kies je reistaal',
+    'language.subtitle': 'Je keuze wordt opgeslagen voor deze mobiele preview.',
+    'onboarding.skip': 'Overslaan',
+    'onboarding.next': 'Volgende',
+    'onboarding.start': 'Start reis',
+  },
+};
+
+const dictionaries: Partial<Record<MobileLanguage, Partial<Record<MobileTranslationKey, string>>>> = {
   en,
-  ar: { ...en, 'language.kicker': 'اختر اللغة', 'language.title': 'اختر لغة السفر', 'onboarding.skip': 'تخطي', 'onboarding.next': 'التالي', 'onboarding.start': 'ابدأ الرحلة', 'login.kicker': 'مرحباً بعودتك', 'login.continue': 'المتابعة كضيف', 'tab.home': 'الرئيسية', 'tab.explore': 'استكشف', 'tab.trips': 'رحلات', 'tab.profile': 'الملف', 'home.heroButton': 'استكشف الرحلات الفاخرة', 'home.planTrip': 'خطط رحلتي', 'profile.languageTitle': 'لغة التطبيق', 'profile.collectionTitle': 'مجموعتك', 'profile.emptySaved': 'اضغط على القلب لحفظ اختياراتك السياحية.', 'poi.cat.All': 'الكل', 'poi.family': 'عائلي', 'poi.matching': 'أماكن مطابقة' },
-  zh: { ...en, 'language.kicker': '选择语言', 'language.title': '选择您的旅行语言', 'onboarding.skip': '跳过', 'onboarding.next': '下一步', 'onboarding.start': '开始旅程', 'login.kicker': '欢迎回来', 'login.continue': '以访客继续', 'tab.home': '首页', 'tab.explore': '探索', 'tab.trips': '行程', 'tab.profile': '资料', 'profile.languageTitle': '应用语言', 'profile.collectionTitle': '您的收藏', 'poi.cat.All': '全部', 'poi.family': '家庭', 'poi.matching': '匹配景点' },
-  ru: { ...en, 'language.kicker': 'Выберите язык', 'language.title': 'Выберите язык путешествия', 'onboarding.skip': 'Пропустить', 'onboarding.next': 'Далее', 'onboarding.start': 'Начать', 'login.kicker': 'С возвращением', 'login.continue': 'Продолжить как гость', 'tab.home': 'Главная', 'tab.explore': 'Обзор', 'tab.trips': 'Туры', 'tab.profile': 'Профиль', 'profile.languageTitle': 'ЯЗЫК ПРИЛОЖЕНИЯ', 'profile.collectionTitle': 'Ваша коллекция', 'poi.cat.All': 'Все', 'poi.family': 'Семья', 'poi.matching': 'мест найдено' },
-  ja: { ...en, 'language.kicker': '言語を選択', 'language.title': '旅行言語を選択', 'onboarding.skip': 'スキップ', 'onboarding.next': '次へ', 'onboarding.start': '旅を始める', 'login.kicker': 'お帰りなさい', 'login.continue': 'ゲストとして続行', 'tab.home': 'ホーム', 'tab.explore': '探索', 'tab.trips': '旅', 'tab.profile': 'プロフィール', 'profile.languageTitle': 'アプリ言語', 'profile.collectionTitle': '保存コレクション', 'poi.cat.All': 'すべて', 'poi.family': '家族向け', 'poi.matching': '件のPOI' },
-  fr: { ...en, 'language.kicker': 'Choisir la langue', 'language.title': 'Choisissez votre langue de voyage', 'onboarding.skip': 'Passer', 'onboarding.next': 'Suivant', 'onboarding.start': 'Commencer', 'login.kicker': 'Bon retour', 'login.continue': 'Continuer en invité', 'tab.home': 'Accueil', 'tab.explore': 'Explorer', 'tab.trips': 'Voyages', 'tab.profile': 'Profil', 'profile.languageTitle': 'LANGUE DE L’APP', 'profile.collectionTitle': 'Votre collection', 'poi.cat.All': 'Tous', 'poi.family': 'Famille', 'poi.matching': 'POI trouvés' },
-  pl: { ...en, 'language.kicker': 'Wybierz język', 'language.title': 'Wybierz język podróży', 'onboarding.skip': 'Pomiń', 'onboarding.next': 'Dalej', 'onboarding.start': 'Rozpocznij', 'login.kicker': 'Witaj ponownie', 'login.continue': 'Kontynuuj jako gość', 'tab.home': 'Start', 'tab.explore': 'Odkrywaj', 'tab.trips': 'Podróże', 'tab.profile': 'Profil', 'profile.languageTitle': 'JĘZYK APLIKACJI', 'profile.collectionTitle': 'Twoja kolekcja', 'poi.cat.All': 'Wszystkie', 'poi.family': 'Rodzina', 'poi.matching': 'pasujących POI' },
-  ta: { ...en, 'language.kicker': 'மொழியைத் தேர்ந்தெடுக்கவும்', 'language.title': 'உங்கள் பயண மொழியைத் தேர்ந்தெடுக்கவும்', 'onboarding.skip': 'தவிர்க்கவும்', 'onboarding.next': 'அடுத்து', 'onboarding.start': 'பயணத்தை தொடங்கு', 'login.kicker': 'மீண்டும் வரவேற்கிறோம்', 'login.continue': 'விருந்தினராக தொடரவும்', 'tab.home': 'முகப்பு', 'tab.explore': 'ஆராய்க', 'tab.trips': 'பயணங்கள்', 'tab.profile': 'சுயவிவரம்', 'profile.languageTitle': 'செயலி மொழி', 'profile.collectionTitle': 'உங்கள் சேமிப்பு', 'poi.cat.All': 'அனைத்தும்', 'poi.family': 'குடும்பம்', 'poi.matching': 'பொருந்தும் இடங்கள்' },
-  si: { ...en, 'language.kicker': 'භාෂාව තෝරන්න', 'language.title': 'ඔබගේ සංචාරක භාෂාව තෝරන්න', 'onboarding.skip': 'මඟ හරින්න', 'onboarding.next': 'ඊළඟ', 'onboarding.start': 'ගමන ආරම්භ කරන්න', 'login.kicker': 'නැවත සාදරයෙන් පිළිගනිමු', 'login.continue': 'අමුත්තෙකු ලෙස ඉදිරියට', 'tab.home': 'මුල් පිටුව', 'tab.explore': 'ගවේෂණය', 'tab.trips': 'ගමන්', 'tab.profile': 'පැතිකඩ', 'profile.languageTitle': 'යෙදුමේ භාෂාව', 'profile.collectionTitle': 'ඔබගේ සුරැකුම්', 'poi.cat.All': 'සියල්ල', 'poi.family': 'පවුලට සුදුසු', 'poi.matching': 'ගැළපෙන ස්ථාන' },
-  de: { ...en, 'language.kicker': 'Sprache wählen', 'language.title': 'Wählen Sie Ihre Reisesprache', 'onboarding.skip': 'Überspringen', 'onboarding.next': 'Weiter', 'onboarding.start': 'Reise starten', 'login.kicker': 'Willkommen zurück', 'login.continue': 'Als Gast fortfahren', 'tab.home': 'Start', 'tab.explore': 'Entdecken', 'tab.trips': 'Reisen', 'tab.profile': 'Profil', 'profile.languageTitle': 'APP-SPRACHE', 'profile.collectionTitle': 'Ihre Sammlung', 'poi.cat.All': 'Alle', 'poi.family': 'Familie', 'poi.matching': 'passende POIs' },
-  nl: { ...en, 'language.kicker': 'Kies taal', 'language.title': 'Kies uw reistaal', 'onboarding.skip': 'Overslaan', 'onboarding.next': 'Volgende', 'onboarding.start': 'Start reis', 'login.kicker': 'Welkom terug', 'login.continue': 'Doorgaan als gast', 'tab.home': 'Home', 'tab.explore': 'Ontdek', 'tab.trips': 'Reizen', 'tab.profile': 'Profiel', 'profile.languageTitle': 'APP-TAAL', 'profile.collectionTitle': 'Uw collectie', 'poi.cat.All': 'Alles', 'poi.family': 'Familie', 'poi.matching': 'passende POI’s' },
-  it: { ...en, 'language.kicker': 'Scegli la lingua', 'language.title': 'Scegli la lingua del viaggio', 'onboarding.skip': 'Salta', 'onboarding.next': 'Avanti', 'onboarding.start': 'Inizia viaggio', 'login.kicker': 'Bentornato', 'login.continue': 'Continua come ospite', 'tab.home': 'Home', 'tab.explore': 'Esplora', 'tab.trips': 'Viaggi', 'tab.profile': 'Profilo', 'profile.languageTitle': 'LINGUA APP', 'profile.collectionTitle': 'La tua collezione', 'poi.cat.All': 'Tutti', 'poi.family': 'Famiglia', 'poi.matching': 'POI trovati' },
-  hi: { ...en, 'language.kicker': 'भाषा चुनें', 'language.title': 'अपनी यात्रा भाषा चुनें', 'onboarding.skip': 'छोड़ें', 'onboarding.next': 'आगे', 'onboarding.start': 'यात्रा शुरू करें', 'login.kicker': 'वापसी पर स्वागत है', 'login.continue': 'अतिथि के रूप में जारी रखें', 'tab.home': 'होम', 'tab.explore': 'देखें', 'tab.trips': 'यात्राएं', 'tab.profile': 'प्रोफ़ाइल', 'profile.languageTitle': 'ऐप भाषा', 'profile.collectionTitle': 'आपका संग्रह', 'poi.cat.All': 'सभी', 'poi.family': 'परिवार', 'poi.matching': 'मिलते POI' },
+  ...introDictionaries,
 };
 
 export function isMobileLanguage(value: string | null): value is MobileLanguage {

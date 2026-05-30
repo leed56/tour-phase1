@@ -1,4 +1,5 @@
 import { Compass, Home, Hotel, Package, User } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Screen } from '../types';
 
 interface Props {
@@ -20,7 +21,7 @@ export default function PremiumBottomNav({ active, onNavigate }: Props) {
   );
 }
 
-function NavButton({ label, active, icon, onClick }: { label: string; active: boolean; icon: React.ReactNode; onClick: () => void }) {
+function NavButton({ label, active, icon, onClick }: { label: string; active: boolean; icon: ReactNode; onClick: () => void }) {
   return (
     <button onClick={onClick} className={`flex min-w-12 flex-col items-center gap-1 rounded-2xl px-2 py-1.5 text-[10px] transition-all ${active ? 'bg-gold/15 text-gold' : 'text-white/35'}`}>
       {icon}

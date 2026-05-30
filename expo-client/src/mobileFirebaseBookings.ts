@@ -1,38 +1,59 @@
 import type { BookingRequest } from './BookingStorage';
+import { getAuth } from 'firebase/auth';
+import { doc, getFirestore, serverTimestamp, setDoc, Timestamp } from 'firebase/firestore';
+import { getMobileFirebaseApp, hasMobileFirebaseConfig } from './mobileFirebaseApp';
 
-const firebaseProjectId = 'torism-8b895';
-const firestoreBaseUrl = `https://firestore.googleapis.com/v1/projects/${firebaseProjectId}/databases/(default)/documents`;
+const BOOKING_INQUIRIES_COLLECTION = 'booking_inquiries';
 
-function stringValue(value?: string) {
-  return { stringValue: value || '' };
+function sourceForCategory(category: string) {
+  if (category === 'hotels') return 'hotel-detail';
+  if (category === 'vehicles') return 'vehicle-rental';
+  if (category === 'packages') return 'package-detail';
+  return 'general';
+}
+
+function parseGuestCount(travelers: string) {
+  const match = travelers.match(/\d+/);
+  return match ? Number(match[0]) : null;
 }
 
 export async function saveFirebaseBookingRequest(request: BookingRequest): Promise<boolean> {
+  if (!hasMobileFirebaseConfig()) return false;
+
   try {
-    const response = await fetch(`${firestoreBaseUrl}/bookingRequests?documentId=${request.id}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        fields: {
-          id: stringValue(request.id),
-          itemId: stringValue(request.itemId),
-          itemTitle: stringValue(request.itemTitle),
-          category: stringValue(request.category),
-          price: stringValue(request.price),
-          name: stringValue(request.name),
-          date: stringValue(request.date),
-          travelers: stringValue(request.travelers),
-          phone: stringValue(request.phone),
-          note: stringValue(request.note),
-          status: stringValue(request.status),
-          createdAt: { timestampValue: request.createdAt },
-          userId: stringValue('device_guest'),
-          source: stringValue('expo-client'),
-        },
-      }),
-    });
-    return response.ok;
-  } catch {
+    const app = getMobileFirebaseApp();
+    const authUser = getAuth(app).currentUser;
+    const guestCount = parseGuestCount(request.travelers);
+    const message = request.note || `${request.category} booking request for ${request.itemTitle}`;
+
+    await setDoc(doc(getFirestore(app), BOOKING_INQUIRIES_COLLECTION, request.id), {
+      customerName: request.name,
+      phone: request.phone,
+      email: authUser?.email || '',
+      message,
+      source: sourceForCategory(request.category),
+      status: 'new',
+      preferredDate: request.date,
+      guestCount,
+      budget: request.price || '',
+      itemId: request.itemId,
+      itemTitle: request.itemTitle,
+      mobileBookingId: request.id,
+      category: request.category,
+      price: request.price || '',
+      travelers: request.travelers,
+      note: request.note,
+      mobileStatus: request.status,
+      createdAt: Timestamp.fromDate(new Date(request.createdAt)),
+      updatedAt: serverTimestamp(),
+      userId: authUser?.uid || 'device_guest',
+      userEmail: authUser?.email || '',
+      sourceApp: 'expo-client',
+    }, { merge: false });
+
+    return true;
+  } catch (error) {
+    console.warn('Failed to save Firebase booking request', error);
     return false;
   }
 }

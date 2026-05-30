@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { destinations, hotels, tourPackages } from '../data/premiumContent';
 import { loadAppContent } from '../services/appContentService';
 import { subscribePublishedInventory } from '../services/firestoreSync';
@@ -8,7 +8,7 @@ function replaceArray<T>(target: T[], source: T[]) {
   target.splice(0, target.length, ...source);
 }
 
-export default function AppContentBridge({ children }: { children: React.ReactNode }) {
+export default function AppContentBridge({ children }: { children: ReactNode }) {
   const [, setVersion] = useState(0);
 
   useEffect(() => {
