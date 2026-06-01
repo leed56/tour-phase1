@@ -9,9 +9,8 @@ export const productionConfig = {
     baseUrl: 'https://www.booking.com/searchresults.html',
   },
   subscriptions: [
-    { id: 'free', name: 'Explorer', price: 'Free', period: '', features: ['Browse destinations', 'Save bookings locally', 'Basic AI chat'] },
-    { id: 'royal_monthly', name: 'Royal Monthly', price: 'USD 4.99', period: 'month', features: ['AI itinerary planner', 'Premium concierge', 'Priority booking support'] },
-    { id: 'royal_yearly', name: 'Royal Yearly', price: 'USD 39.99', period: 'year', features: ['Best value', 'Full AI concierge', 'Exclusive travel deals'] },
+    { id: 'explorer', name: 'Explorer', price: 'Free', period: '', features: ['Browse all 50 destinations', 'View vehicle rentals', 'Basic map access', '3 AI chat messages per day'] },
+    { id: 'royal', name: 'Ceylon Royal', price: 'USD 1.99', period: 'month', features: ['Unlimited AI travel concierge', 'Smart AI itinerary generation', 'Premium hotel AI matching', 'Offline saved itineraries', 'Priority booking support', 'Ad-free experience', 'Exclusive travel deals'] },
   ],
   releaseChecklist: [
     'Configure Firebase Auth providers: Google and Apple',

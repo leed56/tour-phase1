@@ -12,6 +12,7 @@ export type PremiumPOI = {
   luxuryTag: string;
   familyFriendly: boolean;
   rating: string;
+  isSecret?: boolean;
 };
 
 export const poiCategories: POICategory[] = ['Heritage', 'Beach', 'Hill Country', 'Wildlife', 'Adventure', 'Religious', 'Food', 'Shopping'];
@@ -33,10 +34,12 @@ export const premiumPOIs: PremiumPOI[] = [
   { id: 'dambulla-cave', title: 'Dambulla Cave Temple', category: 'Heritage', location: 'Dambulla', district: 'Matale', subtitle: 'Ancient cave murals and Buddha statues', bestTime: 'Morning', duration: '1-2 hrs', luxuryTag: 'Cultural route stop', familyFriendly: true, rating: '4.8' },
   { id: 'polonnaruwa', title: 'Polonnaruwa Ancient City', category: 'Heritage', location: 'Polonnaruwa', district: 'Polonnaruwa', subtitle: 'Royal ruins, temples and stone sculptures', bestTime: 'Morning', duration: '3-4 hrs', luxuryTag: 'Private cycling tour', familyFriendly: true, rating: '4.8' },
   { id: 'anuradhapura', title: 'Anuradhapura Sacred City', category: 'Heritage', location: 'Anuradhapura', district: 'Anuradhapura', subtitle: 'Ancient stupas and royal history', bestTime: 'Morning', duration: '4-5 hrs', luxuryTag: 'Sacred city guide', familyFriendly: true, rating: '4.8' },
-  { id: 'ritigala', title: 'Ritigala Monastery', category: 'Heritage', location: 'Ritigala', district: 'Anuradhapura', subtitle: 'Forest monastery and archaeological trail', bestTime: 'Morning', duration: '2-3 hrs', luxuryTag: 'Quiet heritage escape', familyFriendly: true, rating: '4.7' },
+  { id: 'ritigala', title: 'Ritigala Monastery', category: 'Heritage', location: 'Ritigala', district: 'Anuradhapura', subtitle: 'Forest monastery and archaeological trail', bestTime: 'Morning', duration: '2-3 hrs', luxuryTag: 'Quiet heritage escape', familyFriendly: true, rating: '4.7', isSecret: true },
+  { id: 'diyaluma-upper', title: 'Upper Diyaluma Secret Pools', category: 'Adventure', location: 'Koslanda', district: 'Badulla', subtitle: 'Hidden natural infinity pools above the falls', bestTime: 'Morning', duration: 'Half day', luxuryTag: 'Exclusive nature hike', familyFriendly: false, rating: '4.9', isSecret: true },
 
   { id: 'bentota', title: 'Bentota Beach', category: 'Beach', location: 'Bentota', district: 'Galle', subtitle: 'Golden beach, villas and watersports', bestTime: 'Evening', duration: 'Half day', luxuryTag: 'Beach villa access', familyFriendly: true, rating: '4.8' },
   { id: 'mirissa', title: 'Mirissa Beach', category: 'Beach', location: 'Mirissa', district: 'Matara', subtitle: 'Whale watching and relaxed coast', bestTime: 'Morning', duration: 'Half day', luxuryTag: 'Private whale tour', familyFriendly: true, rating: '4.8' },
+  { id: 'secret-beach-mirissa', title: 'Secret Beach Mirissa', category: 'Beach', location: 'Mirissa', district: 'Matara', subtitle: 'Hidden cove with pristine sands and calm waters', bestTime: 'Morning', duration: 'Half day', luxuryTag: 'Private beach access', familyFriendly: true, rating: '4.8', isSecret: true },
   { id: 'unawatuna', title: 'Unawatuna Beach', category: 'Beach', location: 'Unawatuna', district: 'Galle', subtitle: 'Calm beach, cafes and family swimming', bestTime: 'Evening', duration: 'Half day', luxuryTag: 'Family beach stop', familyFriendly: true, rating: '4.7' },
   { id: 'arugam-bay', title: 'Arugam Bay', category: 'Beach', location: 'Arugam Bay', district: 'Ampara', subtitle: 'Surf culture and east coast vibes', bestTime: 'Morning', duration: 'Full day', luxuryTag: 'Surf concierge', familyFriendly: false, rating: '4.7' },
   { id: 'pasikuda', title: 'Pasikuda Beach', category: 'Beach', location: 'Pasikuda', district: 'Batticaloa', subtitle: 'Shallow calm bay and resorts', bestTime: 'Evening', duration: 'Half day', luxuryTag: 'Resort coastline', familyFriendly: true, rating: '4.8' },
@@ -49,6 +52,7 @@ export const premiumPOIs: PremiumPOI[] = [
   { id: 'adams-peak', title: "Adam's Peak", category: 'Hill Country', location: 'Nallathanniya', district: 'Ratnapura', subtitle: 'Sacred mountain sunrise climb', bestTime: 'Night climb', duration: '6-8 hrs', luxuryTag: 'Pilgrim route support', familyFriendly: false, rating: '4.7' },
   { id: 'liptons-seat', title: "Lipton's Seat", category: 'Hill Country', location: 'Haputale', district: 'Badulla', subtitle: 'Tea estate panorama and sunrise viewpoint', bestTime: 'Sunrise', duration: '2 hrs', luxuryTag: 'Tea country drive', familyFriendly: true, rating: '4.7' },
 
+  { id: 'secret-elephant-gathering', title: 'Secret Elephant Gathering', category: 'Wildlife', location: 'Minneriya', district: 'Polonnaruwa', subtitle: 'Exclusive private safari route to witness hundreds of elephants', bestTime: 'Evening', duration: '3-4 hrs', luxuryTag: 'Private 4x4 access', familyFriendly: true, rating: '4.9', isSecret: true },
   { id: 'yala', title: 'Yala National Park', category: 'Wildlife', location: 'Yala', district: 'Hambantota', subtitle: 'Leopard safari and luxury camps', bestTime: 'Morning safari', duration: 'Half day', luxuryTag: 'Private safari jeep', familyFriendly: true, rating: '4.9' },
   { id: 'udawalawe', title: 'Udawalawe National Park', category: 'Wildlife', location: 'Udawalawe', district: 'Ratnapura', subtitle: 'Elephants and family-friendly safari', bestTime: 'Morning', duration: 'Half day', luxuryTag: 'Elephant safari', familyFriendly: true, rating: '4.8' },
   { id: 'wilpattu', title: 'Wilpattu National Park', category: 'Wildlife', location: 'Wilpattu', district: 'Puttalam', subtitle: 'Quiet safari, lakes and leopard territory', bestTime: 'Morning', duration: 'Full day', luxuryTag: 'Remote safari', familyFriendly: true, rating: '4.7' },

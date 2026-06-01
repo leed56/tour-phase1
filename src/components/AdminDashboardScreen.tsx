@@ -7,7 +7,7 @@ import { getDashboardHealthLabel, getAdminDashboardSummary, type AdminDashboardS
 import { ADMIN_STORE_CHANGED_EVENT, adminStoreKeys, readAdminData } from '../services/adminStore';
 import { getBookingInquiryStats } from '../services/bookingInquiryService';
 import { syncInventoryToFirebase } from '../services/firebaseAdminSync';
-import { hasFirebaseConfig } from '../services/firebase';
+import { hasFirebaseConfig, getFirebaseAuth } from '../services/firebase';
 import AdminHotelManager from './AdminHotelManager';
 import AdminPackageManager from './AdminPackageManager';
 import AdminPOIManager from './AdminPOIManager';
@@ -84,6 +84,11 @@ export default function AdminDashboardScreen({ onBack }: Props) {
   }, []);
 
   const logout = () => {
+    try {
+      void getFirebaseAuth()?.signOut();
+    } catch (e) {
+      console.error('Firebase signout error', e);
+    }
     sessionStorage.removeItem('crt_admin_logged_in');
     sessionStorage.removeItem('crt_firebase_admin_logged_in_v2');
     window.location.href = '/admin';

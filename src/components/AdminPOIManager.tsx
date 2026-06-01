@@ -33,6 +33,7 @@ export default function AdminPOIManager() {
   const [longitude, setLongitude] = useState('');
   const [statusMessage, setStatusMessage] = useState('Loading POIs...');
   const [isSaving, setIsSaving] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const loadPOIs = async () => {
     try {
@@ -171,6 +172,12 @@ export default function AdminPOIManager() {
     setStatusMessage(`Sample loaded: ${sample.name}`);
   };
 
+  const filteredItems = items.filter(
+    (poi) =>
+      poi.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      poi.region.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
   return (
     <div className="luxury-card mt-6 rounded-[2rem] p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -182,19 +189,19 @@ export default function AdminPOIManager() {
       </div>
 
       <div className="mt-5 grid gap-3 md:grid-cols-2">
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="POI name" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white" />
-        <input value={region} onChange={(e) => setRegion(e.target.value)} placeholder="Region" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white" />
-        <select value={category} onChange={(e) => setCategory(e.target.value as POI['category'])} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white">
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="POI name" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white font-sans" />
+        <input value={region} onChange={(e) => setRegion(e.target.value)} placeholder="Region" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white font-sans" />
+        <select value={category} onChange={(e) => setCategory(e.target.value as POI['category'])} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white font-sans">
           {['Heritage', 'Beach', 'Wildlife', 'Hill Country', 'City', 'Religious', 'Adventure', 'Nature', 'Shopping', 'Food'].map((item) => <option key={item} value={item} className="bg-bg-deep">{item}</option>)}
         </select>
-        <select value={crowdLevel} onChange={(e) => setCrowdLevel(e.target.value as POI['crowdLevel'])} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white">
+        <select value={crowdLevel} onChange={(e) => setCrowdLevel(e.target.value as POI['crowdLevel'])} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white font-sans">
           {['Low', 'Medium', 'High'].map((item) => <option key={item} value={item} className="bg-bg-deep">{item}</option>)}
         </select>
-        <input value={latitude} onChange={(e) => setLatitude(e.target.value)} placeholder="Latitude e.g. 7.9570" inputMode="decimal" className={`rounded-2xl border ${validLat(latitude) ? 'border-white/10' : 'border-red-400/60'} bg-white/5 px-4 py-3 text-sm text-white`} />
-        <input value={longitude} onChange={(e) => setLongitude(e.target.value)} placeholder="Longitude e.g. 80.7603" inputMode="decimal" className={`rounded-2xl border ${validLng(longitude) ? 'border-white/10' : 'border-red-400/60'} bg-white/5 px-4 py-3 text-sm text-white`} />
+        <input value={latitude} onChange={(e) => setLatitude(e.target.value)} placeholder="Latitude e.g. 7.9570" inputMode="decimal" className={`rounded-2xl border ${validLat(latitude) ? 'border-white/10' : 'border-red-400/60'} bg-white/5 px-4 py-3 text-sm text-white font-sans`} />
+        <input value={longitude} onChange={(e) => setLongitude(e.target.value)} placeholder="Longitude e.g. 80.7603" inputMode="decimal" className={`rounded-2xl border ${validLng(longitude) ? 'border-white/10' : 'border-red-400/60'} bg-white/5 px-4 py-3 text-sm text-white font-sans`} />
       </div>
 
-      <div className="mt-3 rounded-2xl border border-gold/15 bg-gold/5 p-3 text-xs text-white/55">
+      <div className="mt-3 rounded-2xl border border-gold/15 bg-gold/5 p-3 text-xs text-white/55 font-sans">
         Exact map pin: {latitude && longitude ? <span className="text-gold">{latitude}, {longitude}</span> : 'Add latitude and longitude for perfect mobile map marker.'}
         <div className="mt-2 flex flex-wrap gap-2">
           <button onClick={() => fillSample({ name: 'Sigiriya Rock Fortress', region: 'Matale', category: 'Heritage', latitude: '7.9570', longitude: '80.7603' })} className="rounded-full bg-white/5 px-3 py-1.5 text-gold">Sigiriya</button>
@@ -203,52 +210,81 @@ export default function AdminPOIManager() {
         </div>
       </div>
 
-      <div className="mt-4">
+      <div className="mt-4 font-sans">
         <AdminImageUpload label="POI image" value={image} onChange={setImage} folder="pois" />
       </div>
 
-      {statusMessage && <p className="mt-3 rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-xs text-gold">{statusMessage}</p>}
+      {statusMessage && <p className="mt-3 rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-xs text-gold font-sans">{statusMessage}</p>}
 
-      <div className="mt-4 flex flex-wrap gap-3">
+      <div className="mt-4 flex flex-wrap gap-3 font-sans">
         <button disabled={isSaving} onClick={submitPOI} className="gold-shimmer rounded-2xl px-5 py-3 font-bold text-black disabled:opacity-60">{isSaving ? 'Saving...' : editingId ? 'Update POI' : 'Add POI'}</button>
         {editingId && <button onClick={resetForm} className="rounded-2xl border border-white/10 px-5 py-3 text-sm font-semibold text-white/70">Cancel</button>}
         <button onClick={loadPOIs} className="rounded-2xl border border-gold/30 px-5 py-3 text-sm font-semibold text-gold">Reload</button>
       </div>
 
-      <div className="mt-5 space-y-3">
-        {items.map((poi) => {
-          const badge = getPublishBadge(poi.status);
-          const poiLat = poi.latitude || poi.lat;
-          const poiLng = poi.longitude || poi.lng;
-          return (
-            <div key={poi.id} className="rounded-2xl border border-white/10 bg-white/5 p-4">
-              <div className="flex items-center justify-between gap-4">
-                <div className="flex min-w-0 items-center gap-3">
-                  <img src={poi.image} alt={poi.name} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="truncate font-semibold text-white">{poi.name}</p>
-                      <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badge.className}`}>{badge.label}</span>
-                      {poi.featured && <span className="rounded-full border border-gold/30 bg-gold/10 px-2 py-0.5 text-[10px] font-semibold text-gold">Featured</span>}
+      <div className="mt-6 border-t border-white/10 pt-5 font-sans">
+        <div className="relative">
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search POIs by name or region..."
+            className="w-full rounded-2xl border border-white/10 bg-white/5 pl-10 pr-4 py-3 text-sm text-white font-sans placeholder-white/30 focus:border-gold focus:outline-none"
+          />
+          <div className="absolute left-4 top-3.5 text-white/40">
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+          </div>
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery('')}
+              className="absolute right-4 top-3 text-xs text-gold hover:text-white"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-4 space-y-3 font-sans">
+        {filteredItems.length === 0 ? (
+          <p className="py-8 text-center text-sm text-white/40">No matching POIs found.</p>
+        ) : (
+          filteredItems.map((poi) => {
+            const badge = getPublishBadge(poi.status);
+            const poiLat = poi.latitude || poi.lat;
+            const poiLng = poi.longitude || poi.lng;
+            return (
+              <div key={poi.id} className="rounded-2xl border border-white/10 bg-white/5 p-4">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <img src={poi.image} alt={poi.name} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate font-semibold text-white">{poi.name}</p>
+                        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badge.className}`}>{badge.label}</span>
+                        {poi.featured && <span className="rounded-full border border-gold/30 bg-gold/10 px-2 py-0.5 text-[10px] font-semibold text-gold">Featured</span>}
+                      </div>
+                      <p className="text-xs text-white/50">{poi.region} · {poi.category} · Crowd {poi.crowdLevel}</p>
+                      <p className="mt-1 text-[10px] text-gold/80">Map: {poiLat && poiLng ? `${poiLat}, ${poiLng}` : 'No exact coordinates yet'}</p>
                     </div>
-                    <p className="text-xs text-white/50">{poi.region} · {poi.category} · Crowd {poi.crowdLevel}</p>
-                    <p className="mt-1 text-[10px] text-gold/80">Map: {poiLat && poiLng ? `${poiLat}, ${poiLng}` : 'No exact coordinates yet'}</p>
+                  </div>
+                  <div className="flex shrink-0 gap-2">
+                    <button onClick={() => beginEdit(poi)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">Edit</button>
+                    <button onClick={() => deletePOI(poi.id)} className="rounded-xl border border-red-400/30 px-3 py-2 text-xs text-red-300">Delete</button>
                   </div>
                 </div>
-                <div className="flex shrink-0 gap-2">
-                  <button onClick={() => beginEdit(poi)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">Edit</button>
-                  <button onClick={() => deletePOI(poi.id)} className="rounded-xl border border-red-400/30 px-3 py-2 text-xs text-red-300">Delete</button>
+                <div className="mt-3 flex flex-wrap gap-2 border-t border-white/10 pt-3">
+                  <button onClick={() => updatePOI(poi.id, publishItem, 'POI published and synced.')} className="rounded-xl border border-emerald-400/30 px-3 py-2 text-xs text-emerald-200">Publish</button>
+                  <button onClick={() => updatePOI(poi.id, draftItem, 'POI moved to draft and synced.')} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">Draft</button>
+                  <button onClick={() => updatePOI(poi.id, hideItem, 'POI hidden and synced.')} className="rounded-xl border border-white/15 px-3 py-2 text-xs text-white/60">Hide</button>
+                  <button onClick={() => updatePOI(poi.id, toggleFeatured, 'POI featured status synced.')} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">{poi.featured ? 'Unfeature' : 'Feature'}</button>
                 </div>
               </div>
-              <div className="mt-3 flex flex-wrap gap-2 border-t border-white/10 pt-3">
-                <button onClick={() => updatePOI(poi.id, publishItem, 'POI published and synced.')} className="rounded-xl border border-emerald-400/30 px-3 py-2 text-xs text-emerald-200">Publish</button>
-                <button onClick={() => updatePOI(poi.id, draftItem, 'POI moved to draft and synced.')} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">Draft</button>
-                <button onClick={() => updatePOI(poi.id, hideItem, 'POI hidden and synced.')} className="rounded-xl border border-white/15 px-3 py-2 text-xs text-white/60">Hide</button>
-                <button onClick={() => updatePOI(poi.id, toggleFeatured, 'POI featured status synced.')} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">{poi.featured ? 'Unfeature' : 'Feature'}</button>
-              </div>
-            </div>
-          );
-        })}
+            );
+          })
+        )}
       </div>
     </div>
   );

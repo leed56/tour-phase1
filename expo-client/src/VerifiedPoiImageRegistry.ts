@@ -1,5 +1,6 @@
 import { verifiedPoiImageRegistryBatch2 } from './VerifiedPoiImageRegistryBatch2';
 import { verifiedPoiImageRegistryBatch3 } from './VerifiedPoiImageRegistryBatch3';
+import { verifiedPoiImageRegistryBatch4 } from './VerifiedPoiImageRegistryBatch4';
 
 export type VerifiedPoiImageAsset = {
   key: string;
@@ -65,10 +66,31 @@ export const verifiedPoiImageRegistry: Record<string, VerifiedPoiImageAsset[]> =
   ...verifiedPoiImageRegistryBase,
   ...verifiedPoiImageRegistryBatch2,
   ...verifiedPoiImageRegistryBatch3,
+  ...verifiedPoiImageRegistryBatch4,
 };
 
+export function normalizeRegistryKey(poiId: string): string {
+  const cleanId = poiId.toLowerCase().trim();
+  
+  // Only needed for the few POIs where the data-seed ID differs from the registry key.
+  // Since Batch4 now uses the EXACT same IDs as PoiHotelVehicleData.ts, most lookups
+  // just fall through to the direct return at the bottom.
+  const keyMap: Record<string, string> = {
+    'tooth-relic': 'temple-tooth',
+    'mirissa': 'mirissa-beach',
+    'nine-arch': 'ella-nine-arch',
+    'yala': 'yala-national-park',
+    'dambulla-cave': 'dambulla-cave-temple',
+    'little-adam-peak': 'little-adams-peak',
+  };
+
+  if (keyMap[cleanId]) return keyMap[cleanId];
+  return cleanId;
+}
+
 export function getVerifiedPoiImages(poiId: string) {
-  return verifiedPoiImageRegistry[poiId] || [];
+  const key = normalizeRegistryKey(poiId);
+  return verifiedPoiImageRegistry[key] || [];
 }
 
 export function getVerifiedPoiCoverImage(poiId: string) {

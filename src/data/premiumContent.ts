@@ -70,6 +70,7 @@ export const destinations: Destination[] = [
 ];
 
 export const hotels: Hotel[] = [
+  // LUXURY (2)
   {
     id: 'heritance-kandalama',
     name: 'Heritance Kandalama',
@@ -86,24 +87,95 @@ export const hotels: Hotel[] = [
       'https://images.unsplash.com/photo-1582719508461-905c673771fd?q=80&w=500&auto=format&fit=crop',
     ],
     special: 'A Geoffrey Bawa-inspired sanctuary wrapped into the rock, forest, and lake landscape near Sigiriya.',
+    bookingUrl: 'https://www.booking.com/searchresults.html?ss=Heritance%20Kandalama%20Sri%20Lanka&aid=YOUR_AFFILIATE_ID'
   },
   {
-    id: 'galle-face-hotel',
-    name: 'Galle Face Hotel',
-    location: 'Colombo Oceanfront',
-    price: 280,
-    rating: 4.8,
-    image: 'https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?q=80&w=900&auto=format&fit=crop',
-    category: 'Heritage Icon',
-    amenities: ['Oceanfront Pool', 'Heritage Bar', 'Spa', 'Airport Transfer', 'Concierge'],
-    roomTypes: ['Heritage Room', 'Ocean View Suite', 'Royal Suite'],
+    id: 'amangalla-galle',
+    name: 'Amangalla',
+    location: 'Galle Fort Heritage Zone',
+    price: 350,
+    rating: 4.9,
+    image: 'https://images.unsplash.com/photo-1546412414-8035e1776c9a?q=80&w=900&auto=format&fit=crop',
+    category: 'Colonial Luxury',
+    amenities: ['Vintage Pool', 'Heritage Library', 'Classic Spa', 'Fine Dining', 'Personal Butler'],
+    roomTypes: ['Garden Bedroom', 'Fort Suite', 'Amangalla Suite'],
     gallery: [
+      'https://images.unsplash.com/photo-1566073771259-6a8506099945?q=80&w=500&auto=format&fit=crop',
       'https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?q=80&w=500&auto=format&fit=crop',
+    ],
+    special: 'A colonial-era luxury address with ocean views, old-world charm, and easy access to Galle Fort walk.',
+    bookingUrl: 'https://www.booking.com/searchresults.html?ss=Amangalla%20Galle%20Sri%20Lanka&aid=YOUR_AFFILIATE_ID'
+  },
+  // MID-RANGE (2)
+  {
+    id: 'cinnamon-grand-colombo',
+    name: 'Cinnamon Grand Colombo',
+    location: 'Colombo Business District',
+    price: 150,
+    rating: 4.7,
+    image: 'https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?q=80&w=900&auto=format&fit=crop',
+    category: 'City Premium',
+    amenities: ['2 Swimming Pools', '10+ Restaurants', 'Luxury Gym', 'Fiber WiFi', 'Angsana Spa'],
+    roomTypes: ['Premium Room', 'Executive Room', 'Grand Suite'],
+    gallery: [
       'https://images.unsplash.com/photo-1590490360182-c33d57733427?q=80&w=500&auto=format&fit=crop',
       'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?q=80&w=500&auto=format&fit=crop',
     ],
-    special: 'A colonial-era luxury address with ocean views, old-world charm, and easy access to Colombo city life.',
+    special: 'A premier city resort in the heart of Colombo with world-class dining, pool decks, and business ease.',
+    bookingUrl: 'https://www.booking.com/searchresults.html?ss=Cinnamon%20Grand%20Colombo%20Sri%20Lanka&aid=YOUR_AFFILIATE_ID'
   },
+  {
+    id: 'the-golden-crown-kandy',
+    name: 'The Golden Crown Hotel',
+    location: 'Kandy Hill Capital',
+    price: 160,
+    rating: 4.7,
+    image: 'https://images.unsplash.com/photo-1582719508461-905c673771fd?q=80&w=900&auto=format&fit=crop',
+    category: 'Hill Premium',
+    amenities: ['Rooftop Pool', 'Luxury Gym', 'Sky Bar', 'Ayurvedic Treatment', 'High-Speed WiFi'],
+    roomTypes: ['Deluxe Room', 'Junior Suite', 'Crown Suite'],
+    gallery: [
+      'https://images.unsplash.com/photo-1571896349842-33c89424de2d?q=80&w=500&auto=format&fit=crop',
+      'https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?q=80&w=500&auto=format&fit=crop',
+    ],
+    special: 'A 5-star hill country retreat offering spectacular mountain views, premium suites, and tranquil surroundings.',
+    bookingUrl: 'https://www.booking.com/searchresults.html?ss=The%20Golden%20Crown%20Hotel%20Kandy%20Sri%20Lanka&aid=YOUR_AFFILIATE_ID'
+  },
+  // BOUTIQUE (2)
+  {
+    id: '98-acres-resort-ella',
+    name: '98 Acres Resort & Spa',
+    location: 'Ella Mountain Slopes',
+    price: 290,
+    rating: 4.9,
+    image: 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?q=80&w=900&auto=format&fit=crop',
+    category: 'Eco Boutique',
+    amenities: ['Mountain View Pool', 'Helipad', 'Signature Spa', 'Luxury Chalet', 'Free WiFi'],
+    roomTypes: ['Standard Chalet', 'Premium Deluxe Chalet', 'Grand Executive Suite'],
+    gallery: [
+      'https://images.unsplash.com/photo-1571896349842-33c89424de2d?q=80&w=500&auto=format&fit=crop',
+      'https://images.unsplash.com/photo-1582719508461-905c673771fd?q=80&w=500&auto=format&fit=crop',
+    ],
+    special: 'An award-winning scenic eco-resort nestled on a 98-acre tea estate in spectacular Ella hills.',
+    bookingUrl: 'https://www.booking.com/searchresults.html?ss=98%20Acres%20Resort%20Ella%20Sri%20Lanka&aid=YOUR_AFFILIATE_ID'
+  },
+  {
+    id: 'cape-weligama-resort',
+    name: 'Cape Weligama',
+    location: 'Weligama Clifftop',
+    price: 310,
+    rating: 4.8,
+    image: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?q=80&w=900&auto=format&fit=crop',
+    category: 'Oceanfront Boutique',
+    amenities: ['Moon Pool', 'Clifftop Dining', 'Direct Beach Access', 'Ayurvedic Spa', 'Private Butler'],
+    roomTypes: ['Verandah Villa', 'Cape Pool Villa', 'Ocean Residence'],
+    gallery: [
+      'https://images.unsplash.com/photo-1566073771259-6a8506099945?q=80&w=500&auto=format&fit=crop',
+      'https://images.unsplash.com/photo-1590490360182-c33d57733427?q=80&w=500&auto=format&fit=crop',
+    ],
+    special: 'A premier clifftop luxury resort on Sri Lanka’s south coast with panoramic ocean views and private pool villas.',
+    bookingUrl: 'https://www.booking.com/searchresults.html?ss=Cape%20Weligama%20Sri%20Lanka&aid=YOUR_AFFILIATE_ID'
+  }
 ];
 
 export const tourPackages: TourPackage[] = [

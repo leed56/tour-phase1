@@ -71,6 +71,7 @@ export interface Hotel {
   roomTypes: string[];
   gallery: string[];
   special: string;
+  bookingUrl?: string;
   translations?: {
     name?: MultilingualText;
     location?: MultilingualText;

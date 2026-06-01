@@ -1,6 +1,6 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -28,6 +28,7 @@ const aiItinerary = require('../assets/home/ai-itinerary.png');
 const travelConcierge = require('../assets/home/travel-concierge.png');
 const dambulla = require('../assets/pois/dambulla-cave-temple/cover.jpg');
 const yala = require('../assets/pois/yala-national-park/cover.jpg');
+const sriLankaMap = require('../assets/home/sri-lanka-map.png');
 
 type PremiumIcon = keyof typeof MaterialCommunityIcons.glyphMap;
 
@@ -219,21 +220,28 @@ export function OnboardingScreen({ index, language = 'en', onNext, onSkip, t }: 
   }
 
   return (
-    <PremiumBackground>
+    <ImageBackground source={sriLankaMap} style={styles.full} imageStyle={styles.coverImage}>
+      <LinearGradient colors={['transparent', 'rgba(0,18,16,0.6)', '#00110f']} style={StyleSheet.absoluteFill} />
       <StatusBarMock />
       <SkipButton onPress={onSkip} label={t('onboarding.skip')} rtl={rtl} />
-      <View style={[styles.mapStage, compact && styles.mapStageCompact]}>
-        <SriLankaMapGraphic compact={compact} />
+      <View style={styles.onboardingBottom}>
         <Text style={[styles.aiTitle, rtl && styles.textRight]}>{slide.title}</Text>
-        <Text style={[styles.aiText, rtl && styles.textRight]}>{slide.text}</Text>
-        <View style={styles.aiFeatures}>
-          {(slide.features || []).map((feature) => (
-            <FeatureChip key={feature.label} icon={feature.icon as PremiumIcon} label={feature.label} />
+        <Text style={[styles.aiText, rtl && styles.textRight]}>
+          {slide.text.split('with AI recommendations.').map((part, i, arr) => 
+            <Fragment key={i}>
+              {part}
+              {i < arr.length - 1 && <Text style={{ color: '#f6b544', fontWeight: '800' }}>with AI recommendations.</Text>}
+            </Fragment>
+          )}
+        </Text>
+        <View style={[styles.aiFeatures, { marginBottom: 30 }]}>
+          {(slide.features || []).map((feature, index) => (
+            <FeatureChip key={feature.label} icon={feature.icon as PremiumIcon} label={feature.label} index={index} />
           ))}
         </View>
+        <OnboardingControls index={slideIndex} total={slides.length} onNext={onNext} rtl={rtl} />
       </View>
-      <OnboardingControls index={slideIndex} total={slides.length} onNext={onNext} rtl={rtl} floating />
-    </PremiumBackground>
+    </ImageBackground>
   );
 }
 
@@ -364,11 +372,13 @@ function ExperienceCard({ icon, title, text, image }: { icon: PremiumIcon; title
   );
 }
 
-function FeatureChip({ icon, label }: { icon: PremiumIcon; label: string }) {
+function FeatureChip({ icon, label, index }: { icon: PremiumIcon; label: string; index?: number }) {
   return (
     <View style={styles.featureChip}>
-      <MaterialCommunityIcons name={icon} size={21} color="#20efe3" />
+      <LinearGradient colors={['rgba(21, 66, 60, 0.95)', 'rgba(3, 27, 26, 0.95)']} style={[StyleSheet.absoluteFill, { borderRadius: 16 }]} />
+      <MaterialCommunityIcons name={icon} size={28} color="#f6b544" style={{ marginBottom: 6 }} />
       <Text style={styles.featureLabel}>{label}</Text>
+      {index === 0 && <View style={styles.featureChipDot} />}
     </View>
   );
 }
@@ -400,26 +410,13 @@ function SriLankaMapGraphic({ compact = false }: { compact?: boolean }) {
       <View style={styles.mapGlow} />
       <View style={styles.mapOrbitOne} />
       <View style={styles.mapOrbitTwo} />
-      <View style={styles.mapIsland}>
-        <View style={styles.mapIslandHalo} />
-        <LinearGradient colors={['rgba(255,213,103,0.82)', 'rgba(255,150,33,0.24)', 'rgba(32,239,227,0.18)']} style={[styles.mapIslandPiece, styles.mapIslandNorth]} />
-        <LinearGradient colors={['rgba(255,207,89,0.90)', 'rgba(2,108,91,0.34)', 'rgba(0,44,38,0.36)']} style={[styles.mapIslandPiece, styles.mapIslandCore]} />
-        <LinearGradient colors={['rgba(255,198,61,0.65)', 'rgba(1,105,86,0.24)']} style={[styles.mapIslandPiece, styles.mapIslandWest]} />
-        <LinearGradient colors={['rgba(255,188,50,0.60)', 'rgba(1,116,94,0.25)']} style={[styles.mapIslandPiece, styles.mapIslandEast]} />
-        <LinearGradient colors={['rgba(255,185,38,0.82)', 'rgba(2,95,79,0.35)']} style={[styles.mapIslandPiece, styles.mapIslandSouth]} />
-        <View style={styles.mapIslandInnerGlow} />
-      </View>
+      
+      <Image source={sriLankaMap} style={styles.realMapImage} />
+
       {mapSparks.map((spark, sparkIndex) => (
         <View key={sparkIndex} style={[styles.mapSpark, { left: spark.left as `${number}%`, top: spark.top as `${number}%`, width: spark.size, height: spark.size, borderRadius: spark.size / 2 }]} />
       ))}
-      <View style={[styles.routeLine, styles.routeLineOne]} />
-      <View style={[styles.routeLine, styles.routeLineTwo]} />
-      <View style={[styles.routeLine, styles.routeLineThree]} />
-      <View style={[styles.routeLine, styles.routeLineFour]} />
-      <View style={[styles.routeLine, styles.routeLineFive]} />
-      <View style={[styles.routeDot, styles.routeDotOne]} />
-      <View style={[styles.routeDot, styles.routeDotTwo]} />
-      <View style={[styles.routeDot, styles.routeDotThree]} />
+      
       {pins.map((pin, pinIndex) => (
         <View key={pinIndex} style={[styles.mapPinWrap, { left: pin.left as `${number}%`, top: pin.top as `${number}%` }]}>
           <View style={styles.mapPinGlow} />
@@ -558,30 +555,12 @@ const styles = StyleSheet.create({
   mapGlow: { position: 'absolute', left: '11%', right: '7%', top: '1%', bottom: '5%', borderRadius: 190, backgroundColor: 'rgba(255,179,38,0.10)', borderWidth: 1, borderColor: 'rgba(255,211,111,0.12)', shadowColor: '#ffb42a', shadowOpacity: 0.36, shadowRadius: 28 },
   mapOrbitOne: { position: 'absolute', left: '19%', top: '6%', width: 214, height: 260, borderRadius: 118, borderWidth: 1, borderColor: 'rgba(255,211,111,0.28)', transform: [{ rotate: '-25deg' }] },
   mapOrbitTwo: { position: 'absolute', left: '24%', top: '15%', width: 178, height: 236, borderRadius: 112, borderWidth: 1, borderColor: 'rgba(32,239,227,0.18)', transform: [{ rotate: '21deg' }] },
-  mapIsland: { position: 'absolute', left: '28%', top: '4%', width: 184, height: 338 },
-  mapIslandHalo: { position: 'absolute', left: 31, top: 2, width: 116, height: 315, borderRadius: 74, backgroundColor: 'rgba(255,179,38,0.16)', shadowColor: '#ffb42a', shadowOpacity: 0.92, shadowRadius: 26, transform: [{ rotate: '-16deg' }] },
-  mapIslandPiece: { position: 'absolute', borderWidth: 1.6, borderColor: 'rgba(255,220,118,0.88)', shadowColor: '#ffd36f', shadowOpacity: 0.9, shadowRadius: 14 },
-  mapIslandNorth: { left: 84, top: 4, width: 38, height: 90, borderRadius: 26, transform: [{ rotate: '-18deg' }] },
-  mapIslandCore: { left: 54, top: 72, width: 82, height: 184, borderRadius: 50, transform: [{ rotate: '-16deg' }] },
-  mapIslandWest: { left: 35, top: 116, width: 48, height: 106, borderRadius: 32, transform: [{ rotate: '-25deg' }] },
-  mapIslandEast: { left: 105, top: 128, width: 46, height: 112, borderRadius: 33, transform: [{ rotate: '17deg' }] },
-  mapIslandSouth: { left: 68, top: 248, width: 48, height: 78, borderRadius: 30, transform: [{ rotate: '-8deg' }] },
-  mapIslandInnerGlow: { position: 'absolute', left: 61, top: 89, width: 68, height: 160, borderRadius: 42, backgroundColor: 'rgba(32,239,227,0.15)', shadowColor: '#20efe3', shadowOpacity: 0.45, shadowRadius: 16 },
+  realMapImage: { position: 'absolute', width: '100%', height: '100%', resizeMode: 'contain', opacity: 0.95 },
   mapSpark: { position: 'absolute', backgroundColor: '#ffe7a3', shadowColor: '#ffd36f', shadowOpacity: 1, shadowRadius: 6 },
-  routeLine: { position: 'absolute', height: 2, backgroundColor: 'rgba(255,211,111,0.78)', shadowColor: '#ffd36f', shadowOpacity: 0.95, shadowRadius: 9 },
-  routeLineOne: { width: 112, left: '39%', top: '28%', transform: [{ rotate: '54deg' }] },
-  routeLineTwo: { width: 128, left: '34%', top: '45%', transform: [{ rotate: '-43deg' }] },
-  routeLineThree: { width: 112, left: '44%', top: '63%', transform: [{ rotate: '40deg' }] },
-  routeLineFour: { width: 86, left: '45%', top: '36%', transform: [{ rotate: '-8deg' }], opacity: 0.62 },
-  routeLineFive: { width: 96, left: '42%', top: '73%', transform: [{ rotate: '-34deg' }], opacity: 0.62 },
-  routeDot: { position: 'absolute', width: 5, height: 5, borderRadius: 3, backgroundColor: '#ffd36f', shadowColor: '#ffd36f', shadowOpacity: 1, shadowRadius: 8 },
-  routeDotOne: { left: '51%', top: '35%' },
-  routeDotTwo: { left: '47%', top: '50%' },
-  routeDotThree: { left: '56%', top: '64%' },
   mapPinWrap: { position: 'absolute', width: 28, height: 28, marginLeft: -14, marginTop: -14, alignItems: 'center', justifyContent: 'center' },
   mapPinGlow: { position: 'absolute', width: 19, height: 19, borderRadius: 10, backgroundColor: 'rgba(255,179,38,0.26)', shadowColor: '#ffb42a', shadowOpacity: 1, shadowRadius: 10 },
   mapBottomFlare: { position: 'absolute', left: '42%', bottom: '5%', width: 92, height: 28, borderRadius: 46, backgroundColor: 'rgba(255,179,38,0.36)', shadowColor: '#ffb42a', shadowOpacity: 1, shadowRadius: 26 },
-  mapBubble: { position: 'absolute', width: 78, height: 78, borderRadius: 39, borderWidth: 2, borderColor: '#20efe3', overflow: 'hidden', backgroundColor: '#002b28', shadowColor: '#20efe3', shadowOpacity: 0.55, shadowRadius: 10 },
+  mapBubble: { position: 'absolute', width: 78, height: 78, borderRadius: 39, borderWidth: 2, borderColor: '#f6b544', overflow: 'hidden', backgroundColor: '#002b28', shadowColor: '#f6b544', shadowOpacity: 0.55, shadowRadius: 10 },
   mapBubbleImage: { width: '100%', height: '100%', resizeMode: 'cover' },
   mapBubbleOne: { left: 3, top: 152 },
   mapBubbleTwo: { right: 4, top: 74 },
@@ -594,11 +573,12 @@ const styles = StyleSheet.create({
   aiTraceBottom: { bottom: 8, width: 34, height: 1 },
   aiTraceLeft: { left: 8, width: 1, height: 34 },
   aiBadgeText: { color: '#ffd36f', fontSize: 25, fontWeight: '900' },
-  aiTitle: { color: '#fff', fontFamily: 'serif', fontSize: 27, lineHeight: 32, fontWeight: '900', textAlign: 'center' },
-  aiText: { color: '#fff', fontSize: 14, lineHeight: 21, textAlign: 'center', marginTop: 12 },
-  aiFeatures: { flexDirection: 'row', gap: 9, marginTop: 20 },
-  featureChip: { flex: 1, minHeight: 76, borderRadius: 14, backgroundColor: 'rgba(2,83,73,0.75)', borderWidth: 1, borderColor: 'rgba(32,239,227,0.16)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
-  featureLabel: { color: '#fff', fontSize: 10, lineHeight: 13, fontWeight: '800', textAlign: 'center', marginTop: 6 },
+  aiTitle: { color: '#fefefe', fontFamily: 'serif', fontSize: 26, lineHeight: 32, fontWeight: '900', textAlign: 'center', marginTop: 15 },
+  aiText: { color: 'rgba(255,255,255,0.7)', fontSize: 14, lineHeight: 22, textAlign: 'center', marginTop: 10, marginBottom: 25 },
+  aiFeatures: { flexDirection: 'row', gap: 12, width: '100%', paddingHorizontal: 20 },
+  featureChip: { flex: 1, minHeight: 92, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, borderWidth: 1, borderColor: 'rgba(32,239,227,0.1)' },
+  featureLabel: { color: '#fff', fontSize: 11, fontWeight: '700', textAlign: 'center', lineHeight: 15 },
+  featureChipDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: '#f6b544', position: 'absolute', bottom: 10 },
 
   loginWrap: { flex: 1, paddingHorizontal: 26, justifyContent: 'center' },
   loginCard: { marginTop: 26, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(255,211,111,0.20)', backgroundColor: 'rgba(255,255,255,0.06)', padding: 18, gap: 10 },

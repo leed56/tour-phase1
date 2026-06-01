@@ -8,12 +8,22 @@
     "scheme": "ceylonroyaltravels",
     "platforms": ["ios", "android", "web"],
     "assetBundlePatterns": ["**/*"],
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "cover",
+      "backgroundColor": "#00110f"
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.ceylonroyaltravels.mobile"
     },
     "android": {
-      "package": "com.ceylonroyaltravels.mobile"
+      "package": "com.ceylonroyaltravels.mobile",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#00110f"
+      }
     },
     "extra": {
       "appType": "tourism-mobile-client",

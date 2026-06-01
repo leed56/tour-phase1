@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Image, ImageBackground, ImageSourcePropType, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { rentalVehicles, type RentalVehicle } from './VehicleRentalMock';
+import { Image, ImageBackground, ImageSourcePropType, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 type Screen = 'home' | 'destinations' | 'hotels' | 'packages' | 'vehicles' | 'pois' | 'itinerary' | 'feed' | 'map' | 'ai' | 'profile';
 type Category = 'destinations' | 'hotels' | 'packages' | 'vehicles';
@@ -136,54 +138,43 @@ const ITEMS: PremiumItem[] = [
     highlights: ['Heritage Route', 'Tea Country', 'Private Guide', 'Boutique Hotels'],
     description: 'A slower luxury journey through temples, tea hills, scenic routes and boutique stays.',
   },
-  {
-    id: 'land-cruiser',
-    type: 'vehicles',
-    title: 'Toyota Land Cruiser',
-    subtitle: 'SUV · 7 Seats',
-    meta: 'Luxury SUV',
-    price: 'LKR 40,000 / day',
-    rating: '4.9',
-    image: vehicleRentals,
-    highlights: ['AC', 'Diesel', 'Automatic', 'Insurance'],
-    description: 'Powerful and reliable SUV perfect for city drives, hill country routes, and comfortable long-distance tours.',
-  },
-  {
-    id: 'hiace',
-    type: 'vehicles',
-    title: 'Toyota Hiace',
-    subtitle: 'Van · 12 Seats',
-    meta: 'Group travel',
-    price: 'LKR 25,000 / day',
-    rating: '4.8',
-    image: vehicleRentals,
-    highlights: ['AC', 'Driver', 'Large Luggage', 'Family Friendly'],
-    description: 'A comfortable premium van for families and groups exploring Sri Lanka with a chauffeur.',
-  },
 ];
 
-export function PremiumCatalogueScreen({ category, setScreen }: { category: Category; setScreen: (screen: Screen) => void }) {
+export function PremiumCatalogueScreen({ category, setScreen, onSelectItem }: { category: Category; setScreen: (screen: Screen) => void; onSelectItem?: (itemId: string) => void }) {
+  const [searchQuery, setSearchQuery] = useState('');
   const title = category === 'destinations' ? 'Destinations' : category === 'hotels' ? 'Hotels' : category === 'packages' ? 'Packages' : 'Vehicles';
   const placeholder = category === 'destinations' ? 'Search destinations...' : category === 'hotels' ? 'Search hotels...' : category === 'packages' ? 'Search packages...' : 'Search vehicles...';
+  
   const data = ITEMS.filter((item) => item.type === category);
-  const [featured, ...rest] = data;
-  const list = category === 'destinations' ? data : rest.length ? rest : data;
+  const filteredData = data.filter((item) =>
+    item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    item.subtitle.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+  
+  const [featured, ...rest] = filteredData;
+  const list = category === 'destinations' ? filteredData : rest.length ? rest : filteredData;
 
   return (
     <View style={styles.screen}>
       <TopBar title={title} onBack={() => setScreen('home')} />
-      <SearchBar placeholder={placeholder} />
+      <SearchBar placeholder={placeholder} value={searchQuery} onChangeText={setSearchQuery} />
       {category === 'destinations' && <FilterRow filters={['All', 'Popular', 'Beaches', 'Culture', 'Nature']} />}
-      {category !== 'destinations' && featured && <HeroCard item={featured} onPress={() => setScreen(category)} />}
+      {category !== 'destinations' && featured && <HeroCard item={featured} onPress={() => {
+        if (onSelectItem) onSelectItem(featured.id);
+        setScreen(category);
+      }} />}
       <View style={styles.listGap}>
-        {list.map((item) => <CompactRow key={item.id} item={item} setScreen={setScreen} />)}
+        {list.map((item) => <CompactRow key={item.id} item={item} setScreen={(screenName) => {
+          if (onSelectItem) onSelectItem(item.id);
+          setScreen(screenName);
+        }} />)}
       </View>
     </View>
   );
 }
 
-export function PremiumDetailScreen({ category, setScreen }: { category: Category; setScreen: (screen: Screen) => void }) {
-  const item = ITEMS.find((entry) => entry.type === category) || ITEMS[0];
+export function PremiumDetailScreen({ category, itemId, setScreen }: { category: Category; itemId?: string; setScreen: (screen: Screen) => void }) {
+  const item = ITEMS.find((entry) => entry.id === itemId) || ITEMS.find((entry) => entry.type === category) || ITEMS[0];
   return (
     <View style={styles.screenNoPad}>
       <ImageBackground source={item.image} style={styles.detailHero} imageStyle={styles.detailHeroImage}>
@@ -207,18 +198,532 @@ export function PremiumDetailScreen({ category, setScreen }: { category: Categor
   );
 }
 
+// ─── Vehicle Category Filter Tabs ─────────────────────────────────────────────
+const VEHICLE_FILTER_TABS = [
+  { key: 'all', label: 'All' },
+  { key: 'luxury', label: '💎 Luxury' },
+  { key: 'suv', label: '🏔 SUV' },
+  { key: 'van', label: '🚐 Van' },
+  { key: 'car', label: '🚗 Sedan' },
+  { key: 'minivan', label: '👨‍👩‍👧 Family' },
+  { key: 'tuk', label: '🛺 Tuk-Tuk' },
+] as const;
+
+type VehicleFilterKey = (typeof VEHICLE_FILTER_TABS)[number]['key'];
+
+const CATEGORY_COLORS: Record<string, string> = {
+  luxury: '#c9a227',
+  suv: '#2da88e',
+  van: '#5c6bc0',
+  car: '#26a69a',
+  minivan: '#7e57c2',
+  tuk: '#e67e22',
+};
+
+export function VehicleRentalScreen({ setScreen }: { setScreen: (screen: Screen) => void }) {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeFilter, setActiveFilter] = useState<VehicleFilterKey>('all');
+  const [selectedVehicle, setSelectedVehicle] = useState<RentalVehicle | null>(null);
+  const [galleryIndex, setGalleryIndex] = useState(0);
+  const [favourites, setFavourites] = useState<Set<string>>(new Set());
+
+  const filtered = rentalVehicles.filter((v) => {
+    const matchesFilter = activeFilter === 'all' || v.category === activeFilter;
+    const matchesSearch =
+      v.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      v.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      v.features.some((f) => f.toLowerCase().includes(searchQuery.toLowerCase()));
+    return matchesFilter && matchesSearch;
+  });
+
+  const toggleFav = (id: string) => {
+    setFavourites((prev) => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  };
+
+  if (selectedVehicle) {
+    return (
+      <ScrollView style={{ backgroundColor: '#071512' }} contentContainerStyle={{ paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
+        {/* Hero Image Gallery */}
+        <View style={{ height: 320, backgroundColor: '#000' }}>
+          <Image source={{ uri: selectedVehicle.galleryImages[galleryIndex] }} style={{ width: '100%', height: 320 }} resizeMode="cover" />
+          <LinearGradient colors={['rgba(0,0,0,0.05)', 'rgba(7,21,18,0.95)']} style={StyleSheet.absoluteFill} />
+          {/* Back */}
+          <View style={{ position: 'absolute', top: 14, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' }}>
+            <CircleButton icon="chevron-back" onPress={() => { setSelectedVehicle(null); setGalleryIndex(0); }} />
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <CircleButton icon={favourites.has(selectedVehicle.id) ? 'heart' : 'heart-outline'} onPress={() => toggleFav(selectedVehicle.id)} />
+              <CircleButton icon="share-social-outline" onPress={() => undefined} />
+            </View>
+          </View>
+          {/* Gallery dots */}
+          <View style={{ position: 'absolute', bottom: 60, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 6 }}>
+            {selectedVehicle.galleryImages.map((_, i) => (
+              <Pressable key={i} onPress={() => setGalleryIndex(i)}>
+                <View style={{ width: i === galleryIndex ? 22 : 8, height: 8, borderRadius: 4, backgroundColor: i === galleryIndex ? '#f4b744' : 'rgba(255,255,255,0.35)' }} />
+              </Pressable>
+            ))}
+          </View>
+          {/* Title overlay */}
+          <View style={{ position: 'absolute', bottom: 18, left: 18, right: 18 }}>
+            {selectedVehicle.badge && (
+              <View style={{ backgroundColor: '#f4b744', alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, marginBottom: 6 }}>
+                <Text style={{ color: '#071512', fontSize: 10, fontWeight: '900' }}>{selectedVehicle.badge}</Text>
+              </View>
+            )}
+            <Text style={{ color: '#fff', fontSize: 24, fontWeight: '900' }}>{selectedVehicle.name}</Text>
+          </View>
+        </View>
+
+        {/* Gallery thumbnails */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 18, paddingVertical: 12 }}>
+          {selectedVehicle.galleryImages.map((uri, i) => (
+            <Pressable key={i} onPress={() => setGalleryIndex(i)}>
+              <Image source={{ uri }} style={{ width: 80, height: 60, borderRadius: 10, borderWidth: i === galleryIndex ? 2 : 0, borderColor: '#f4b744' }} resizeMode="cover" />
+            </Pressable>
+          ))}
+        </ScrollView>
+
+        {/* Info cards row */}
+        <View style={{ flexDirection: 'row', paddingHorizontal: 18, gap: 10, marginBottom: 16 }}>
+          <View style={styles.vInfoBadge}><Ionicons name="people-outline" size={16} color="#f4b744" /><Text style={styles.vInfoText}>{selectedVehicle.seats} Seats</Text></View>
+          <View style={styles.vInfoBadge}><Ionicons name="settings-outline" size={16} color="#f4b744" /><Text style={styles.vInfoText}>{selectedVehicle.transmission}</Text></View>
+          <View style={styles.vInfoBadge}><Ionicons name="leaf-outline" size={16} color="#f4b744" /><Text style={styles.vInfoText}>{selectedVehicle.fuel}</Text></View>
+          <View style={styles.vInfoBadge}><Ionicons name="person-outline" size={16} color="#f4b744" /><Text style={styles.vInfoText}>{selectedVehicle.includesDriver ? 'Driver' : 'Self-Drive'}</Text></View>
+        </View>
+
+        {/* Pricing card */}
+        <View style={{ marginHorizontal: 18, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(244,183,68,0.35)', backgroundColor: 'rgba(244,183,68,0.08)', padding: 18, marginBottom: 16 }}>
+          <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 11, fontWeight: '700', marginBottom: 4 }}>RENTAL RATE</Text>
+          <Text style={{ color: '#f4b744', fontSize: 26, fontWeight: '900' }}>{selectedVehicle.pricePerDay}</Text>
+          <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12, marginTop: 2 }}>≈ {selectedVehicle.priceUSD} · Includes taxes & fees</Text>
+          <View style={{ flexDirection: 'row', marginTop: 14, gap: 10 }}>
+            <Pressable style={[styles.primaryButton, { flex: 1, height: 46 }]}>
+              <Text style={styles.primaryButtonText}>Reserve Now</Text>
+            </Pressable>
+            <Pressable style={{ width: 46, height: 46, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(244,183,68,0.5)', alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="chatbubble-outline" size={20} color="#f4b744" />
+            </Pressable>
+          </View>
+        </View>
+
+        {/* Description */}
+        <View style={{ paddingHorizontal: 18, marginBottom: 16 }}>
+          <Text style={styles.detailSectionTitle}>About This Vehicle</Text>
+          <Text style={styles.detailText}>{selectedVehicle.description}</Text>
+        </View>
+
+        {/* Features */}
+        <View style={{ paddingHorizontal: 18 }}>
+          <Text style={styles.detailSectionTitle}>What's Included</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+            {selectedVehicle.features.map((feature) => (
+              <View key={feature} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.07)', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 }}>
+                <Ionicons name="checkmark-circle" size={14} color="#f4b744" />
+                <Text style={{ color: '#fff', fontSize: 12 }}>{feature}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        {/* Rating */}
+        <View style={{ paddingHorizontal: 18, marginTop: 20 }}>
+          <Text style={styles.detailSectionTitle}>Customer Rating</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 }}>
+            <Text style={{ color: '#f4b744', fontSize: 48, fontWeight: '900' }}>{selectedVehicle.rating}</Text>
+            <View>
+              <Text style={{ color: '#f4b744', fontSize: 18 }}>{'★'.repeat(Math.floor(Number(selectedVehicle.rating)))}</Text>
+              <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12, marginTop: 4 }}>Based on 40+ reviews</Text>
+            </View>
+          </View>
+        </View>
+      </ScrollView>
+    );
+  }
+
+  return (
+    <View style={styles.screen}>
+      <TopBar title="Vehicle Rentals" subtitle="Premium fleet · 20 vehicles" onBack={() => setScreen('home')} />
+
+      {/* Search */}
+      <SearchBar placeholder="Search by name, type, or feature..." value={searchQuery} onChangeText={setSearchQuery} />
+
+      {/* Filter tabs */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 14 }} style={{ marginBottom: 4 }}>
+        {VEHICLE_FILTER_TABS.map((tab) => (
+          <Pressable key={tab.key} onPress={() => setActiveFilter(tab.key)}>
+            <Text style={activeFilter === tab.key ? styles.filterActive : styles.filter}>{tab.label}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingBottom: 140 }}>
+        {filtered.length === 0 && (
+          <View style={{ paddingTop: 40, alignItems: 'center' }}>
+            <Ionicons name="car-outline" size={42} color="rgba(255,255,255,0.2)" />
+            <Text style={{ color: 'rgba(255,255,255,0.4)', marginTop: 12 }}>No vehicles found</Text>
+          </View>
+        )}
+        {filtered.map((vehicle) => (
+          <Pressable key={vehicle.id} onPress={() => { setSelectedVehicle(vehicle); setGalleryIndex(0); }} style={styles.vCard}>
+            {/* Main image */}
+            <Image source={{ uri: vehicle.image }} style={styles.vCardImage} resizeMode="cover" />
+            <LinearGradient
+              colors={['rgba(0,0,0,0)', 'rgba(7,21,18,0.88)']}
+              style={{ ...StyleSheet.absoluteFillObject, borderRadius: 18 }}
+            />
+
+            {/* Badge */}
+            {vehicle.badge && (
+              <View style={styles.vBadge}>
+                <Text style={styles.vBadgeText}>{vehicle.badge}</Text>
+              </View>
+            )}
+
+            {/* Category chip */}
+            <View style={[styles.vCategoryChip, { backgroundColor: CATEGORY_COLORS[vehicle.category] || '#2da88e' }]}>
+              <Text style={styles.vCategoryText}>{vehicle.category.toUpperCase()}</Text>
+            </View>
+
+            {/* Fav button */}
+            <Pressable style={styles.vFavBtn} onPress={(e) => { e.stopPropagation(); toggleFav(vehicle.id); }}>
+              <Ionicons name={favourites.has(vehicle.id) ? 'heart' : 'heart-outline'} size={16} color={favourites.has(vehicle.id) ? '#e74c3c' : '#fff'} />
+            </Pressable>
+
+            {/* Content */}
+            <View style={styles.vCardContent}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                <View style={{ flex: 1, marginRight: 10 }}>
+                  <Text style={styles.vCardName} numberOfLines={1}>{vehicle.name}</Text>
+                  <View style={{ flexDirection: 'row', gap: 10, marginTop: 4, flexWrap: 'wrap' }}>
+                    <View style={styles.vMiniChip}><Ionicons name="people-outline" size={11} color="rgba(255,255,255,0.7)" /><Text style={styles.vMiniChipText}>{vehicle.seats} seats</Text></View>
+                    <View style={styles.vMiniChip}><Ionicons name="leaf-outline" size={11} color="rgba(255,255,255,0.7)" /><Text style={styles.vMiniChipText}>{vehicle.fuel}</Text></View>
+                    <View style={styles.vMiniChip}><Text style={styles.vMiniChipText}>{vehicle.includesDriver ? '🧑‍✈️ Driver' : '🔑 Self-Drive'}</Text></View>
+                  </View>
+                </View>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={styles.vRating}>★ {vehicle.rating}</Text>
+                </View>
+              </View>
+
+              {/* Features preview */}
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginTop: 10 }}>
+                {vehicle.features.slice(0, 4).map((feature) => (
+                  <View key={feature} style={styles.vFeatureChip}>
+                    <Text style={styles.vFeatureChipText}>{feature}</Text>
+                  </View>
+                ))}
+              </ScrollView>
+
+              {/* Price row */}
+              <View style={styles.vPriceRow}>
+                <View>
+                  <Text style={styles.vPrice}>{vehicle.pricePerDay}</Text>
+                  <Text style={styles.vPriceUSD}>{vehicle.priceUSD}</Text>
+                </View>
+                <View style={styles.vBookBtn}>
+                  <Text style={styles.vBookBtnText}>View & Book</Text>
+                  <Ionicons name="arrow-forward" size={14} color="#071512" />
+                </View>
+              </View>
+            </View>
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+type FeedPost = {
+  id: string;
+  avatar: string;
+  username: string;
+  location: string;
+  time: string;
+  image: string;
+  title: string;
+  tags: string;
+  likes: number;
+  commentsCount: number;
+  comments: { user: string; text: string }[];
+  isLiked?: boolean;
+};
+
+const INITIAL_POSTS: FeedPost[] = [
+  {
+    id: 'post-1',
+    avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150',
+    username: 'TravelWithSarah',
+    location: 'Mirissa Beach, Southern Province',
+    time: '2h ago',
+    image: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800',
+    title: 'Watching the sky turn into liquid gold over Mirissa! The coconut trees add the absolute perfect silhouette 🌴🇱🇰',
+    tags: '#srilanka #mirissa #sunset #beachlife #paradise',
+    likes: 382,
+    commentsCount: 2,
+    comments: [
+      { user: 'NomadChris', text: 'This is absolutely stunning Sarah! Is Coconut Tree Hill nearby?' },
+      { user: 'ElenaTravels', text: 'Stunning! I am visiting next week, can’t wait!' }
+    ]
+  },
+  {
+    id: 'post-2',
+    avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150',
+    username: 'MaxHeritage',
+    location: 'Sigiriya Rock Fortress, Central Province',
+    time: '4h ago',
+    image: 'https://images.unsplash.com/photo-1578351710492-91307b22a089?w=800',
+    title: 'Climbed the 1,200 steps at sunrise. Breathtaking views, ancient frescoes, and engineering from the 5th century that blows your mind!',
+    tags: '#sigiriya #unesco #heritage #history #wanderlust',
+    likes: 512,
+    commentsCount: 2,
+    comments: [
+      { user: 'LaraCroft', text: 'Incredible engineering! Did you hire a private guide?' },
+      { user: 'MaxHeritage', text: '@LaraCroft Yes, Ceylon Royal Travels hooked us up with an elite private guide!' }
+    ]
+  },
+  {
+    id: 'post-3',
+    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
+    username: 'AriaInMist',
+    location: 'Nine Arch Bridge, Ella',
+    time: '1d ago',
+    image: 'https://images.unsplash.com/photo-1542856391-010fb87dcfed?w=800',
+    title: 'Caught the iconic blue train crossing the Nine Arch Bridge! A mist rolled in right as the train blew its whistle. Pure magic! ✨🚂',
+    tags: '#ella #ninearchbridge #srilankatrains #mistyhills #nature',
+    likes: 429,
+    commentsCount: 1,
+    comments: [
+      { user: 'RailFan', text: 'What a perfect shot with the blue train contrast!' }
+    ]
+  },
+  {
+    id: 'post-4',
+    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150',
+    username: 'OliverSafaris',
+    location: 'Yala National Park, Southern Province',
+    time: '2d ago',
+    image: 'https://images.unsplash.com/photo-1575550959106-5a7defe28b56?w=800',
+    title: 'Incredible luck today! Spotted a male leopard resting majestically on a tree limb right before sunset. What a wild island!',
+    tags: '#yala #safari #leopard #srilankawildlife #naturephotography',
+    likes: 673,
+    commentsCount: 1,
+    comments: [
+      { user: 'WildLens', text: 'This is National Geographic quality! What lens was this?' }
+    ]
+  }
+];
+
 export function PremiumCrowdScreen() {
+  const [posts, setPosts] = useState<FeedPost[]>(INITIAL_POSTS);
+  const [expandedComments, setExpandedComments] = useState<Record<string, boolean>>({});
+  const [newCommentTexts, setNewCommentTexts] = useState<Record<string, string>>({});
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [newPostTitle, setNewPostTitle] = useState('');
+  const [newPostLocation, setNewPostLocation] = useState('Colombo');
+  const [newPostTags, setNewPostTags] = useState('#srilanka');
+  const [newPostImage, setNewPostImage] = useState('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800');
+
+  const handleLike = (postId: string) => {
+    setPosts((prevPosts) =>
+      prevPosts.map((post) =>
+        post.id === postId
+          ? {
+              ...post,
+              isLiked: !post.isLiked,
+              likes: post.isLiked ? post.likes - 1 : post.likes + 1,
+            }
+          : post
+      )
+    );
+  };
+
+  const toggleComments = (postId: string) => {
+    setExpandedComments((prev) => ({ ...prev, [postId]: !prev[postId] }));
+  };
+
+  const submitComment = (postId: string) => {
+    const text = newCommentTexts[postId];
+    if (!text || !text.trim()) return;
+
+    setPosts((prevPosts) =>
+      prevPosts.map((post) => {
+        if (post.id === postId) {
+          return {
+            ...post,
+            commentsCount: post.commentsCount + 1,
+            comments: [...post.comments, { user: 'Yasiru', text: text.trim() }],
+          };
+        }
+        return post;
+      })
+    );
+    setNewCommentTexts((prev) => ({ ...prev, [postId]: '' }));
+  };
+
+  const handleCreatePost = () => {
+    if (!newPostTitle.trim()) return;
+    const newPost: FeedPost = {
+      id: `post-${Date.now()}`,
+      avatar: 'https://i.pravatar.cc/120?img=12',
+      username: 'Yasiru',
+      location: newPostLocation,
+      time: 'Just now',
+      image: newPostImage || 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800',
+      title: newPostTitle,
+      tags: newPostTags.startsWith('#') ? newPostTags : `#${newPostTags}`,
+      likes: 1,
+      commentsCount: 0,
+      comments: [],
+      isLiked: true,
+    };
+    setPosts([newPost, ...posts]);
+    setNewPostTitle('');
+    setNewPostTags('#srilanka');
+    setShowCreateModal(false);
+  };
+
   return (
     <View style={styles.screen}>
       <TopBar title="Crowd Feed" subtitle="Share & discover moments" />
-      <View style={styles.feedTabs}><Text style={styles.feedTabActive}>Trending</Text><Text style={styles.feedTab}>Following</Text><Text style={styles.postButton}>+ Post</Text></View>
-      <View style={styles.feedCard}>
-        <View style={styles.feedUser}><Image source={{ uri: avatar }} style={styles.feedAvatar} /><View><Text style={styles.feedName}>TravelWithSarah</Text><Text style={styles.feedMeta}>Mirissa Beach, Sri Lanka</Text></View><Text style={styles.feedTime}>2h</Text></View>
-        <ImageBackground source={crowdFeed} style={styles.feedImage} imageStyle={styles.feedImageRadius} />
-        <Text style={styles.feedTitle}>Sunset views in paradise 🇱🇰</Text>
-        <Text style={styles.feedTags}>#srilanka #mirissa</Text>
-        <View style={styles.feedActions}><Text style={styles.feedAction}>♡ 124</Text><Text style={styles.feedAction}>💬 12</Text><Text style={styles.feedAction}>↗</Text></View>
+      <View style={styles.feedTabs}>
+        <Text style={styles.feedTabActive}>Trending</Text>
+        <Text style={styles.feedTab}>Following</Text>
+        <Pressable onPress={() => setShowCreateModal(true)}>
+          <Text style={styles.postButton}>+ Post</Text>
+        </Pressable>
       </View>
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 20, paddingBottom: 150 }}>
+        {posts.map((post) => (
+          <View key={post.id} style={styles.feedCard}>
+            <View style={styles.feedUser}>
+              <Image source={{ uri: post.avatar }} style={styles.feedAvatar} />
+              <View>
+                <Text style={styles.feedName}>{post.username}</Text>
+                <Text style={styles.feedMeta}>{post.location}</Text>
+              </View>
+              <Text style={styles.feedTime}>{post.time}</Text>
+            </View>
+
+            <ImageBackground source={{ uri: post.image }} style={styles.feedImage} imageStyle={styles.feedImageRadius}>
+              <LinearGradient colors={['rgba(0,0,0,0.02)', 'rgba(0,18,15,0.72)']} style={StyleSheet.absoluteFill} />
+            </ImageBackground>
+
+            <Text style={styles.feedTitle}>{post.title}</Text>
+            <Text style={styles.feedTags}>{post.tags}</Text>
+
+            <View style={styles.feedActions}>
+              <Pressable onPress={() => handleLike(post.id)} style={styles.actionItem}>
+                <Ionicons name={post.isLiked ? 'heart' : 'heart-outline'} size={18} color={post.isLiked ? '#e74c3c' : '#fff'} />
+                <Text style={[styles.feedAction, post.isLiked && { color: '#e74c3c', fontWeight: '800' }]}>{post.likes}</Text>
+              </Pressable>
+              <Pressable onPress={() => toggleComments(post.id)} style={styles.actionItem}>
+                <Ionicons name="chatbubble-outline" size={17} color="#fff" />
+                <Text style={styles.feedAction}>{post.commentsCount}</Text>
+              </Pressable>
+              <Pressable style={styles.actionItem}>
+                <Ionicons name="share-social-outline" size={17} color="#fff" />
+              </Pressable>
+            </View>
+
+            {expandedComments[post.id] && (
+              <View style={styles.commentsSection}>
+                <View style={styles.commentList}>
+                  {post.comments.map((comment, index) => (
+                    <View key={index} style={styles.commentRow}>
+                      <Text style={styles.commentUser}>{comment.user}: </Text>
+                      <Text style={styles.commentText}>{comment.text}</Text>
+                    </View>
+                  ))}
+                  {post.comments.length === 0 && (
+                    <Text style={styles.noComments}>No comments yet. Be the first to reply!</Text>
+                  )}
+                </View>
+                <View style={styles.commentInputRow}>
+                  <TextInput
+                    value={newCommentTexts[post.id] || ''}
+                    onChangeText={(text) => setNewCommentTexts({ ...newCommentTexts, [post.id]: text })}
+                    placeholder="Write a comment..."
+                    placeholderTextColor="rgba(255,255,255,0.4)"
+                    style={styles.commentInput}
+                  />
+                  <Pressable onPress={() => submitComment(post.id)} style={styles.commentSendBtn}>
+                    <Text style={styles.commentSendText}>Send</Text>
+                  </Pressable>
+                </View>
+              </View>
+            )}
+          </View>
+        ))}
+      </ScrollView>
+
+      {showCreateModal && (
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Share Travel Moment</Text>
+              <Pressable onPress={() => setShowCreateModal(false)}>
+                <Ionicons name="close" size={24} color="#fff" />
+              </Pressable>
+            </View>
+
+            <ScrollView contentContainerStyle={{ gap: 14 }} style={{ maxHeight: 420 }}>
+              <View>
+                <Text style={styles.label}>Where are you? (Location)</Text>
+                <TextInput
+                  value={newPostLocation}
+                  onChangeText={setNewPostLocation}
+                  placeholder="e.g. Ella Nine Arch, Sri Lanka"
+                  placeholderTextColor="rgba(255,255,255,0.3)"
+                  style={styles.modalInput}
+                />
+              </View>
+
+              <View>
+                <Text style={styles.label}>Caption (What’s happening?)</Text>
+                <TextInput
+                  value={newPostTitle}
+                  onChangeText={setNewPostTitle}
+                  placeholder="Describe your premium travel moment..."
+                  placeholderTextColor="rgba(255,255,255,0.3)"
+                  multiline
+                  style={[styles.modalInput, { minHeight: 80, textAlignVertical: 'top' }]}
+                />
+              </View>
+
+              <View>
+                <Text style={styles.label}>Tags</Text>
+                <TextInput
+                  value={newPostTags}
+                  onChangeText={setNewPostTags}
+                  placeholder="#srilanka #travel #paradise"
+                  placeholderTextColor="rgba(255,255,255,0.3)"
+                  style={styles.modalInput}
+                />
+              </View>
+
+              <View>
+                <Text style={styles.label}>Featured Photo URL</Text>
+                <TextInput
+                  value={newPostImage}
+                  onChangeText={setNewPostImage}
+                  placeholder="Paste Unsplash or direct image URL..."
+                  placeholderTextColor="rgba(255,255,255,0.3)"
+                  style={styles.modalInput}
+                />
+              </View>
+            </ScrollView>
+
+            <Pressable onPress={handleCreatePost} style={styles.modalPostBtn}>
+              <Text style={styles.modalPostText}>Share to Royal Feed</Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
@@ -255,12 +760,37 @@ function TopBar({ title, subtitle, onBack }: { title: string; subtitle?: string;
   return <View style={styles.topBar}>{onBack ? <CircleButton icon="chevron-back" onPress={onBack} /> : <View style={{ width: 38 }} />}<View style={{ flex: 1, alignItems: 'center' }}><Text style={styles.topTitle}>{title}</Text>{subtitle && <Text style={styles.topSub}>{subtitle}</Text>}</View><View style={{ width: 38 }} /></View>;
 }
 
-function SearchBar({ placeholder }: { placeholder: string }) {
-  return <View style={styles.search}><Ionicons name="search-outline" size={18} color="rgba(255,255,255,0.7)" /><Text style={styles.searchText}>{placeholder}</Text><Ionicons name="options-outline" size={18} color="#f5b84b" /></View>;
+function SearchBar({ placeholder, value, onChangeText }: { placeholder: string; value: string; onChangeText: (text: string) => void }) {
+  return (
+    <View style={styles.search}>
+      <Ionicons name="search-outline" size={18} color="rgba(255,255,255,0.7)" />
+      <TextInput
+        style={styles.searchInput}
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor="rgba(255,255,255,0.4)"
+        autoCapitalize="none"
+      />
+      {value ? <Pressable onPress={() => onChangeText('')}><Ionicons name="close-circle" size={16} color="rgba(255,255,255,0.6)" /></Pressable> : null}
+      <Ionicons name="options-outline" size={18} color="#f5b84b" />
+    </View>
+  );
 }
 
 function FilterRow({ filters }: { filters: string[] }) {
-  return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>{filters.map((filter, index) => <Text key={filter} style={index === 0 ? styles.filterActive : styles.filter}>{filter}</Text>)}</ScrollView>;
+  const [active, setActive] = useState(filters[0]);
+  return (
+    <View style={{ marginBottom: 12 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+        {filters.map((filter) => (
+          <Pressable key={filter} onPress={() => setActive(filter)}>
+            <Text style={active === filter ? styles.filterActive : styles.filter}>{filter}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
+  );
 }
 
 function HeroCard({ item, onPress }: { item: PremiumItem; onPress: () => void }) {
@@ -287,7 +817,7 @@ const styles = StyleSheet.create({
   topSub: { color: 'rgba(255,255,255,0.62)', fontSize: 11, marginTop: 2 },
   circleButton: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.10)', alignItems: 'center', justifyContent: 'center' },
   search: { height: 44, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', backgroundColor: 'rgba(255,255,255,0.055)', paddingHorizontal: 13, flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 12 },
-  searchText: { color: 'rgba(255,255,255,0.55)', fontSize: 12, flex: 1 },
+  searchInput: { color: '#fff', fontSize: 12, flex: 1, padding: 0 },
   filters: { gap: 8, paddingBottom: 14 },
   filter: { color: '#fff', fontSize: 11, paddingHorizontal: 13, paddingVertical: 8, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.08)', overflow: 'hidden' },
   filterActive: { color: '#071512', fontSize: 11, fontWeight: '900', paddingHorizontal: 13, paddingVertical: 8, borderRadius: 999, backgroundColor: '#f4b744', overflow: 'hidden' },
@@ -335,10 +865,29 @@ const styles = StyleSheet.create({
   feedTime: { marginLeft: 'auto', color: '#f4b744', fontSize: 11 },
   feedImage: { height: 220, borderRadius: 15, overflow: 'hidden' },
   feedImageRadius: { borderRadius: 15 },
-  feedTitle: { color: '#fff', fontSize: 15, fontWeight: '800', marginTop: 12 },
+  feedTitle: { color: '#fff', fontSize: 14, fontWeight: '600', marginTop: 12, lineHeight: 20 },
   feedTags: { color: '#f4b744', fontSize: 12, marginTop: 4 },
   feedActions: { flexDirection: 'row', gap: 24, marginTop: 14 },
-  feedAction: { color: 'rgba(255,255,255,0.78)' },
+  feedAction: { color: 'rgba(255,255,255,0.78)', fontSize: 12, marginLeft: 6 },
+  actionItem: { flexDirection: 'row', alignItems: 'center' },
+  commentsSection: { marginTop: 14, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)', paddingTop: 12 },
+  commentList: { gap: 10, marginBottom: 12 },
+  commentRow: { flexDirection: 'row', alignItems: 'flex-start', flexWrap: 'wrap' },
+  commentUser: { color: '#f4b744', fontWeight: '800', fontSize: 12 },
+  commentText: { color: '#fff', fontSize: 12, flexShrink: 1 },
+  noComments: { color: 'rgba(255,255,255,0.4)', fontSize: 11, fontStyle: 'italic' },
+  commentInputRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  commentInput: { flex: 1, height: 38, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.04)', color: '#fff', paddingHorizontal: 12, fontSize: 12 },
+  commentSendBtn: { backgroundColor: '#f4b744', paddingHorizontal: 14, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  commentSendText: { color: '#071512', fontWeight: '900', fontSize: 12 },
+  modalOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.85)', zIndex: 1000, justifyContent: 'center', padding: 18 },
+  modalContent: { backgroundColor: '#00251f', borderRadius: 24, borderWidth: 1, borderColor: '#f4b744', padding: 20, gap: 14 },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.08)', paddingBottom: 12 },
+  modalTitle: { color: '#fff', fontSize: 18, fontWeight: '900' },
+  label: { color: 'rgba(255,255,255,0.6)', fontSize: 11, marginBottom: 4, fontWeight: '700' },
+  modalInput: { height: 42, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.04)', color: '#fff', paddingHorizontal: 12, fontSize: 13 },
+  modalPostBtn: { backgroundColor: '#f4b744', height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
+  modalPostText: { color: '#071512', fontWeight: '900', fontSize: 14 },
   profileHeader: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 10 },
   profileAvatar: { width: 72, height: 72, borderRadius: 36, borderWidth: 2, borderColor: '#f4b744' },
   profileName: { color: '#fff', fontSize: 20, fontWeight: '900' },
@@ -359,4 +908,26 @@ const styles = StyleSheet.create({
   mapTitle: { color: '#fff', fontWeight: '900' },
   mapSub: { color: 'rgba(255,255,255,0.6)', fontSize: 11, marginTop: 4 },
   mapRating: { color: '#f4b744', fontWeight: '900' },
+  // Vehicle rental styles
+  vCard: { borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', backgroundColor: '#0a1c19', minHeight: 300 },
+  vCardImage: { width: '100%', height: 185, borderRadius: 0 },
+  vBadge: { position: 'absolute', top: 12, left: 12, backgroundColor: '#f4b744', borderRadius: 8, paddingHorizontal: 9, paddingVertical: 4 },
+  vBadgeText: { color: '#071512', fontSize: 10, fontWeight: '900' },
+  vCategoryChip: { position: 'absolute', top: 12, right: 50, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 4 },
+  vCategoryText: { color: '#fff', fontSize: 9, fontWeight: '900', letterSpacing: 0.5 },
+  vFavBtn: { position: 'absolute', top: 10, right: 12, width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
+  vCardContent: { padding: 14, paddingTop: 10 },
+  vCardName: { color: '#fff', fontSize: 16, fontWeight: '900' },
+  vMiniChip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.07)', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
+  vMiniChipText: { color: 'rgba(255,255,255,0.75)', fontSize: 10 },
+  vRating: { color: '#f4b744', fontWeight: '900', fontSize: 13 },
+  vFeatureChip: { backgroundColor: 'rgba(244,183,68,0.12)', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: 'rgba(244,183,68,0.2)' },
+  vFeatureChipText: { color: 'rgba(255,255,255,0.85)', fontSize: 11 },
+  vPriceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)' },
+  vPrice: { color: '#f4b744', fontSize: 17, fontWeight: '900' },
+  vPriceUSD: { color: 'rgba(255,255,255,0.5)', fontSize: 10, marginTop: 2 },
+  vBookBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#f4b744', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 9 },
+  vBookBtnText: { color: '#071512', fontWeight: '900', fontSize: 12 },
+  vInfoBadge: { flex: 1, alignItems: 'center', borderRadius: 12, borderWidth: 1, borderColor: 'rgba(244,183,68,0.2)', backgroundColor: 'rgba(244,183,68,0.07)', paddingVertical: 10, gap: 4 },
+  vInfoText: { color: 'rgba(255,255,255,0.75)', fontSize: 10, fontWeight: '700', textAlign: 'center' },
 });

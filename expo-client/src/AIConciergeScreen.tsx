@@ -1,9 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MobileLanguage } from './mobileI18n';
 import { getAICopy } from './mobileScreenCopy';
 import { ConciergeChatMessage, sendConciergeChatMessage } from './tourismApi';
+import { getSubscriptionStatus, setSubscriptionStatus, type SubStatus } from './SubscriptionState';
+import { SubscriptionPaywallScreen } from './SubscriptionPaywallScreen';
 
 type ChatMessage = {
   id: string;
@@ -57,11 +60,30 @@ export function AIConciergeScreen({ language = 'en' }: { language?: MobileLangua
   ]);
   const canSend = input.trim().length > 0 && !isSending;
 
+  const [subStatus, setSubStatus] = useState<SubStatus>('free');
+  const [messageCount, setMessageCount] = useState(0);
+  const [showPaywall, setShowPaywall] = useState(false);
+
+  useEffect(() => {
+    async function checkSub() {
+      const status = await getSubscriptionStatus();
+      setSubStatus(status);
+      const countRaw = await AsyncStorage.getItem('ceylon_free_messages_count');
+      setMessageCount(countRaw ? Number(countRaw) : 0);
+    }
+    void checkSub();
+  }, []);
+
   const suggested = useMemo(() => (isRTL ? quickPromptsArabic : quickPrompts), [isRTL]);
 
   const sendPrompt = async (text: string) => {
     const prompt = text.trim();
     if (!prompt || isSending) return;
+
+    if (subStatus === 'free' && messageCount >= 3) {
+      setShowPaywall(true);
+      return;
+    }
 
     const userMessage: ChatMessage = { id: `user-${Date.now()}`, role: 'user', text: prompt };
     const nextMessages = [...messages, userMessage];
@@ -74,6 +96,13 @@ export function AIConciergeScreen({ language = 'en' }: { language?: MobileLangua
       .map((message) => ({ role: message.role, text: message.text }));
 
     const reply = await sendConciergeChatMessage({ language, message: prompt, history: apiHistory });
+    
+    if (subStatus === 'free') {
+      const newCount = messageCount + 1;
+      setMessageCount(newCount);
+      await AsyncStorage.setItem('ceylon_free_messages_count', String(newCount));
+    }
+
     const finalReply = reply || buildLocalReply(prompt, isRTL);
     setReplyMode(reply ? 'live' : 'fallback');
     setMessages((current) => [
@@ -83,8 +112,35 @@ export function AIConciergeScreen({ language = 'en' }: { language?: MobileLangua
     setIsSending(false);
   };
 
+  if (showPaywall) {
+    return (
+      <SubscriptionPaywallScreen
+        onSubscribe={async () => {
+          await setSubscriptionStatus('royal');
+          setSubStatus('royal');
+          setShowPaywall(false);
+        }}
+        onSkip={() => setShowPaywall(false)}
+        onRestore={async () => {
+          await setSubscriptionStatus('royal');
+          setSubStatus('royal');
+          setShowPaywall(false);
+        }}
+      />
+    );
+  }
+
   return (
     <View style={styles.panel}>
+      {subStatus === 'free' && (
+        <View style={styles.gatingBanner}>
+          <Ionicons name="lock-closed" size={14} color="#ffd275" />
+          <Text style={styles.gatingBannerText}>🔒 Free plan: {messageCount}/3 messages today.</Text>
+          <Pressable onPress={() => setShowPaywall(true)}>
+            <Text style={styles.gatingBannerLink}>Upgrade to Royal</Text>
+          </Pressable>
+        </View>
+      )}
       <View style={[styles.iconCircle, isRTL && styles.iconCircleRTL]}><Ionicons name="sparkles" size={30} color="#d4af37" /></View>
       <Text style={[styles.title, { textAlign }]}>{copy.title}</Text>
       <Text style={[styles.text, { textAlign }]}>{copy.text}</Text>
@@ -163,4 +219,7 @@ const styles = StyleSheet.create({
   sendButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#d4af37', alignItems: 'center', justifyContent: 'center' },
   sendButtonDisabled: { opacity: 0.42 },
   note: { color: 'rgba(255,255,255,0.38)', fontSize: 11, lineHeight: 17, marginTop: 14 },
+  gatingBanner: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(244,183,68,0.12)', borderWidth: 1, borderColor: 'rgba(244,183,68,0.3)', borderRadius: 12, padding: 10, marginBottom: 14, gap: 6, flexWrap: 'wrap' },
+  gatingBannerText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  gatingBannerLink: { color: '#f4b744', fontSize: 12, fontWeight: '900', textDecorationLine: 'underline' },
 });

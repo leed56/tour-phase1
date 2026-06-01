@@ -1,10 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { ActivityIndicator, ImageBackground, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, ImageBackground, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { getSafeImageUri } from './mobileImages';
 import { premiumPOIs } from './poiCatalog';
 import { createTourismBookingInquiry } from './tourismApi';
 import { MobileAuthUser } from './mobileFirebaseAuth';
+import { getPoiGalleryImages } from './PoiImageLoader';
 
 export type MobileDetailItem = {
   id?: string;
@@ -17,7 +19,23 @@ export type MobileDetailItem = {
 
 export function MobileDetail({ item, user, saved, onBack, onSave }: { item: MobileDetailItem; user?: MobileAuthUser | null; saved: boolean; onBack: () => void; onSave: () => void }) {
   const poi = premiumPOIs.find((entry) => entry.id === item.id || entry.title === item.title);
-  const safeImage = getSafeImageUri(item.image);
+  const [activeSlide, setActiveSlide] = useState(0);
+  const { width } = useWindowDimensions();
+  const slideWidth = width - 32; // Card padding is 16 on each side
+
+  const gallery = poi ? getPoiGalleryImages(poi.id) : [item.image];
+  const gallerySources = gallery.map((img: any) => {
+    return typeof img === 'number' ? img : (img?.uri ? img : { uri: getSafeImageUri(img) });
+  });
+
+  const onScroll = (event: any) => {
+    const slideSize = event.nativeEvent.layoutMeasurement.width;
+    if (slideSize > 0) {
+      const index = Math.round(event.nativeEvent.contentOffset.x / slideSize);
+      setActiveSlide(index);
+    }
+  };
+
   const [showInquiry, setShowInquiry] = useState(false);
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
@@ -68,13 +86,52 @@ export function MobileDetail({ item, user, saved, onBack, onSave }: { item: Mobi
         <Text style={styles.backText}>Back</Text>
       </Pressable>
 
-      <ImageBackground source={{ uri: safeImage }} style={styles.image} imageStyle={styles.imageRadius}>
-        <View style={styles.overlay} />
+      <View style={styles.galleryContainer}>
+        <ScrollView
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          style={styles.galleryScroll}
+        >
+          {gallerySources.map((source, index) => (
+            <ImageBackground
+              key={index}
+              source={source}
+              style={[styles.galleryImage, { width: slideWidth }]}
+              imageStyle={styles.imageRadius}
+            >
+              <LinearGradient
+                colors={['rgba(0,0,0,0.1)', 'rgba(0,18,15,0.78)']}
+                style={StyleSheet.absoluteFill}
+              />
+            </ImageBackground>
+          ))}
+        </ScrollView>
+
         <Pressable onPress={onSave} style={styles.heart}>
           <Ionicons name="heart" size={20} color={saved ? '#d4af37' : '#fff'} />
         </Pressable>
-        <View style={styles.rating}><Ionicons name="star" size={13} color="#d4af37" /><Text style={styles.ratingText}>{item.rating}</Text></View>
-      </ImageBackground>
+        <View style={styles.rating}>
+          <Ionicons name="star" size={13} color="#d4af37" />
+          <Text style={styles.ratingText}>{item.rating}</Text>
+        </View>
+
+        {gallerySources.length > 1 && (
+          <View style={styles.dotsContainer}>
+            {gallerySources.map((_, index) => (
+              <View
+                key={index}
+                style={[
+                  styles.dot,
+                  activeSlide === index ? styles.dotActive : styles.dotInactive,
+                ]}
+              />
+            ))}
+          </View>
+        )}
+      </View>
 
       <Text style={styles.kicker}>{poi?.category || 'Premium Detail'}</Text>
       <Text style={styles.title}>{item.title}</Text>
@@ -126,12 +183,18 @@ const styles = StyleSheet.create({
   card: { borderRadius: 30, borderWidth: 1, borderColor: 'rgba(212,175,55,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', padding: 16 },
   back: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 },
   backText: { color: '#fff', fontWeight: '800' },
-  image: { height: 260, borderRadius: 24, overflow: 'hidden' },
+  galleryContainer: { height: 260, borderRadius: 24, overflow: 'hidden', position: 'relative' },
+  galleryScroll: { flex: 1 },
+  galleryImage: { height: 260 },
   imageRadius: { borderRadius: 24 },
   overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.20)' },
-  heart: { position: 'absolute', top: 14, right: 14, width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(0,0,0,0.62)', alignItems: 'center', justifyContent: 'center' },
-  rating: { position: 'absolute', top: 14, left: 14, flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 99, backgroundColor: 'rgba(0,0,0,0.62)', paddingHorizontal: 11, paddingVertical: 7 },
+  heart: { position: 'absolute', top: 14, right: 14, width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(0,0,0,0.62)', alignItems: 'center', justifyContent: 'center', zIndex: 10 },
+  rating: { position: 'absolute', top: 14, left: 14, flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 99, backgroundColor: 'rgba(0,0,0,0.62)', paddingHorizontal: 11, paddingVertical: 7, zIndex: 10 },
   ratingText: { color: '#fff', fontSize: 12, fontWeight: '900' },
+  dotsContainer: { position: 'absolute', bottom: 12, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, zIndex: 10 },
+  dot: { height: 6, borderRadius: 3 },
+  dotActive: { width: 14, backgroundColor: '#d4af37' },
+  dotInactive: { width: 6, backgroundColor: 'rgba(255,255,255,0.45)' },
   kicker: { color: '#d4af37', fontSize: 11, letterSpacing: 2, textTransform: 'uppercase', fontWeight: '900', marginTop: 18 },
   title: { color: '#fff', fontSize: 30, lineHeight: 36, fontWeight: '900', marginTop: 8 },
   subtitle: { color: 'rgba(255,255,255,0.62)', fontSize: 14, lineHeight: 22, marginTop: 8 },

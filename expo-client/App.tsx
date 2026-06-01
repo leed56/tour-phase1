@@ -8,12 +8,17 @@ import { LanguageSelectScreen, LoginPreviewScreen, OnboardingScreen, SafetyAware
 import { LuxuryHomeScreen } from './src/LuxuryHomeScreen';
 import { createMobileTranslator, loadMobileLanguage, MobileLanguage, saveMobileLanguage } from './src/mobileI18n';
 import { getMobileOnboardingSlides } from './src/mobileOnboardingContent';
-import { PremiumCrowdScreen, PremiumMapScreen } from './src/PremiumScreens';
+import { PremiumCrowdScreen, PremiumMapScreen, VehicleRentalScreen } from './src/PremiumScreens';
 import { PremiumFlow } from './src/PremiumFlow';
 import { ProfileBookingsScreen } from './src/ProfileBookingsScreen';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getSubscriptionStatus, setSubscriptionStatus, type SubStatus } from './src/SubscriptionState';
+import { SubscriptionPaywallScreen } from './src/SubscriptionPaywallScreen';
 
-type AppStage = 'splash' | 'language' | 'safety' | 'onboarding' | 'login' | 'app';
-type Screen = 'home' | 'destinations' | 'hotels' | 'packages' | 'vehicles' | 'pois' | 'itinerary' | 'feed' | 'map' | 'ai' | 'profile';
+import { AntiScamScreen } from './src/AntiScamScreen';
+
+type AppStage = 'splash' | 'language' | 'safety' | 'onboarding' | 'login' | 'subscription' | 'app';
+type Screen = 'home' | 'destinations' | 'hotels' | 'packages' | 'vehicles' | 'pois' | 'itinerary' | 'feed' | 'map' | 'ai' | 'profile' | 'antiscam';
 type CatalogueScreen = 'destinations' | 'hotels' | 'packages' | 'vehicles';
 
 const homeImageAssets = [
@@ -34,9 +39,30 @@ export default function App() {
   const [stage, setStage] = useState<AppStage>('splash');
   const [language, setLanguage] = useState<MobileLanguage>('en');
   const [onboardingIndex, setOnboardingIndex] = useState(0);
-  const [screen, setScreen] = useState<Screen>('home');
+  const [screen, setScreenState] = useState<Screen>('home');
+  const [subStatus, setSubStatus] = useState<SubStatus>('free');
+  const [showInterceptPaywall, setShowInterceptPaywall] = useState(false);
+  const [pendingScreen, setPendingScreen] = useState<Screen | null>(null);
+
   const t = useMemo(() => createMobileTranslator(language), [language]);
   const onboardingSlides = useMemo(() => getMobileOnboardingSlides(language), [language]);
+
+  useEffect(() => {
+    getSubscriptionStatus().then(setSubStatus);
+  }, [stage, showInterceptPaywall]);
+
+  const setScreen = (newScreen: Screen) => {
+    if (newScreen === 'home' || newScreen === 'destinations' || newScreen === 'hotels' || newScreen === 'packages' || newScreen === 'vehicles') {
+      setScreenState(newScreen);
+      return;
+    }
+    if (subStatus === 'free') {
+      setPendingScreen(newScreen);
+      setShowInterceptPaywall(true);
+      return;
+    }
+    setScreenState(newScreen);
+  };
 
   useEffect(() => {
     let active = true;
@@ -87,6 +113,19 @@ export default function App() {
     setOnboardingIndex((index) => index + 1);
   };
 
+  const handleLoginContinue = async () => {
+    try {
+      const saved = await AsyncStorage.getItem('ceylon_royal_subscription_v1');
+      if (saved) {
+        setStage('app');
+      } else {
+        setStage('subscription');
+      }
+    } catch {
+      setStage('subscription');
+    }
+  };
+
   if (stage === 'splash') {
     return <SplashScreen />;
   }
@@ -104,7 +143,49 @@ export default function App() {
   }
 
   if (stage === 'login') {
-    return <LoginPreviewScreen language={language} onContinue={() => setStage('app')} t={t} />;
+    return <LoginPreviewScreen language={language} onContinue={handleLoginContinue} t={t} />;
+  }
+
+  if (stage === 'subscription') {
+    return (
+      <SubscriptionPaywallScreen
+        onSubscribe={async () => {
+          await setSubscriptionStatus('royal');
+          setStage('app');
+        }}
+        onSkip={async () => {
+          await setSubscriptionStatus('free');
+          setStage('app');
+        }}
+        onRestore={async () => {
+          await setSubscriptionStatus('royal');
+          setStage('app');
+        }}
+      />
+    );
+  }
+
+  if (showInterceptPaywall) {
+    return (
+      <SubscriptionPaywallScreen
+        onSubscribe={async () => {
+          await setSubscriptionStatus('royal');
+          setSubStatus('royal');
+          setShowInterceptPaywall(false);
+          if (pendingScreen) setScreenState(pendingScreen);
+        }}
+        onSkip={() => {
+          setShowInterceptPaywall(false);
+          setPendingScreen(null);
+        }}
+        onRestore={async () => {
+          await setSubscriptionStatus('royal');
+          setSubStatus('royal');
+          setShowInterceptPaywall(false);
+          if (pendingScreen) setScreenState(pendingScreen);
+        }}
+      />
+    );
   }
 
   return (
@@ -116,9 +197,11 @@ export default function App() {
         ) : (
           <ScrollView style={styles.scrollArea} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
             {isCatalogue(screen) ? <PremiumFlow screen={screen} setScreen={setScreen} /> : null}
+            {screen === 'vehicles' ? <VehicleRentalScreen setScreen={setScreen} /> : null}
             {screen === 'feed' ? <PremiumCrowdScreen /> : null}
             {screen === 'map' ? <PremiumMapScreen setScreen={setScreen} /> : null}
             {screen === 'profile' ? <ProfileBookingsScreen /> : null}
+            {screen === 'antiscam' ? <AntiScamScreen onBack={() => setScreen('home')} /> : null}
             {screen === 'ai' ? <ScreenShell title="AI Concierge" onBack={() => setScreen('home')}><AIConciergeScreen language={language} /></ScreenShell> : null}
             {screen === 'itinerary' ? <ScreenShell title="AI Itinerary Planner" onBack={() => setScreen('home')}><ItineraryGeneratorPreview favorites={[]} language={language} /></ScreenShell> : null}
             <View style={styles.bottomSpacer} />
@@ -131,13 +214,12 @@ export default function App() {
 }
 
 function isCatalogue(screen: Screen): screen is CatalogueScreen {
-  return screen === 'destinations' || screen === 'hotels' || screen === 'packages' || screen === 'vehicles';
+  return screen === 'destinations' || screen === 'hotels' || screen === 'packages';
 }
 
 function ScreenShell({ title, onBack, children }: { title: string; onBack: () => void; children: ReactNode }) {
   return <View style={styles.shell}><View style={styles.topBar}><Pressable onPress={onBack} style={styles.backButton}><Ionicons name="chevron-back" size={22} color="#fff" /></Pressable><Text style={styles.shellTitle}>{title}</Text><View style={{ width: 38 }} /></View>{children}</View>;
 }
-
 function iconFor(screen: Screen): keyof typeof Ionicons.glyphMap {
   if (screen === 'home') return 'home';
   if (screen === 'vehicles') return 'car-outline';

@@ -2,7 +2,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image, ImageBackground, ImageSourcePropType, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
-type Screen = 'home' | 'destinations' | 'hotels' | 'packages' | 'vehicles' | 'pois' | 'itinerary' | 'feed' | 'map' | 'ai' | 'profile';
+type Screen = 'home' | 'destinations' | 'hotels' | 'packages' | 'vehicles' | 'pois' | 'itinerary' | 'feed' | 'map' | 'ai' | 'profile' | 'antiscam';
 type Props = { setScreen: (screen: Screen) => void };
 
 const heroSigiriya = require('../assets/home/hero-sigiriya.png');
@@ -83,7 +83,7 @@ export function LuxuryHomeScreen({ setScreen }: Props) {
           <Feature width={featureWidth} title="AI Itinerary" text={'Plan your perfect\nSri Lanka trip with AI'} image={aiItinerary} onPress={() => setScreen('itinerary')} />
           <Feature width={featureWidth} title="Crowd Feed" text={'Share & discover\ntravel moments'} image={crowdFeed} onPress={() => setScreen('feed')} />
           <Feature width={featureWidth} title="Vehicle Rentals" text={'Luxury cars, vans\n& chauffeur services'} image={vehicleRentals} onPress={() => setScreen('vehicles')} />
-          <Feature width={featureWidth} title="Travel Concierge" text={'Chat with our AI\ntravel expert'} image={travelConcierge} onPress={() => setScreen('ai')} />
+          <Feature width={featureWidth} title="Travel Intelligence" text={'Anti-Scam Guide\n& Fares'} image={travelConcierge} onPress={() => setScreen('antiscam')} />
         </View>
 
         <View style={styles.section}>

@@ -14,6 +14,7 @@ export default function AdminPackageManager() {
   const [price, setPrice] = useState('');
   const [image, setImage] = useState('');
   const [syncStatus, setSyncStatus] = useState('Loading packages...');
+  const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     let isMounted = true;
@@ -114,6 +115,12 @@ export default function AdminPackageManager() {
     if (editingId === id) resetForm();
   };
 
+  const filteredItems = items.filter(
+    (item) =>
+      item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      item.category.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
   return (
     <div className="luxury-card mt-6 rounded-[2rem] p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -126,10 +133,10 @@ export default function AdminPackageManager() {
       </div>
 
       <div className="mt-5 grid gap-3 md:grid-cols-2">
-        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Package title" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white" />
-        <input value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Category" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white" />
-        <input value={days} onChange={(e) => setDays(e.target.value)} placeholder="Days / Nights" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white" />
-        <input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Price from" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white" />
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Package title" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white font-sans" />
+        <input value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Category" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white font-sans" />
+        <input value={days} onChange={(e) => setDays(e.target.value)} placeholder="Days / Nights" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white font-sans" />
+        <input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Price from" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white font-sans" />
       </div>
 
       <div className="mt-4">
@@ -137,41 +144,70 @@ export default function AdminPackageManager() {
       </div>
 
       <div className="mt-4 flex flex-wrap gap-3">
-        <button onClick={submitPackage} className="gold-shimmer rounded-2xl px-5 py-3 font-bold text-black">{editingId ? 'Update Package' : 'Add Package'}</button>
-        {editingId && <button onClick={resetForm} className="rounded-2xl border border-white/10 px-5 py-3 text-sm font-semibold text-white/70">Cancel</button>}
+        <button onClick={submitPackage} className="gold-shimmer rounded-2xl px-5 py-3 font-bold text-black font-sans">{editingId ? 'Update Package' : 'Add Package'}</button>
+        {editingId && <button onClick={resetForm} className="rounded-2xl border border-white/10 px-5 py-3 text-sm font-semibold text-white/70 font-sans">Cancel</button>}
       </div>
 
-      <div className="mt-5 space-y-3">
-        {items.map((item) => {
-          const badge = getPublishBadge(item.status);
-          return (
-            <div key={item.id} className="rounded-2xl border border-white/10 bg-white/5 p-4">
-              <div className="flex items-center justify-between gap-4">
-                <div className="flex min-w-0 items-center gap-3">
-                  <img src={item.image} alt={item.title} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="truncate font-semibold text-white">{item.title}</p>
-                      <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badge.className}`}>{badge.label}</span>
-                      {item.featured && <span className="rounded-full border border-gold/30 bg-gold/10 px-2 py-0.5 text-[10px] font-semibold text-gold">Featured</span>}
+      <div className="mt-6 border-t border-white/10 pt-5 font-sans">
+        <div className="relative">
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search packages by title or category..."
+            className="w-full rounded-2xl border border-white/10 bg-white/5 pl-10 pr-4 py-3 text-sm text-white font-sans placeholder-white/30 focus:border-gold focus:outline-none"
+          />
+          <div className="absolute left-4 top-3.5 text-white/40">
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+          </div>
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery('')}
+              className="absolute right-4 top-3 text-xs text-gold hover:text-white"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-4 space-y-3">
+        {filteredItems.length === 0 ? (
+          <p className="py-8 text-center text-sm text-white/40 font-sans">No matching packages found.</p>
+        ) : (
+          filteredItems.map((item) => {
+            const badge = getPublishBadge(item.status);
+            return (
+              <div key={item.id} className="rounded-2xl border border-white/10 bg-white/5 p-4 font-sans">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <img src={item.image} alt={item.title} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate font-semibold text-white">{item.title}</p>
+                        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badge.className}`}>{badge.label}</span>
+                        {item.featured && <span className="rounded-full border border-gold/30 bg-gold/10 px-2 py-0.5 text-[10px] font-semibold text-gold">Featured</span>}
+                      </div>
+                      <p className="text-xs text-white/50">{item.category} · {item.days} · From ${item.priceFrom}</p>
                     </div>
-                    <p className="text-xs text-white/50">{item.category} · {item.days} · From ${item.priceFrom}</p>
+                  </div>
+                  <div className="flex shrink-0 gap-2">
+                    <button onClick={() => beginEdit(item)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">Edit</button>
+                    <button onClick={() => deletePackage(item.id)} className="rounded-xl border border-red-400/30 px-3 py-2 text-xs text-red-300">Delete</button>
                   </div>
                 </div>
-                <div className="flex shrink-0 gap-2">
-                  <button onClick={() => beginEdit(item)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">Edit</button>
-                  <button onClick={() => deletePackage(item.id)} className="rounded-xl border border-red-400/30 px-3 py-2 text-xs text-red-300">Delete</button>
+                <div className="mt-3 flex flex-wrap gap-2 border-t border-white/10 pt-3">
+                  <button onClick={() => updatePackage(item.id, publishItem)} className="rounded-xl border border-emerald-400/30 px-3 py-2 text-xs text-emerald-200">Publish</button>
+                  <button onClick={() => updatePackage(item.id, draftItem)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">Draft</button>
+                  <button onClick={() => updatePackage(item.id, hideItem)} className="rounded-xl border border-white/15 px-3 py-2 text-xs text-white/60">Hide</button>
+                  <button onClick={() => updatePackage(item.id, toggleFeatured)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">{item.featured ? 'Unfeature' : 'Feature'}</button>
                 </div>
               </div>
-              <div className="mt-3 flex flex-wrap gap-2 border-t border-white/10 pt-3">
-                <button onClick={() => updatePackage(item.id, publishItem)} className="rounded-xl border border-emerald-400/30 px-3 py-2 text-xs text-emerald-200">Publish</button>
-                <button onClick={() => updatePackage(item.id, draftItem)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">Draft</button>
-                <button onClick={() => updatePackage(item.id, hideItem)} className="rounded-xl border border-white/15 px-3 py-2 text-xs text-white/60">Hide</button>
-                <button onClick={() => updatePackage(item.id, toggleFeatured)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">{item.featured ? 'Unfeature' : 'Feature'}</button>
-              </div>
-            </div>
-          );
-        })}
+            );
+          })
+        )}
       </div>
     </div>
   );

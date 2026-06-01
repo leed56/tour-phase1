@@ -1,12 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MobileFavorite } from './favorites';
 import { MobileLanguage } from './mobileI18n';
 import { getItineraryCopy } from './mobileScreenCopy';
 import { saveGeneratedItinerary } from './savedItineraries';
 import { buildLuxuryRouteSuggestions } from './TravelRecommendation';
 import { GeneratedItinerary, generateTourismItinerary } from './tourismApi';
+import { getSubscriptionStatus, setSubscriptionStatus, type SubStatus } from './SubscriptionState';
+import { SubscriptionPaywallScreen } from './SubscriptionPaywallScreen';
 
 type TravelStyle = 'Royal Heritage' | 'Coast & Safari' | 'Tea Country' | 'Family Comfort';
 type BudgetLevel = 'premium' | 'luxury' | 'ultra-luxury';
@@ -130,6 +133,21 @@ export function ItineraryGeneratorPreview({ favorites = [], language = 'en' }: {
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saved' | 'failed'>('idle');
   const [apiItinerary, setApiItinerary] = useState<GeneratedItinerary | null>(null);
   const [apiStatus, setApiStatus] = useState<'idle' | 'live' | 'fallback'>('idle');
+
+  const [subStatus, setSubStatus] = useState<SubStatus>('free');
+  const [messageCount, setMessageCount] = useState(0);
+  const [showPaywall, setShowPaywall] = useState(false);
+
+  useEffect(() => {
+    async function checkSub() {
+      const status = await getSubscriptionStatus();
+      setSubStatus(status);
+      const countRaw = await AsyncStorage.getItem('ceylon_free_messages_count');
+      setMessageCount(countRaw ? Number(countRaw) : 0);
+    }
+    void checkSub();
+  }, []);
+
   const suggestions = useMemo(() => buildLuxuryRouteSuggestions(favorites), [favorites]);
   const days = useMemo(() => makeDays(style, isRTL), [style, isRTL]);
   const savedBoost = favorites.length > 0
@@ -144,6 +162,11 @@ export function ItineraryGeneratorPreview({ favorites = [], language = 'en' }: {
   };
 
   const runGenerate = async () => {
+    if (subStatus === 'free' && messageCount >= 3) {
+      setShowPaywall(true);
+      return;
+    }
+
     resetOutput();
     setIsGenerating(true);
 
@@ -157,6 +180,12 @@ export function ItineraryGeneratorPreview({ favorites = [], language = 'en' }: {
       halalFriendly,
       familyFriendly,
     });
+
+    if (subStatus === 'free') {
+      const newCount = messageCount + 1;
+      setMessageCount(newCount);
+      await AsyncStorage.setItem('ceylon_free_messages_count', String(newCount));
+    }
 
     if (result) {
       setApiItinerary(result);
@@ -183,8 +212,35 @@ export function ItineraryGeneratorPreview({ favorites = [], language = 'en' }: {
     setIsSaving(false);
   };
 
+  if (showPaywall) {
+    return (
+      <SubscriptionPaywallScreen
+        onSubscribe={async () => {
+          await setSubscriptionStatus('royal');
+          setSubStatus('royal');
+          setShowPaywall(false);
+        }}
+        onSkip={() => setShowPaywall(false)}
+        onRestore={async () => {
+          await setSubscriptionStatus('royal');
+          setSubStatus('royal');
+          setShowPaywall(false);
+        }}
+      />
+    );
+  }
+
   return (
     <View style={screenStyles.panel}>
+      {subStatus === 'free' && (
+        <View style={screenStyles.gatingBanner}>
+          <Ionicons name="lock-closed" size={14} color="#ffd275" />
+          <Text style={screenStyles.gatingBannerText}>🔒 Free plan: {messageCount}/3 generations today.</Text>
+          <Pressable onPress={() => setShowPaywall(true)}>
+            <Text style={screenStyles.gatingBannerLink}>Upgrade to Royal</Text>
+          </Pressable>
+        </View>
+      )}
       <View style={[screenStyles.topRow, { flexDirection: rowDirection }]}>
         <View style={screenStyles.iconCircle}><Ionicons name="git-branch" size={28} color="#d4af37" /></View>
         <View style={{ flex: 1 }}>
@@ -341,4 +397,7 @@ const screenStyles = StyleSheet.create({
   dayTitle: { color: '#fff', fontSize: 16, fontWeight: '900', marginTop: 5 },
   dayText: { color: 'rgba(255,255,255,0.58)', fontSize: 12, lineHeight: 19, marginTop: 4 },
   disclaimer: { color: 'rgba(255,255,255,0.46)', fontSize: 11, lineHeight: 17, marginTop: 12 },
+  gatingBanner: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(244,183,68,0.12)', borderWidth: 1, borderColor: 'rgba(244,183,68,0.3)', borderRadius: 12, padding: 10, marginBottom: 14, gap: 6, flexWrap: 'wrap' },
+  gatingBannerText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  gatingBannerLink: { color: '#f4b744', fontSize: 12, fontWeight: '900', textDecorationLine: 'underline' },
 });

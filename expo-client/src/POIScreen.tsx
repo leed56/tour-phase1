@@ -7,6 +7,7 @@ import { getSafeImageUri } from './mobileImages';
 import { MobileTranslationKey, createMobileTranslator } from './mobileI18n';
 import { POICategory, categoryImages, poiCategories, premiumPOIs } from './poiCatalog';
 import type { MobileCardItem } from './publicMobileAdapters';
+import { getPoiGalleryImages } from './PoiImageLoader';
 
 type CategoryFilter = 'All' | POICategory;
 type T = (key: MobileTranslationKey) => string;
@@ -17,7 +18,7 @@ type POIListItem = {
   title: string;
   subtitle: string;
   rating: string;
-  image: string;
+  image: any;
   category?: string;
   location?: string;
   district?: string;
@@ -38,7 +39,7 @@ type DisplayPOI = {
   district: string;
   subtitle: string;
   rating: string;
-  image: string;
+  image: any;
   bestTime: string;
   duration: string;
   luxuryTag: string;
@@ -70,7 +71,7 @@ function toDisplayPOI(item: RemotePOIInput): DisplayPOI {
     district: optional.district || location,
     subtitle: item.subtitle || 'Premium Sri Lanka experience',
     rating: item.rating || '4.8',
-    image: getSafeImageUri(item.image || categoryImages[category]),
+    image: item.image || getPoiGalleryImages(item.id)[0] || getSafeImageUri(categoryImages[category]),
     bestTime: optional.bestTime || 'Morning',
     duration: optional.duration || '2–4 hours',
     luxuryTag: optional.luxuryTag || 'Premium curated stop',
@@ -89,20 +90,24 @@ export function POIScreen({ favorites, onOpen, onSave, t = fallbackT, extraPOIs 
   const rowDirection = isRTL ? 'row-reverse' : 'row';
 
   const allPois = useMemo(() => {
-    const localPois: DisplayPOI[] = premiumPOIs.map((poi) => ({
-      id: poi.id,
-      title: poi.title,
-      category: poi.category,
-      location: poi.location,
-      district: poi.district,
-      subtitle: poi.subtitle,
-      rating: poi.rating,
-      image: getSafeImageUri(categoryImages[poi.category]),
-      bestTime: poi.bestTime,
-      duration: poi.duration,
-      luxuryTag: poi.luxuryTag,
-      familyFriendly: poi.familyFriendly,
-    }));
+    const localPois: DisplayPOI[] = premiumPOIs.map((poi) => {
+      const gallery = getPoiGalleryImages(poi.id);
+      const firstImage = gallery && gallery.length > 0 ? gallery[0] : null;
+      return {
+        id: poi.id,
+        title: poi.title,
+        category: poi.category,
+        location: poi.location,
+        district: poi.district,
+        subtitle: poi.subtitle,
+        rating: poi.rating,
+        image: firstImage || getSafeImageUri(categoryImages[poi.category]),
+        bestTime: poi.bestTime,
+        duration: poi.duration,
+        luxuryTag: poi.luxuryTag,
+        familyFriendly: poi.familyFriendly,
+      };
+    });
     const remotePois = extraPOIs.map(toDisplayPOI);
     const remoteKeys = new Set(remotePois.map((poi) => poi.id));
     return [...remotePois, ...localPois.filter((poi) => !remoteKeys.has(poi.id))];
@@ -182,7 +187,7 @@ export function POIScreen({ favorites, onOpen, onSave, t = fallbackT, extraPOIs 
           return (
             <MobileFadeIn key={poi.id} delay={Math.min(index * 70, 420)}>
               <MobilePressableScale style={styles.card} onPress={() => onOpen(item)}>
-                <ImageBackground source={{ uri: item.image }} style={styles.image} imageStyle={styles.imageRadius}>
+                <ImageBackground source={typeof item.image === 'number' ? item.image : (item.image?.uri ? item.image : { uri: item.image })} style={styles.image} imageStyle={styles.imageRadius}>
                   <View style={styles.overlay} />
                   <Pressable style={[styles.heart, isRTL ? styles.heartRTL : styles.heartLTR]} onPress={() => onSave(item)}>
                     <Ionicons name="heart" size={18} color={saved ? '#d4af37' : '#fff'} />

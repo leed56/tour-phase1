@@ -21,6 +21,7 @@ export default function AdminVehicleManager() {
   const [seats, setSeats] = useState('4');
   const [image, setImage] = useState('');
   const [syncStatus, setSyncStatus] = useState('Loading vehicles...');
+  const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     let isMounted = true;
@@ -115,6 +116,12 @@ export default function AdminVehicleManager() {
     if (editingId === id) resetForm();
   };
 
+  const filteredItems = items.filter(
+    (vehicle) =>
+      vehicle.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      vehicle.type.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
   return (
     <div className="luxury-card mt-6 rounded-[2rem] p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -127,10 +134,10 @@ export default function AdminVehicleManager() {
       </div>
 
       <div className="mt-5 grid gap-3 md:grid-cols-2">
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Vehicle name" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white" />
-        <input value={type} onChange={(e) => setType(e.target.value)} placeholder="Type" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white" />
-        <input value={seats} onChange={(e) => setSeats(e.target.value)} placeholder="Seats" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white" />
-        <input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Price/day" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white" />
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Vehicle name" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white font-sans" />
+        <input value={type} onChange={(e) => setType(e.target.value)} placeholder="Type" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white font-sans" />
+        <input value={seats} onChange={(e) => setSeats(e.target.value)} placeholder="Seats" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white font-sans" />
+        <input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Price/day" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white font-sans" />
       </div>
 
       <div className="mt-4">
@@ -138,41 +145,70 @@ export default function AdminVehicleManager() {
       </div>
 
       <div className="mt-4 flex flex-wrap gap-3">
-        <button onClick={submitVehicle} className="gold-shimmer rounded-2xl px-5 py-3 font-bold text-black">{editingId ? 'Update Vehicle' : 'Add Vehicle'}</button>
-        {editingId && <button onClick={resetForm} className="rounded-2xl border border-white/10 px-5 py-3 text-sm font-semibold text-white/70">Cancel</button>}
+        <button onClick={submitVehicle} className="gold-shimmer rounded-2xl px-5 py-3 font-bold text-black font-sans">{editingId ? 'Update Vehicle' : 'Add Vehicle'}</button>
+        {editingId && <button onClick={resetForm} className="rounded-2xl border border-white/10 px-5 py-3 text-sm font-semibold text-white/70 font-sans">Cancel</button>}
       </div>
 
-      <div className="mt-5 space-y-3">
-        {items.map((vehicle) => {
-          const badge = getPublishBadge(vehicle.status);
-          return (
-            <div key={vehicle.id} className="rounded-2xl border border-white/10 bg-white/5 p-4">
-              <div className="flex items-center justify-between gap-4">
-                <div className="flex min-w-0 items-center gap-3">
-                  <img src={vehicle.image} alt={vehicle.name} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="truncate font-semibold text-white">{vehicle.name}</p>
-                      <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badge.className}`}>{badge.label}</span>
-                      {vehicle.featured && <span className="rounded-full border border-gold/30 bg-gold/10 px-2 py-0.5 text-[10px] font-semibold text-gold">Featured</span>}
+      <div className="mt-6 border-t border-white/10 pt-5 font-sans">
+        <div className="relative">
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search vehicles by name or type..."
+            className="w-full rounded-2xl border border-white/10 bg-white/5 pl-10 pr-4 py-3 text-sm text-white font-sans placeholder-white/30 focus:border-gold focus:outline-none"
+          />
+          <div className="absolute left-4 top-3.5 text-white/40">
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+          </div>
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery('')}
+              className="absolute right-4 top-3 text-xs text-gold hover:text-white"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-4 space-y-3 font-sans">
+        {filteredItems.length === 0 ? (
+          <p className="py-8 text-center text-sm text-white/40">No matching vehicles found.</p>
+        ) : (
+          filteredItems.map((vehicle) => {
+            const badge = getPublishBadge(vehicle.status);
+            return (
+              <div key={vehicle.id} className="rounded-2xl border border-white/10 bg-white/5 p-4">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <img src={vehicle.image} alt={vehicle.name} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate font-semibold text-white">{vehicle.name}</p>
+                        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badge.className}`}>{badge.label}</span>
+                        {vehicle.featured && <span className="rounded-full border border-gold/30 bg-gold/10 px-2 py-0.5 text-[10px] font-semibold text-gold">Featured</span>}
+                      </div>
+                      <p className="text-xs text-white/50">{vehicle.type} · {vehicle.seats} seats · ${vehicle.pricePerDay}/day</p>
                     </div>
-                    <p className="text-xs text-white/50">{vehicle.type} · {vehicle.seats} seats · ${vehicle.pricePerDay}/day</p>
+                  </div>
+                  <div className="flex shrink-0 gap-2">
+                    <button onClick={() => beginEdit(vehicle)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">Edit</button>
+                    <button onClick={() => deleteVehicle(vehicle.id)} className="rounded-xl border border-red-400/30 px-3 py-2 text-xs text-red-300">Delete</button>
                   </div>
                 </div>
-                <div className="flex shrink-0 gap-2">
-                  <button onClick={() => beginEdit(vehicle)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">Edit</button>
-                  <button onClick={() => deleteVehicle(vehicle.id)} className="rounded-xl border border-red-400/30 px-3 py-2 text-xs text-red-300">Delete</button>
+                <div className="mt-3 flex flex-wrap gap-2 border-t border-white/10 pt-3">
+                  <button onClick={() => updateVehicle(vehicle.id, publishItem)} className="rounded-xl border border-emerald-400/30 px-3 py-2 text-xs text-emerald-200">Publish</button>
+                  <button onClick={() => updateVehicle(vehicle.id, draftItem)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">Draft</button>
+                  <button onClick={() => updateVehicle(vehicle.id, hideItem)} className="rounded-xl border border-white/15 px-3 py-2 text-xs text-white/60">Hide</button>
+                  <button onClick={() => updateVehicle(vehicle.id, toggleFeatured)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">{vehicle.featured ? 'Unfeature' : 'Feature'}</button>
                 </div>
               </div>
-              <div className="mt-3 flex flex-wrap gap-2 border-t border-white/10 pt-3">
-                <button onClick={() => updateVehicle(vehicle.id, publishItem)} className="rounded-xl border border-emerald-400/30 px-3 py-2 text-xs text-emerald-200">Publish</button>
-                <button onClick={() => updateVehicle(vehicle.id, draftItem)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">Draft</button>
-                <button onClick={() => updateVehicle(vehicle.id, hideItem)} className="rounded-xl border border-white/15 px-3 py-2 text-xs text-white/60">Hide</button>
-                <button onClick={() => updateVehicle(vehicle.id, toggleFeatured)} className="rounded-xl border border-gold/30 px-3 py-2 text-xs text-gold">{vehicle.featured ? 'Unfeature' : 'Feature'}</button>
-              </div>
-            </div>
-          );
-        })}
+            );
+          })
+        )}
       </div>
     </div>
   );
