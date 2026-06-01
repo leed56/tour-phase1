@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AIConciergeScreen } from './src/AIConciergeScreen';
 import { ItineraryGeneratorPreview } from './src/ItineraryGeneratorPreview';
 import { LanguageSelectScreen, LoginPreviewScreen, OnboardingScreen, SafetyAwarenessScreen, SplashScreen } from './src/IntroScreens';
@@ -127,89 +128,95 @@ export default function App() {
   };
 
   if (stage === 'splash') {
-    return <SplashScreen />;
+    return <SafeAreaProvider><SplashScreen /></SafeAreaProvider>;
   }
 
   if (stage === 'language') {
-    return <LanguageSelectScreen selected={language} onChoose={chooseLanguage} t={t} />;
+    return <SafeAreaProvider><LanguageSelectScreen selected={language} onChoose={chooseLanguage} t={t} /></SafeAreaProvider>;
   }
 
   if (stage === 'safety') {
-    return <SafetyAwarenessScreen language={language} onNext={() => setStage('onboarding')} />;
+    return <SafeAreaProvider><SafetyAwarenessScreen language={language} onNext={() => setStage('onboarding')} /></SafeAreaProvider>;
   }
 
   if (stage === 'onboarding') {
-    return <OnboardingScreen index={onboardingIndex} language={language} onNext={nextOnboarding} onSkip={() => setStage('login')} t={t} />;
+    return <SafeAreaProvider><OnboardingScreen index={onboardingIndex} language={language} onNext={nextOnboarding} onSkip={() => setStage('login')} t={t} /></SafeAreaProvider>;
   }
 
   if (stage === 'login') {
-    return <LoginPreviewScreen language={language} onContinue={handleLoginContinue} t={t} />;
+    return <SafeAreaProvider><LoginPreviewScreen language={language} onContinue={handleLoginContinue} t={t} /></SafeAreaProvider>;
   }
 
   if (stage === 'subscription') {
     return (
-      <SubscriptionPaywallScreen
-        onSubscribe={async () => {
-          await setSubscriptionStatus('royal');
-          setStage('app');
-        }}
-        onSkip={async () => {
-          await setSubscriptionStatus('free');
-          setStage('app');
-        }}
-        onRestore={async () => {
-          await setSubscriptionStatus('royal');
-          setStage('app');
-        }}
-      />
+      <SafeAreaProvider>
+        <SubscriptionPaywallScreen
+          onSubscribe={async () => {
+            await setSubscriptionStatus('royal');
+            setStage('app');
+          }}
+          onSkip={async () => {
+            await setSubscriptionStatus('free');
+            setStage('app');
+          }}
+          onRestore={async () => {
+            await setSubscriptionStatus('royal');
+            setStage('app');
+          }}
+        />
+      </SafeAreaProvider>
     );
   }
 
   if (showInterceptPaywall) {
     return (
-      <SubscriptionPaywallScreen
-        onSubscribe={async () => {
-          await setSubscriptionStatus('royal');
-          setSubStatus('royal');
-          setShowInterceptPaywall(false);
-          if (pendingScreen) setScreenState(pendingScreen);
-        }}
-        onSkip={() => {
-          setShowInterceptPaywall(false);
-          setPendingScreen(null);
-        }}
-        onRestore={async () => {
-          await setSubscriptionStatus('royal');
-          setSubStatus('royal');
-          setShowInterceptPaywall(false);
-          if (pendingScreen) setScreenState(pendingScreen);
-        }}
-      />
+      <SafeAreaProvider>
+        <SubscriptionPaywallScreen
+          onSubscribe={async () => {
+            await setSubscriptionStatus('royal');
+            setSubStatus('royal');
+            setShowInterceptPaywall(false);
+            if (pendingScreen) setScreenState(pendingScreen);
+          }}
+          onSkip={() => {
+            setShowInterceptPaywall(false);
+            setPendingScreen(null);
+          }}
+          onRestore={async () => {
+            await setSubscriptionStatus('royal');
+            setSubStatus('royal');
+            setShowInterceptPaywall(false);
+            if (pendingScreen) setScreenState(pendingScreen);
+          }}
+        />
+      </SafeAreaProvider>
     );
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <StatusBar style="light" />
-      <View style={styles.app}>
-        {screen === 'home' ? (
-          <LuxuryHomeScreen setScreen={setScreen} />
-        ) : (
-          <ScrollView style={styles.scrollArea} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-            {isCatalogue(screen) ? <PremiumFlow screen={screen} setScreen={setScreen} /> : null}
-            {screen === 'vehicles' ? <VehicleRentalScreen setScreen={setScreen} /> : null}
-            {screen === 'feed' ? <PremiumCrowdScreen /> : null}
-            {screen === 'map' ? <PremiumMapScreen setScreen={setScreen} /> : null}
-            {screen === 'profile' ? <ProfileBookingsScreen /> : null}
-            {screen === 'antiscam' ? <AntiScamScreen onBack={() => setScreen('home')} /> : null}
-            {screen === 'ai' ? <ScreenShell title="AI Concierge" onBack={() => setScreen('home')}><AIConciergeScreen language={language} /></ScreenShell> : null}
-            {screen === 'itinerary' ? <ScreenShell title="AI Itinerary Planner" onBack={() => setScreen('home')}><ItineraryGeneratorPreview favorites={[]} language={language} /></ScreenShell> : null}
-            <View style={styles.bottomSpacer} />
-          </ScrollView>
-        )}
-        <Bottom active={screen} setScreen={setScreen} />
-      </View>
-    </SafeAreaView>
+    <SafeAreaProvider>
+      <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+        <StatusBar style="light" />
+        <View style={styles.app}>
+          {screen === 'home' ? (
+            <LuxuryHomeScreen setScreen={setScreen} />
+          ) : (
+            <ScrollView style={styles.scrollArea} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+              {isCatalogue(screen) ? <PremiumFlow screen={screen} setScreen={setScreen} /> : null}
+              {screen === 'vehicles' ? <VehicleRentalScreen setScreen={setScreen} /> : null}
+              {screen === 'feed' ? <PremiumCrowdScreen /> : null}
+              {screen === 'map' ? <PremiumMapScreen setScreen={setScreen} /> : null}
+              {screen === 'profile' ? <ProfileBookingsScreen /> : null}
+              {screen === 'antiscam' ? <AntiScamScreen onBack={() => setScreen('home')} /> : null}
+              {screen === 'ai' ? <ScreenShell title="AI Concierge" onBack={() => setScreen('home')}><AIConciergeScreen language={language} /></ScreenShell> : null}
+              {screen === 'itinerary' ? <ScreenShell title="AI Itinerary Planner" onBack={() => setScreen('home')}><ItineraryGeneratorPreview favorites={[]} language={language} /></ScreenShell> : null}
+              <View style={styles.bottomSpacer} />
+            </ScrollView>
+          )}
+          <Bottom active={screen} setScreen={setScreen} />
+        </View>
+      </SafeAreaView>
+    </SafeAreaProvider>
   );
 }
 
