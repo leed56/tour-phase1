@@ -20,8 +20,9 @@ const ella = require('../assets/home/ella.png');
 const avatar = 'https://i.pravatar.cc/120?img=12';
 
 export function LuxuryHomeScreen({ setScreen }: Props) {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const pageWidth = Math.max(320, width);
+  const compact = height < 760;
   const horizontal = 16;
   const categoryGap = 8;
   const categoryWidth = Math.floor((pageWidth - horizontal * 2 - categoryGap * 5) / 6);
@@ -32,7 +33,7 @@ export function LuxuryHomeScreen({ setScreen }: Props) {
     <View style={styles.root}>
       <LinearGradient colors={['#000c0a', '#00352d', '#00110f']} style={StyleSheet.absoluteFill} />
       <View style={styles.ambientGlow} />
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingHorizontal: horizontal }]}> 
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, compact && styles.contentCompact, { paddingHorizontal: horizontal }]}> 
         <View style={styles.header}>
           <View style={styles.logoRow}>
             <Text style={styles.logoMark}>♛</Text>
@@ -49,12 +50,12 @@ export function LuxuryHomeScreen({ setScreen }: Props) {
           </View>
         </View>
 
-        <RoyalCard variant="gold" style={styles.memberCard} contentStyle={styles.memberContent}>
+        <RoyalCard variant="emerald" style={styles.memberCard} contentStyle={styles.memberContent}>
           <View style={styles.memberCopy}>
             <Text style={styles.memberEyebrow}>ROYAL MEMBER PREVIEW</Text>
             <Text style={styles.memberTitle}>Private journeys, AI concierge and verified local intelligence.</Text>
           </View>
-          <View style={styles.memberIcon}><Ionicons name="sparkles" size={21} color="#140e07" /></View>
+          <View style={styles.memberIcon}><Ionicons name="sparkles" size={21} color={royalTheme.colors.goldSoft} /></View>
         </RoyalCard>
 
         <Text style={styles.hello}>Hello Yasiru 👋</Text>
@@ -66,11 +67,11 @@ export function LuxuryHomeScreen({ setScreen }: Props) {
           <Ionicons name="options-outline" size={22} color={royalTheme.colors.gold} />
         </View>
 
-        <ImageBackground source={heroSigiriya} style={styles.hero} imageStyle={styles.heroImg}>
+        <ImageBackground source={heroSigiriya} style={[styles.hero, compact && styles.heroCompact]} imageStyle={styles.heroImg}>
           <LinearGradient colors={['rgba(0,12,10,0.78)', 'rgba(0,28,22,0.28)', 'rgba(0,12,10,0.9)']} style={StyleSheet.absoluteFill} />
           <View style={styles.heroBody}>
             <Text style={styles.kicker}>DISCOVER SRI LANKA</Text>
-            <Text style={styles.heroTitle}>Luxury Experiences,{`\n`}Timeless Memories</Text>
+            <Text style={[styles.heroTitle, compact && styles.heroTitleCompact]}>Luxury Experiences,{`\n`}Timeless Memories</Text>
             <Text style={styles.heroSub}>Handpicked journeys for{`\n`}discerning travelers.</Text>
             <View style={styles.heroBottom}>
               <RoyalButton label="Explore Now" icon="arrow-forward" onPress={() => setScreen('packages')} style={styles.heroRoyalButton} />
@@ -159,9 +160,10 @@ function Destination({ title, location, rating, image, onPress }: { title: strin
 
 const styles = StyleSheet.create({
   root: { flex: 1, marginHorizontal: 0, marginTop: 0 },
-  ambientGlow: { position: 'absolute', top: 62, right: -80, width: 210, height: 210, borderRadius: 105, backgroundColor: 'rgba(244,183,68,0.13)' },
-  content: { paddingTop: 22, paddingBottom: 126 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
+  ambientGlow: { position: 'absolute', top: 88, right: -92, width: 210, height: 210, borderRadius: 105, backgroundColor: 'rgba(244,183,68,0.10)' },
+  content: { paddingTop: 30, paddingBottom: 178 },
+  contentCompact: { paddingTop: 22, paddingBottom: 188 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 },
   logoRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   logoMark: { color: '#f3b84d', fontSize: 31, lineHeight: 33 },
   logoMain: { color: '#ffc15b', fontFamily: 'serif', fontSize: 25, letterSpacing: 1.1 },
@@ -172,21 +174,23 @@ const styles = StyleSheet.create({
   badge: { position: 'absolute', right: -8, top: -8, width: 21, height: 21, borderRadius: 11, backgroundColor: '#efba54', alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: '#140e07', fontSize: 11, fontWeight: '900' },
   avatar: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(255,255,255,0.75)' },
-  memberCard: { marginBottom: 18, borderColor: 'rgba(255,210,117,0.45)' },
+  memberCard: { marginBottom: 18, borderColor: 'rgba(244,183,68,0.28)' },
   memberContent: { padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
   memberCopy: { flex: 1 },
-  memberEyebrow: { color: '#140e07', fontSize: 10, fontWeight: '900', letterSpacing: 1.4 },
-  memberTitle: { color: '#140e07', fontSize: 13, lineHeight: 18, fontWeight: '800', marginTop: 3 },
-  memberIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(20,14,7,0.12)', alignItems: 'center', justifyContent: 'center' },
+  memberEyebrow: { color: royalTheme.colors.goldSoft, fontSize: 10, fontWeight: '900', letterSpacing: 1.4 },
+  memberTitle: { color: 'rgba(255,255,255,0.86)', fontSize: 13, lineHeight: 18, fontWeight: '800', marginTop: 3 },
+  memberIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(244,183,68,0.14)', alignItems: 'center', justifyContent: 'center' },
   hello: { color: '#fff', fontSize: 29, lineHeight: 35, fontFamily: 'serif', fontWeight: '700' },
   sub: { color: 'rgba(255,255,255,0.78)', fontSize: 17, marginTop: 4, marginBottom: 18 },
-  search: { height: 64, borderRadius: 20, borderWidth: 1, borderColor: royalTheme.colors.borderStrong, backgroundColor: 'rgba(3,56,47,0.57)', paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 18 },
+  search: { height: 62, borderRadius: 20, borderWidth: 1, borderColor: royalTheme.colors.borderStrong, backgroundColor: 'rgba(3,56,47,0.57)', paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 18 },
   searchText: { color: 'rgba(255,255,255,0.86)', fontSize: 16, flex: 1 },
-  hero: { height: 270, borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: '#c98c2f', marginBottom: 14, ...royalTheme.shadow },
+  hero: { height: 252, borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: '#c98c2f', marginBottom: 14, ...royalTheme.shadow },
+  heroCompact: { height: 226 },
   heroImg: { borderRadius: 26 },
   heroBody: { flex: 1, padding: 20, justifyContent: 'center' },
   kicker: { color: '#ffc247', fontSize: 12, fontWeight: '900', letterSpacing: 1.8 },
-  heroTitle: { color: '#fff', fontFamily: 'serif', fontSize: 30, lineHeight: 37, marginTop: 9, fontWeight: '700' },
+  heroTitle: { color: '#fff', fontFamily: 'serif', fontSize: 28, lineHeight: 35, marginTop: 9, fontWeight: '700' },
+  heroTitleCompact: { fontSize: 25, lineHeight: 31 },
   heroSub: { color: '#fff', fontSize: 15, lineHeight: 22, marginTop: 11 },
   heroBottom: { marginTop: 18, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   heroRoyalButton: { width: 174 },
@@ -198,7 +202,7 @@ const styles = StyleSheet.create({
   statContent: { paddingVertical: 12, paddingHorizontal: 8, alignItems: 'center' },
   statValue: { color: '#fff', fontFamily: 'serif', fontSize: 20, fontWeight: '900' },
   statLabel: { color: royalTheme.colors.textFaint, fontSize: 10, fontWeight: '800', textTransform: 'uppercase', marginTop: 3 },
-  categories: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 24 },
+  categories: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 28 },
   catWrap: { alignItems: 'center', flexShrink: 0 },
   catBox: { borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,194,71,0.55)', alignItems: 'center', justifyContent: 'center' },
   catText: { color: '#fff', fontSize: 11, lineHeight: 13, marginTop: 7, textAlign: 'center' },
