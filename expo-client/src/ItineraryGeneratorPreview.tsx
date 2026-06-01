@@ -191,18 +191,26 @@ export function ItineraryGeneratorPreview({ favorites = [], language = 'en' }: {
   };
 
   if (showPaywall) {
-    return <SubscriptionPaywallScreen onSubscribe={async () => { await setSubscriptionStatus('royal'); setSubStatus('royal'); setShowPaywall(false); }} onSkip={() => setShowPaywall(false)} onRestore={async () => { await setSubscriptionStatus('royal'); setSubStatus('royal'); setShowPaywall(false); }} />;
+    return (
+      <SubscriptionPaywallScreen
+        onSubscribe={async () => { await setSubscriptionStatus('royal'); setSubStatus('royal'); setShowPaywall(false); }}
+        onSkip={() => setShowPaywall(false)}
+        onRestore={async () => { await setSubscriptionStatus('royal'); setSubStatus('royal'); setShowPaywall(false); }}
+      />
+    );
   }
+
+  const proposalLabel = apiStatus === 'live' && !!apiItinerary ? 'LIVE GEMINI PROPOSAL' : 'PREMIUM FALLBACK PROPOSAL';
 
   return (
     <View style={screenStyles.panel}>
       <RoyalCard variant="emerald" style={screenStyles.heroCard} contentStyle={screenStyles.heroContent}>
-        <View style={[screenStyles.topRow, { flexDirection: rowDirection }]}> 
+        <View style={[screenStyles.topRow, { flexDirection: rowDirection }]}>
           <View style={screenStyles.iconCircle}><Ionicons name="map" size={28} color={royalTheme.colors.gold} /></View>
           <View style={{ flex: 1 }}>
             <Text style={[screenStyles.routeKicker, { textAlign }]}>ROYAL ITINERARY PROPOSAL</Text>
             <Text style={[screenStyles.title, { textAlign }]}>{copy.title}</Text>
-            <Text style={[screenStyles.text, { textAlign }]}>{copy.text}</Text>
+            <Text style={[screenStyles.text, { textAlign }]}>Generate a private Sri Lanka route with hotels, chauffeur notes, safety tips and quote-ready planning.</Text>
           </View>
         </View>
         <View style={[screenStyles.metaGrid, { flexDirection: rowDirection }]}> 
@@ -230,15 +238,13 @@ export function ItineraryGeneratorPreview({ favorites = [], language = 'en' }: {
 
       {generated && (
         <RoyalCard variant="gold" style={screenStyles.generatedBox} contentStyle={screenStyles.generatedContent}>
-          <Text style={[screenStyles.routeKickerDark, { textAlign }]}>{apiStatus === 'live' ? 'LIVE GEMINI PROPOSAL' : 'PREMIUM LOCAL PROPOSAL'}</Text>
+          <Text style={[screenStyles.routeKickerDark, { textAlign }]}>{proposalLabel}</Text>
           <Text style={[screenStyles.proposalTitle, { textAlign }]}>{apiItinerary?.title || `${isRTL ? arabicStyleLabels[style] : style} Route`}</Text>
           <Text style={[screenStyles.proposalText, { textAlign }]}>{apiItinerary?.summary || savedBoost}</Text>
           <View style={[screenStyles.proposalStats, { flexDirection: rowDirection }]}><ProposalStat label="Route" value={startLocation} /><ProposalStat label="Style" value={budgetLabels[budgetLevel]} /><ProposalStat label="Estimate" value={costRange[budgetLevel]} /></View>
-
           {proposalDays.map((day, index) => <DayProposal key={`${day.day}-${index}`} day={day} index={index} isRTL={isRTL} textAlign={textAlign} />)}
-
           {!!apiItinerary?.disclaimer && <Text style={[screenStyles.disclaimerDark, { textAlign }]}>{apiItinerary.disclaimer}</Text>}
-          <View style={[screenStyles.actionRow, { flexDirection: rowDirection }]}><Pressable onPress={runSave} disabled={isSaving} style={screenStyles.saveButton}>{isSaving ? <ActivityIndicator size="small" color="#d4af37" /> : <Ionicons name={saveStatus === 'saved' ? 'checkmark-circle' : 'bookmark'} size={17} color="#d4af37" />}<Text style={screenStyles.saveText}>{saveStatus === 'saved' ? 'Saved' : saveStatus === 'failed' ? 'Retry save' : 'Save'}</Text></Pressable><Pressable onPress={requestQuote} style={screenStyles.quoteButton}><Ionicons name="mail" size={17} color="#080705" /><Text style={screenStyles.quoteText}>Request quote</Text></Pressable></View>
+          <View style={[screenStyles.actionRow, { flexDirection: rowDirection }]}><Pressable onPress={runSave} disabled={isSaving} style={screenStyles.saveButton}>{isSaving ? <ActivityIndicator size="small" color="#d4af37" /> : <Ionicons name={saveStatus === 'saved' ? 'checkmark-circle' : 'bookmark'} size={17} color="#d4af37" />}<Text style={screenStyles.saveText}>{saveStatus === 'saved' ? 'Saved' : saveStatus === 'failed' ? 'Retry save' : 'Save'}</Text></Pressable><Pressable onPress={requestQuote} style={screenStyles.quoteButton}><Ionicons name="mail" size={17} color="#ffd275" /><Text style={screenStyles.quoteText}>Request quote</Text></Pressable></View>
         </RoyalCard>
       )}
 
@@ -257,7 +263,7 @@ function ProposalStat({ label, value }: { label: string; value: string }) {
 }
 
 function DayProposal({ day, index, isRTL, textAlign }: { day: GeneratedItineraryDay; index: number; isRTL: boolean; textAlign: 'left' | 'right' }) {
-  return <View style={screenStyles.dayCard}><View style={screenStyles.dayNumber}><Text style={screenStyles.dayNumberText}>{String(day.day || index + 1).padStart(2, '0')}</Text></View><View style={{ flex: 1 }}><Text style={[screenStyles.day, { textAlign }]}>{isRTL ? `اليوم ${day.day || index + 1}` : `Day ${day.day || index + 1}`}</Text><Text style={[screenStyles.dayTitle, { textAlign }]}>{day.title}</Text><TimeBlock icon="sunny" label="Morning" text={day.morning} textAlign={textAlign} /><TimeBlock icon="partly-sunny" label="Afternoon" text={day.afternoon} textAlign={textAlign} /><TimeBlock icon="moon" label="Evening" text={day.evening} textAlign={textAlign} />{!!day.hotelSuggestion && <InfoBlock icon="bed" label="Hotel recommendation" text={day.hotelSuggestion} textAlign={textAlign} />} {!!day.chauffeurNote && <InfoBlock icon="car-sport" label="Chauffeur note" text={day.chauffeurNote} textAlign={textAlign} />}</View></View>;
+  return <View style={screenStyles.dayCard}><View style={screenStyles.dayNumber}><Text style={screenStyles.dayNumberText}>{String(day.day || index + 1).padStart(2, '0')}</Text></View><View style={{ flex: 1 }}><Text style={[screenStyles.day, { textAlign }]}>{isRTL ? `اليوم ${day.day || index + 1}` : `Day ${day.day || index + 1}`}</Text><Text style={[screenStyles.dayTitle, { textAlign }]}>{day.title}</Text><TimeBlock icon="sunny" label="Morning" text={day.morning} textAlign={textAlign} /><TimeBlock icon="partly-sunny" label="Afternoon" text={day.afternoon} textAlign={textAlign} /><TimeBlock icon="moon" label="Evening" text={day.evening} textAlign={textAlign} />{day.hotelSuggestion ? <InfoBlock icon="bed" label="Hotel recommendation" text={day.hotelSuggestion} textAlign={textAlign} /> : null}{day.chauffeurNote ? <InfoBlock icon="car-sport" label="Chauffeur note" text={day.chauffeurNote} textAlign={textAlign} /> : null}</View></View>;
 }
 
 function TimeBlock({ icon, label, text, textAlign }: { icon: keyof typeof Ionicons.glyphMap; label: string; text?: string; textAlign: 'left' | 'right' }) {
@@ -282,7 +288,7 @@ function TogglePill({ label, active, onPress }: { label: string; active: boolean
 }
 
 const screenStyles = StyleSheet.create({
-  panel: { gap: 15 },
+  panel: { gap: 15, paddingBottom: 26 },
   heroCard: { borderRadius: 30 },
   heroContent: { padding: 18 },
   topRow: { gap: 14, alignItems: 'flex-start' },
@@ -320,27 +326,27 @@ const screenStyles = StyleSheet.create({
   routeTitle: { color: '#fff', fontSize: 19, fontWeight: '900', marginTop: 8 },
   routeText: { color: 'rgba(255,255,255,0.62)', fontSize: 13, lineHeight: 20, marginTop: 5 },
   proposalTitle: { color: '#120d05', fontSize: 21, fontWeight: '900', marginTop: 8 },
-  proposalText: { color: 'rgba(18,13,5,0.72)', fontSize: 13, lineHeight: 20, marginTop: 5, fontWeight: '700' },
+  proposalText: { color: 'rgba(18,13,5,0.78)', fontSize: 13, lineHeight: 20, marginTop: 5, fontWeight: '800' },
   proposalStats: { flexWrap: 'wrap', gap: 8, marginTop: 14 },
   proposalStat: { flexGrow: 1, borderRadius: 16, backgroundColor: 'rgba(18,13,5,0.10)', padding: 10 },
   proposalStatLabel: { color: 'rgba(18,13,5,0.56)', fontSize: 9, fontWeight: '900', textTransform: 'uppercase' },
   proposalStatValue: { color: '#120d05', fontSize: 12, fontWeight: '900', marginTop: 3 },
   goldText: { color: '#d4af37', fontSize: 12, fontWeight: '900', marginTop: 9 },
-  dayCard: { marginTop: 14, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.42)', padding: 13, flexDirection: 'row', gap: 12 },
+  dayCard: { marginTop: 14, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.54)', padding: 13, flexDirection: 'row', gap: 12 },
   dayNumber: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#120d05', alignItems: 'center', justifyContent: 'center' },
   dayNumberText: { color: '#ffd275', fontWeight: '900', fontSize: 13 },
   day: { color: '#5b3b0c', fontSize: 10, letterSpacing: 2, textTransform: 'uppercase', fontWeight: '900' },
   dayTitle: { color: '#120d05', fontSize: 16, fontWeight: '900', marginTop: 5 },
   timeBlock: { flexDirection: 'row', gap: 8, marginTop: 10, borderRadius: 14, backgroundColor: 'rgba(18,13,5,0.07)', padding: 10 },
-  infoBlock: { flexDirection: 'row', gap: 8, marginTop: 10, borderRadius: 14, backgroundColor: 'rgba(212,175,55,0.18)', padding: 10 },
+  infoBlock: { flexDirection: 'row', gap: 8, marginTop: 10, borderRadius: 14, backgroundColor: 'rgba(212,175,55,0.20)', padding: 10 },
   timeLabel: { color: '#6c4a14', fontSize: 9, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 1 },
-  timeText: { color: '#120d05', fontSize: 12, lineHeight: 18, marginTop: 3, fontWeight: '700' },
-  actionRow: { gap: 10, marginTop: 14 },
-  saveButton: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(18,13,5,0.22)', backgroundColor: 'rgba(18,13,5,0.08)', flexDirection: 'row' },
+  timeText: { color: '#120d05', fontSize: 12, lineHeight: 18, marginTop: 3, fontWeight: '800' },
+  actionRow: { gap: 10, marginTop: 16 },
+  saveButton: { flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(18,13,5,0.22)', backgroundColor: 'rgba(18,13,5,0.08)', flexDirection: 'row' },
   saveText: { color: '#120d05', fontWeight: '900', fontSize: 12 },
-  quoteButton: { flex: 1.3, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 16, backgroundColor: '#120d05', flexDirection: 'row' },
+  quoteButton: { flex: 1.3, minHeight: 50, alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 16, backgroundColor: '#120d05', flexDirection: 'row' },
   quoteText: { color: '#ffd275', fontWeight: '900', fontSize: 12 },
-  disclaimerDark: { color: 'rgba(18,13,5,0.58)', fontSize: 11, lineHeight: 17, marginTop: 12, fontWeight: '700' },
+  disclaimerDark: { color: 'rgba(18,13,5,0.62)', fontSize: 11, lineHeight: 17, marginTop: 12, fontWeight: '800' },
   suggestionCard: { marginTop: 12, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(212,175,55,0.16)', backgroundColor: 'rgba(255,255,255,0.05)', padding: 15 },
   gatingBanner: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(244,183,68,0.12)', borderWidth: 1, borderColor: 'rgba(244,183,68,0.3)', borderRadius: 12, padding: 10, gap: 6, flexWrap: 'wrap' },
   gatingBannerText: { color: '#fff', fontSize: 12, fontWeight: '700' },
