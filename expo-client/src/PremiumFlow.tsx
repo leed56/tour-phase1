@@ -1,82 +1,909 @@
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useState } from 'react';
-import { Image, ImageBackground, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { saveBookingRequest } from './BookingStorage';
-import { canUsePremiumHotelAi, findCheapestHotelsNearPoi, pois, vehicles } from './PoiHotelVehicleData';
-import { getSubscriptionStatus, setSubscriptionStatus, type SubStatus } from './SubscriptionState';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, BackHandler, Image, ImageBackground, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { MobileFavorite } from './favorites';
+import { RoyalExploreChips, type ExploreCatalogue } from './components/RoyalExploreChips';
+import { royalHaptics } from './royalHaptics';
+import { RoyalFadeImage } from './components/RoyalFadeImage';
+import { RoyalParallaxHero } from './components/RoyalParallaxHero';
+import { MobileFadeIn, MobileHeroEntrance, MobilePressableScale } from './MobileAnimated';
+import { MobileSkeletonCatalogueList } from './MobileSkeleton';
+import { RoyalButton } from './components/RoyalButton';
+import { RoyalCard } from './components/RoyalCard';
+import { RoyalEmptyState } from './components/RoyalEmptyState';
+import { RoyalStickyBar } from './components/RoyalStickyBar';
+import { RoyalVerifiedBadge } from './components/RoyalVerifiedBadge';
+import { RoyalFilterChips } from './components/RoyalFilterChips';
+import { RoyalIconButton } from './components/RoyalIconButton';
+import { RoyalScreenHeader } from './components/RoyalScreenHeader';
+import { RoyalSearchBar } from './components/RoyalSearchBar';
+import { canUsePremiumHotelAi, findCheapestHotelsNearPoi, hotels, pois, vehicles, type VehicleRecord } from './PoiHotelVehicleData';
+import { getSubscriptionStatus, purchaseRoyalSubscription, restoreRoyalSubscription, type SubStatus } from './SubscriptionState';
 import { SubscriptionPaywallScreen } from './SubscriptionPaywallScreen';
+import { royalFonts } from './theme/royalFonts';
+import { royalTheme } from './theme/royalTheme';
+import { resolveDestinationItemId } from './conciergeUtils';
+import {
+  catalogueSubtitle,
+  catalogueItemDescription,
+  catalogueItemSubtitle,
+  catalogueItemTitle,
+  createCatalogueTranslator,
+  destinationFilterOptions,
+  formatCataloguePrice,
+  royalTipFor,
+  routeFor,
+  safetyFor,
+  seasonFor,
+  vehicleRouteTipFor,
+  vehicleSpecsFor,
+} from './catalogueI18n';
+import type { MainAppTranslationKey } from './mainAppI18n';
+import { useAppSession } from './navigation/AppSessionContext';
 import { getVerifiedPoiCoverImage, getVerifiedPoiImages } from './VerifiedPoiImageRegistry';
-import { getVehicleImages } from './VehicleImageRegistry';
+import { getCategoryCoverImage, getCategoryGalleryImages } from './VehicleImageRegistry';
 
 type Screen = 'home' | 'destinations' | 'hotels' | 'packages' | 'vehicles' | 'pois' | 'itinerary' | 'feed' | 'map' | 'ai' | 'profile';
 type Cat = 'destinations' | 'hotels' | 'packages' | 'vehicles';
-type VehicleFilter = 'all' | 'suv' | 'luxury' | 'van' | 'budget';
-type Item = { id: string; poiId?: string; vehicleType?: string; cat: Cat; title: string; sub: string; price?: string; rating: string; image: any; desc: string; tags: string[]; imageVerified?: boolean; isSecret?: boolean };
+export type ConciergeContext = {
+  vehicleId?: string;
+  vehicleName?: string;
+  vehicleType?: string;
+  vehicleSeats?: number;
+  vehiclePriceLkr?: number;
+  poiId?: string;
+  poiName?: string;
+  poiArea?: string;
+};
+type DestFilter = 'all' | 'popular' | 'beaches' | 'culture' | 'nature';
+
+type Item = {
+  id: string;
+  poiId?: string;
+  vehicleType?: string;
+  vehicleSeats?: number;
+  vehicleSeatsMax?: number;
+  vehiclePriceLkr?: number;
+  vehicleModels?: string[];
+  vehicleCount?: number;
+  priceUsd?: number;
+  cat: Cat;
+  title: string;
+  sub: string;
+  price?: string;
+  rating: string;
+  image: any;
+  desc: string;
+  tags: string[];
+  imageVerified?: boolean;
+  isSecret?: boolean;
+};
 
 const currentPlanId = 'explorer';
-const img = { pendingPoi: require('../assets/home/ai-itinerary.png'), hero: require('../assets/home/hero-sigiriya.png'), car: require('../assets/home/vehicle-rentals.png'), package: require('../assets/home/ai-itinerary.png') };
-const vehicleCategoryImages: Record<string, any> = { car: require('../assets/vehicles/car-category.png'), suv: require('../assets/vehicles/suv-category.png'), van: require('../assets/vehicles/van-category.png'), luxury: require('../assets/vehicles/luxury-category.png') };
-const vehicleFilters: { id: VehicleFilter; label: string }[] = [{ id: 'all', label: 'All' }, { id: 'suv', label: 'SUV' }, { id: 'luxury', label: 'Luxury' }, { id: 'van', label: 'Van' }, { id: 'budget', label: 'Budget' }];
+const img = {
+  pendingPoi: require('../assets/home/ai-itinerary.png'),
+  hero: require('../assets/home/hero-sigiriya.png'),
+  car: require('../assets/home/vehicle-rentals.png'),
+  package: require('../assets/home/ai-itinerary.png'),
+};
+function matchesDestFilter(item: Item, filter: DestFilter) {
+  if (filter === 'all') return true;
+  const blob = `${item.title} ${item.sub} ${item.tags.join(' ')}`.toLowerCase();
+  if (filter === 'popular') return Number(item.rating) >= 4.7;
+  if (filter === 'beaches') return /beach|coast|mirissa|galle|weligama|bentota/.test(blob);
+  if (filter === 'culture') return /temple|heritage|fort|unesco|culture|sigiriya|dambulla|kandy/.test(blob);
+  if (filter === 'nature') return /park|wild|hike|tea|nature|yala|safari|ella|waterfall/.test(blob);
+  return true;
+}
 
-function descriptionForPoi(name: string, category: string, area: string) { return `${name} is a curated ${category} experience around ${area}, selected for premium Sri Lanka travel planning, private guiding, boutique stays, chauffeur routing and nearby hotel discovery.`; }
-function seasonFor(item: Item) { if (item.title.toLowerCase().includes('mirissa') || item.title.toLowerCase().includes('galle')) return 'Best from December to April for calmer south-coast weather.'; if (item.title.toLowerCase().includes('ella') || item.title.toLowerCase().includes('nuwara')) return 'Best for cool-weather journeys, tea estates and scenic rail-style routes.'; return 'Best with an early morning start to avoid heat, crowds and stronger midday sun.'; }
-function royalTipFor(item: Item) { if (item.cat === 'vehicles') return 'Reserve a chauffeur window rather than only a vehicle. Sri Lanka routes are more comfortable with local timing advice.'; if (item.cat === 'hotels') return 'Ask for room category, breakfast policy, early check-in and chauffeur parking before confirming.'; if (item.cat === 'packages') return 'Treat package routes as a starting point. Upgrade hotels and transfer timing after sharing arrival flights.'; return 'Pair this destination with a private guide, flexible lunch stop and hotel route planning for a smoother luxury day.'; }
-function safetyFor(item: Item) { if (item.tags.some((t) => t.toLowerCase().includes('hike'))) return 'Wear proper footwear, start early and keep water. Avoid rushing viewpoints during rain.'; if (item.tags.some((t) => t.toLowerCase().includes('beach'))) return 'Check sea conditions, lifeguard guidance and sunset transfer timing before swimming.'; return 'Use licensed guides where needed and confirm ticket windows, dress rules and road timing before departure.'; }
-function routeFor(item: Item) { if (item.sub.toLowerCase().includes('central')) return 'Colombo → Dambulla → Sigiriya → Kandy'; if (item.sub.toLowerCase().includes('southern')) return 'Colombo → Galle → Mirissa → Yala or Bentota'; return 'Colombo → Kandy → Tea Country → South Coast'; }
+const destinationItems: Item[] = pois.map((poi, index) => {
+  const verifiedCover = getVerifiedPoiCoverImage(poi.id);
+  return {
+    id: poi.id,
+    poiId: poi.id,
+    cat: 'destinations',
+    title: poi.name,
+    sub: `${poi.area}, ${poi.province} Province`,
+    rating: (4.5 + ((index % 5) * 0.1)).toFixed(1),
+    image: verifiedCover?.source || img.pendingPoi,
+    imageVerified: Boolean(verifiedCover),
+    desc: `${poi.name} is a curated ${poi.category} experience around ${poi.area}, selected for premium Sri Lanka travel planning, private guiding, boutique stays, chauffeur routing and nearby hotel discovery.`,
+    tags: poi.tags,
+    isSecret: poi.isSecret,
+  };
+});
 
-const destinationItems: Item[] = pois.map((poi, index) => { const verifiedCover = getVerifiedPoiCoverImage(poi.id); return { id: poi.id, poiId: poi.id, cat: 'destinations', title: poi.name, sub: `${poi.area}, ${poi.province} Province`, rating: (4.5 + ((index % 5) * 0.1)).toFixed(1), image: verifiedCover?.source || img.pendingPoi, imageVerified: Boolean(verifiedCover), desc: descriptionForPoi(poi.name, poi.category, poi.area), tags: poi.tags, isSecret: poi.isSecret }; });
-const hotelItems: Item[] = [
-  { id: 'kandalama', cat: 'hotels', title: 'Heritance Kandalama', sub: 'Dambulla', price: 'Inquiry only', rating: '4.8', image: img.hero, desc: 'Nature-integrated luxury hotel close to Sigiriya and Dambulla.', tags: ['Lake View', 'Infinity Pool', 'Fine Dining', 'Near Sigiriya'] },
-  { id: 'shangri-la', cat: 'hotels', title: 'Shangri-La Colombo', sub: 'Colombo', price: 'Inquiry only', rating: '4.9', image: img.hero, desc: 'Oceanfront city luxury with premium rooms, dining and spa experiences.', tags: ['Ocean View', 'Pool', 'Spa', 'Gym'] },
-];
+const hotelItems: Item[] = hotels.map((hotel, index) => ({
+  id: hotel.id,
+  cat: 'hotels',
+  title: hotel.name,
+  sub: hotel.area,
+  priceUsd: hotel.nightlyPriceUsd,
+  price: `From USD ${hotel.nightlyPriceUsd}/night guide`,
+  rating: hotel.rating.toFixed(1),
+  image: img.hero,
+  imageVerified: true,
+  desc: `${hotel.name} is a curated luxury stay in ${hotel.area}, selected for premium Sri Lanka travel planning, chauffeur routing, and concierge quote guidance.`,
+  tags: ['Luxury stay', hotel.area, 'Concierge quote', ...(index % 3 === 0 ? ['Near landmarks'] : [])],
+}));
+
 const packageItems: Item[] = [
   { id: 'six-days', cat: 'packages', title: '6D Best of Sri Lanka', sub: '6 Days / 5 Nights', price: 'Quote on request', rating: '4.9', image: img.package, desc: 'Curated cultural triangle, hill country and beach route with private vehicle.', tags: ['Hotels', 'Breakfast', 'Private Vehicle', 'Activities'] },
   { id: 'beach-escape', cat: 'packages', title: '4D Beach Escape', sub: '4 Days / 3 Nights', price: 'Quote on request', rating: '4.8', image: img.package, desc: 'Short premium south-coast escape with boutique stay and private transfers.', tags: ['Beach Resort', 'Transfers', 'Sunset Cruise', 'Seafood'] },
+  { id: 'heritage-luxe', cat: 'packages', title: '5D Heritage Luxe', sub: '5 Days / 4 Nights', price: 'Quote on request', rating: '4.9', image: img.hero, desc: 'Sigiriya, Dambulla, Kandy and tea country with boutique hotels and private guiding.', tags: ['UNESCO', 'Private Guide', 'Tea Country', 'Chauffeur'] },
+  { id: 'wildlife-coast', cat: 'packages', title: '7D Wildlife & Coast', sub: '7 Days / 6 Nights', price: 'Quote on request', rating: '4.8', image: img.hero, desc: 'Yala safari, south coast beaches and Galle Fort with flexible luxury pacing.', tags: ['Safari', 'Beach', 'Family', 'Private Vehicle'] },
+  { id: 'honeymoon-royal', cat: 'packages', title: '8D Royal Honeymoon', sub: '8 Days / 7 Nights', price: 'Quote on request', rating: '5.0', image: img.hero, desc: 'Honeymoon route with villa stays, sunset dining, spa time and chauffeur transfers.', tags: ['Honeymoon', 'Villa', 'Spa', 'Sunset'] },
+  { id: 'family-discovery', cat: 'packages', title: '6D Family Discovery', sub: '6 Days / 5 Nights', price: 'Quote on request', rating: '4.7', image: img.package, desc: 'Family-friendly pacing with van transfers, gentle activities and halal-friendly options.', tags: ['Family', 'Van', 'Halal friendly', 'Easy pace'] },
 ];
-const vehicleItems: Item[] = vehicles.map((vehicle, index) => ({ id: vehicle.id, vehicleType: vehicle.type, cat: 'vehicles', title: vehicle.name, sub: `${vehicle.type.toUpperCase()} · ${vehicle.seats} seats`, price: `Inquiry · LKR ${vehicle.pricePerDayLkr.toLocaleString()} guide`, rating: (4.5 + ((index % 5) * 0.1)).toFixed(1), image: vehicleCategoryImages[vehicle.type] || img.car, imageVerified: true, desc: `Premium ${vehicle.type} rental for Sri Lanka airport transfers, city rides, hill-country trips, and custom tours.`, tags: vehicle.features }));
+
+// There's no licensed photography or live inventory for 20 individual named
+// vehicles, so rather than presenting 20 "distinct" listings that all share
+// identical stock photos per type (misleading — looks like a data bug, isn't
+// one), the fleet is organized by class. Each card aggregates the real
+// vehicles.ts records of that type into an honest price/seat range, with the
+// actual model names listed as plain text rather than faked as unique cards.
+const VEHICLE_CATEGORY_ORDER: VehicleRecord['type'][] = ['luxury', 'suv', 'van', 'car'];
+// English display fallback for the few spots that render item.title directly
+// without routing through catalogueItemTitle (detail hero, editorial "Featured
+// Vehicle" card, share sheet) — matches how destination/hotel titles already
+// go untranslated in those same spots.
+const VEHICLE_CATEGORY_TITLE: Record<VehicleRecord['type'], string> = {
+  car: 'Economy Cars',
+  suv: 'SUVs & 4x4s',
+  van: 'Vans & Minibuses',
+  luxury: 'Luxury Fleet',
+};
+const vehicleItems: Item[] = VEHICLE_CATEGORY_ORDER.map((type) => {
+  const inCategory = vehicles.filter((vehicle) => vehicle.type === type);
+  const prices = inCategory.map((vehicle) => vehicle.pricePerDayLkr);
+  const seatCounts = inCategory.map((vehicle) => vehicle.seats);
+  const minPrice = Math.min(...prices);
+  const minSeats = Math.min(...seatCounts);
+  const maxSeats = Math.max(...seatCounts);
+  const avgRating = inCategory.reduce((sum, vehicle) => {
+    const vehicleIndex = vehicles.indexOf(vehicle);
+    return sum + (4.5 + ((vehicleIndex % 5) * 0.1));
+  }, 0) / inCategory.length;
+  const featureCounts = new Map<string, number>();
+  inCategory.forEach((vehicle) => vehicle.features.forEach((feature) => featureCounts.set(feature, (featureCounts.get(feature) ?? 0) + 1)));
+  const topFeatures = [...featureCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([feature]) => feature);
+
+  return {
+    id: `fleet-${type}`,
+    vehicleType: type,
+    vehicleSeats: minSeats,
+    vehicleSeatsMax: maxSeats,
+    vehiclePriceLkr: minPrice,
+    vehicleModels: inCategory.map((vehicle) => vehicle.name),
+    vehicleCount: inCategory.length,
+    cat: 'vehicles',
+    title: VEHICLE_CATEGORY_TITLE[type],
+    sub: `${type.toUpperCase()} · ${minSeats}-${maxSeats} seats`,
+    price: `From LKR ${minPrice.toLocaleString()} / day guide`,
+    rating: avgRating.toFixed(1),
+    image: getCategoryCoverImage(type),
+    imageVerified: true,
+    desc: `Premium ${type} rental for Sri Lanka airport transfers, city rides, hill-country trips, and custom tours with Royal Concierge route planning.`,
+    tags: topFeatures,
+  };
+});
+
 const DATA: Item[] = [...destinationItems, ...hotelItems, ...packageItems, ...vehicleItems];
 
-export function PremiumFlow({ screen, setScreen }: { screen: Cat; setScreen: (screen: Screen) => void }) {
+export function PremiumFlow({
+  screen,
+  setScreen,
+  onNavigateBack,
+  initialSearchQuery = '',
+  initialPoiId,
+  poiDeepLink = false,
+  onPoiOpened,
+  onViewOnMap,
+  onAskConcierge,
+}: {
+  screen: Cat;
+  setScreen: (screen: Screen) => void;
+  onNavigateBack?: () => void;
+  initialSearchQuery?: string;
+  initialPoiId?: string;
+  poiDeepLink?: boolean;
+  onPoiOpened?: () => void;
+  onViewOnMap?: (poiId: string) => void;
+  onAskConcierge?: (context?: ConciergeContext) => void;
+}) {
+  const { registerChildBackHandler } = useAppSession();
   const [selected, setSelected] = useState<Item | null>(null);
-  const [booking, setBooking] = useState<Item | null>(null);
   const items = DATA.filter((x) => x.cat === screen);
-  if (booking) return <Inquiry item={booking} onBack={() => setBooking(null)} onDone={() => { setBooking(null); setSelected(null); }} />;
-  if (selected) return <Detail item={selected} onBack={() => setSelected(null)} onInquiry={() => setBooking(selected)} />;
-  return <Catalogue cat={screen} items={items} onBack={() => setScreen('home')} onOpen={setSelected} />;
+
+  // PremiumFlow is the same component instance across destinations/hotels/
+  // packages/vehicles (MainAppShell renders it for all four `screen` values
+  // at the same JSX position), so `selected` otherwise survives a tab switch:
+  // opening a vehicle then tapping "Explore" left the old vehicle Detail on
+  // screen since nothing cleared it. Reset whenever the active tab changes.
+  useEffect(() => {
+    setSelected(null);
+  }, [screen]);
+
+  useEffect(() => {
+    if (!selected) {
+      registerChildBackHandler(null);
+      return undefined;
+    }
+    registerChildBackHandler(() => {
+      setSelected(null);
+      return true;
+    });
+    return () => registerChildBackHandler(null);
+  }, [selected, registerChildBackHandler]);
+
+  useEffect(() => {
+    if (Platform.OS === 'web' || !selected) return undefined;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setSelected(null);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [selected]);
+
+  useEffect(() => {
+    if (!initialPoiId || screen !== 'destinations') return;
+    const normalizedId = resolveDestinationItemId(initialPoiId);
+    const match = DATA.find(
+      (item) => item.cat === 'destinations' && (
+        item.id === normalizedId
+        || item.poiId === normalizedId
+        || item.id === initialPoiId
+        || item.poiId === initialPoiId
+      ),
+    );
+    if (match) {
+      setSelected(match);
+    }
+  }, [initialPoiId, screen]);
+
+  useEffect(() => {
+    if (!selected || !initialPoiId || screen !== 'destinations') return;
+    onPoiOpened?.();
+  }, [selected, initialPoiId, screen, onPoiOpened]);
+
+  if (selected) {
+    return (
+      <MobileHeroEntrance key={selected.id}>
+        <Detail
+          item={selected}
+          onBack={() => setSelected(null)}
+          onAskConcierge={() => {
+            const context: ConciergeContext | undefined = selected.cat === 'vehicles'
+              ? {
+                  vehicleId: selected.id,
+                  vehicleName: selected.title,
+                  vehicleType: selected.vehicleType,
+                  vehicleSeats: selected.vehicleSeats,
+                  vehiclePriceLkr: selected.vehiclePriceLkr,
+                }
+              : selected.cat === 'destinations'
+                ? {
+                    poiId: selected.poiId || selected.id,
+                    poiName: selected.title,
+                    poiArea: selected.sub,
+                  }
+                : selected.cat === 'hotels'
+                  ? {
+                      poiName: selected.title,
+                      poiArea: selected.sub,
+                    }
+                  : undefined;
+            if (onAskConcierge) {
+              onAskConcierge(context);
+            } else {
+              setScreen('ai');
+            }
+          }}
+          onViewOnMap={onViewOnMap}
+        />
+      </MobileHeroEntrance>
+    );
+  }
+
+  return (
+    <Catalogue
+      cat={screen}
+      items={items}
+      setScreen={setScreen}
+      onBack={() => {
+        if (onNavigateBack) {
+          onNavigateBack();
+          return;
+        }
+        setScreen('home');
+      }}
+      onOpen={setSelected}
+      initialSearchQuery={initialSearchQuery}
+      bypassSecretPaywall={poiDeepLink}
+    />
+  );
 }
 
-function Catalogue({ cat, items, onBack, onOpen }: { cat: Cat; items: Item[]; onBack: () => void; onOpen: (item: Item) => void }) {
-  const [vehicleFilter, setVehicleFilter] = useState<VehicleFilter>('all');
-  const [searchQuery, setSearchQuery] = useState('');
+function Catalogue({ cat, items, setScreen, onBack, onOpen, initialSearchQuery = '', bypassSecretPaywall = false }: { cat: Cat; items: Item[]; setScreen: (screen: Screen) => void; onBack: () => void; onOpen: (item: Item) => void; initialSearchQuery?: string; bypassSecretPaywall?: boolean }) {
+  const { language, tMain } = useAppSession();
+  const tCat = createCatalogueTranslator(language);
+  const destFilters = destinationFilterOptions(tCat);
+  const [destFilter, setDestFilter] = useState<DestFilter>('all');
+  const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
   const [subStatus, setSubStatus] = useState<SubStatus>('free');
   const [showPaywall, setShowPaywall] = useState(false);
+  const [loading, setLoading] = useState(true);
+
   useEffect(() => { getSubscriptionStatus().then(setSubStatus); }, []);
-  const title = cat === 'destinations' ? 'Destinations' : cat === 'hotels' ? 'Hotels' : cat === 'packages' ? 'Packages' : 'Vehicles';
-  const visibleItems = cat === 'vehicles' ? items.filter((item) => vehicleFilter === 'all' || (vehicleFilter === 'budget' ? Number(item.price?.replace(/[^0-9]/g, '') || 0) <= 22000 : item.vehicleType === vehicleFilter)) : items;
-  const filteredItems = visibleItems.filter((item) => item.title.toLowerCase().includes(searchQuery.toLowerCase()) || item.sub.toLowerCase().includes(searchQuery.toLowerCase()));
-  if (showPaywall) return <SubscriptionPaywallScreen onSubscribe={async () => { await setSubscriptionStatus('royal'); setSubStatus('royal'); setShowPaywall(false); }} onSkip={() => setShowPaywall(false)} onRestore={async () => { await setSubscriptionStatus('royal'); setSubStatus('royal'); setShowPaywall(false); }} />;
-  return <View style={s.page}><Top title={title} onBack={onBack} /><View style={s.search}><Ionicons name="search-outline" size={18} color="#aaa" /><TextInput value={searchQuery} onChangeText={setSearchQuery} placeholder={`Search ${title.toLowerCase()}...`} placeholderTextColor="rgba(255,255,255,0.4)" style={s.searchInput} autoCapitalize="none" /><Ionicons name="options-outline" size={18} color="#f4b744" /></View>{cat === 'destinations' ? <View style={s.catalogueNote}><Ionicons name="shield-checkmark-outline" size={18} color="#f4b744" /><Text style={s.aiText}>{filteredItems.length} POIs loaded with travel intelligence and verified-image protection.</Text></View> : null}{cat === 'vehicles' ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filterRow}>{vehicleFilters.map((filter) => <Pressable key={filter.id} onPress={() => setVehicleFilter(filter.id)} style={[s.filterChip, vehicleFilter === filter.id && s.filterChipActive]}><Text style={[s.filterText, vehicleFilter === filter.id && s.filterTextActive]}>{filter.label}</Text></Pressable>)}</ScrollView> : null}{filteredItems.map((item) => { const isSecretLocked = item.isSecret && subStatus === 'free'; const handlePress = () => isSecretLocked || subStatus === 'free' && item.isSecret ? setShowPaywall(true) : onOpen(item); return <Pressable key={item.id} onPress={handlePress} style={s.row}><View style={s.thumbWrap}><Image source={item.image} style={[s.thumb, isSecretLocked && { opacity: 0.5 }]} resizeMode="cover" />{isSecretLocked ? <View style={StyleSheet.absoluteFill}><BlurView intensity={20} style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Ionicons name="lock-closed" size={24} color="#f4b744" /></BlurView></View> : null}{item.cat === 'destinations' && !item.imageVerified && !isSecretLocked ? <View style={s.pendingBadge}><Ionicons name="image-outline" size={14} color="#f4b744" /></View> : null}</View><View style={{ flex: 1 }}><Text style={s.rowTitle}>{isSecretLocked ? 'Secret Location' : item.title}</Text><Text style={s.rowSub}>{isSecretLocked ? 'Royal Members Only' : item.sub}</Text>{item.price && !isSecretLocked ? <Text style={s.price}>{item.price}</Text> : null}</View>{!isSecretLocked ? <Text style={s.rate}>★ {item.rating}</Text> : null}</Pressable>; })}</View>;
+  useEffect(() => { setSearchQuery(initialSearchQuery); }, [initialSearchQuery]);
+  useEffect(() => {
+    setLoading(true);
+    const timer = setTimeout(() => setLoading(false), 380);
+    return () => clearTimeout(timer);
+  }, [cat]);
+
+  const title = cat === 'destinations'
+    ? tMain('catalogue.destinations')
+    : cat === 'hotels'
+      ? tMain('catalogue.hotels')
+      : cat === 'packages'
+        ? tMain('catalogue.packages')
+        : tMain('catalogue.vehicles');
+
+  let visibleItems = items;
+  if (cat === 'destinations') {
+    visibleItems = items.filter((item) => matchesDestFilter(item, destFilter));
+  }
+
+  const filteredItems = visibleItems.filter((item) => {
+    const q = searchQuery.toLowerCase();
+    return item.title.toLowerCase().includes(q) || item.sub.toLowerCase().includes(q) || item.tags.some((tag) => tag.toLowerCase().includes(q));
+  });
+
+  const verifiedCount = cat === 'destinations' ? filteredItems.filter((item) => item.imageVerified).length : 0;
+  const editorialPick = cat === 'destinations'
+    ? filteredItems.find((item) => item.imageVerified && Number(item.rating) >= 4.8) || filteredItems.find((item) => item.imageVerified) || filteredItems[0]
+    : cat === 'vehicles'
+      ? filteredItems.find((item) => item.vehicleType === 'luxury') || filteredItems[0]
+      : null;
+
+  if (showPaywall) {
+    return (
+      <SubscriptionPaywallScreen
+        language={language}
+        onSubscribe={async () => { if (await purchaseRoyalSubscription()) { setSubStatus('royal'); setShowPaywall(false); } }}
+        onSkip={() => setShowPaywall(false)}
+        onRestore={async () => { if (await restoreRoyalSubscription()) { setSubStatus('royal'); setShowPaywall(false); } }}
+      />
+    );
+  }
+
+  return (
+    <View style={s.page}>
+      <RoyalScreenHeader title={title} subtitle={catalogueSubtitle(tCat, cat)} onBack={onBack} />
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.catalogueScroll}>
+        {cat === 'destinations' || cat === 'hotels' || cat === 'packages' ? (
+          <RoyalExploreChips
+            active={cat as ExploreCatalogue}
+            onChange={(next) => {
+              royalHaptics.selection();
+              setScreen(next);
+            }}
+          />
+        ) : null}
+        <RoyalSearchBar compact value={searchQuery} onChangeText={setSearchQuery} placeholder={tCat('catalogue.searchPlaceholder')} />
+
+        {cat === 'destinations' ? (
+          <>
+            <View style={s.catalogueNote}>
+              <Ionicons name="shield-checkmark-outline" size={18} color={royalTheme.colors.gold} />
+              <Text style={s.aiText}>{tCat('catalogue.destNote', { count: filteredItems.length, verified: verifiedCount })}</Text>
+            </View>
+            <RoyalFilterChips options={destFilters} active={destFilter} onChange={setDestFilter} />
+            {!loading && editorialPick ? (
+              <MobilePressableScale onPress={() => onOpen(editorialPick)} style={s.editorialPress}>
+                <ImageBackground source={editorialPick.image} style={s.editorialHero} imageStyle={s.editorialHeroRadius}>
+                  <LinearGradient colors={['rgba(0,0,0,0.08)', 'rgba(0,18,15,0.92)']} style={StyleSheet.absoluteFill} />
+                  <View style={s.editorialBadge}><RoyalVerifiedBadge compact label={tCat('catalogue.editorsPick')} /></View>
+                  <View style={s.editorialCopy}>
+                    <Text style={s.editorialKicker}>{tCat('catalogue.featuredDestination')}</Text>
+                    <Text style={s.editorialTitle}>{editorialPick.title}</Text>
+                    <Text style={s.editorialSub}>{editorialPick.sub} · ★ {editorialPick.rating}</Text>
+                  </View>
+                </ImageBackground>
+              </MobilePressableScale>
+            ) : null}
+          </>
+        ) : null}
+
+        {cat === 'vehicles' ? (
+          <>
+            <View style={s.catalogueNote}>
+              <Ionicons name="car-sport-outline" size={18} color={royalTheme.colors.gold} />
+              <Text style={s.aiText}>{tCat('catalogue.vehicleNote', { count: filteredItems.length })}</Text>
+            </View>
+            {!loading && editorialPick ? (
+              <MobilePressableScale onPress={() => onOpen(editorialPick)} style={s.editorialPress}>
+                <ImageBackground source={editorialPick.image} style={s.editorialHero} imageStyle={s.editorialHeroRadius}>
+                  <LinearGradient colors={['rgba(0,0,0,0.08)', 'rgba(0,18,15,0.92)']} style={StyleSheet.absoluteFill} />
+                  <View style={s.editorialBadge}><RoyalVerifiedBadge compact label={tCat('catalogue.fleetPick')} /></View>
+                  <View style={s.editorialCopy}>
+                    <Text style={s.editorialKicker}>{tCat('catalogue.featuredVehicle')}</Text>
+                    <Text style={s.editorialTitle}>{editorialPick.title}</Text>
+                    <Text style={s.editorialSub}>{editorialPick.sub} · {editorialPick.price}</Text>
+                  </View>
+                </ImageBackground>
+              </MobilePressableScale>
+            ) : null}
+          </>
+        ) : null}
+
+        {cat === 'hotels' ? (
+          <View style={s.catalogueNote}>
+            <Ionicons name="bed-outline" size={18} color={royalTheme.colors.gold} />
+            <Text style={s.aiText}>{tCat('catalogue.hotelNote', { count: filteredItems.length })}</Text>
+          </View>
+        ) : null}
+
+        {cat === 'packages' ? (
+          <View style={s.catalogueNote}>
+            <Ionicons name="map-outline" size={18} color={royalTheme.colors.gold} />
+            <Text style={s.aiText}>{tCat('catalogue.packageNote', { count: filteredItems.length })}</Text>
+          </View>
+        ) : null}
+
+        {loading ? (
+          <MobileSkeletonCatalogueList count={5} />
+        ) : filteredItems.length === 0 ? (
+          <RoyalEmptyState icon="search-outline" title={tCat('catalogue.emptyTitle')} text={tCat('catalogue.emptyText')} />
+        ) : (
+          filteredItems.map((item, index) => {
+            const isSecretLocked = Boolean(item.isSecret && subStatus === 'free' && !bypassSecretPaywall);
+            const handlePress = () => {
+              if (isSecretLocked) {
+                setShowPaywall(true);
+                return;
+              }
+              onOpen(item);
+            };
+
+            return (
+              <MobileFadeIn key={item.id} delay={index * 55}>
+              <MobilePressableScale onPress={handlePress} style={s.rowPressable}>
+                <RoyalCard style={s.rowCard} contentStyle={s.row}>
+                  <View style={s.thumbWrap}>
+                    <Image source={item.image} style={[s.thumb, isSecretLocked && { opacity: 0.5 }]} resizeMode="cover" />
+                    {isSecretLocked ? (
+                      <View style={StyleSheet.absoluteFill}>
+                        <BlurView intensity={20} style={[StyleSheet.absoluteFill, s.lockOverlay]}>
+                          <Ionicons name="lock-closed" size={24} color={royalTheme.colors.gold} />
+                        </BlurView>
+                      </View>
+                    ) : null}
+                    {item.cat === 'destinations' && item.imageVerified && !isSecretLocked ? (
+                      <View style={s.verifiedThumbBadge}>
+                        <Ionicons name="shield-checkmark" size={11} color={royalTheme.colors.gold} />
+                      </View>
+                    ) : null}
+                    {item.cat === 'destinations' && !item.imageVerified && !isSecretLocked ? (
+                      <View style={s.pendingBadge}>
+                        <Ionicons name="image-outline" size={14} color={royalTheme.colors.gold} />
+                      </View>
+                    ) : null}
+                  </View>
+                  <View style={s.rowCopy}>
+                    <Text style={s.rowTitle}>{isSecretLocked ? tCat('catalogue.secretLocation') : catalogueItemTitle(item, tCat)}</Text>
+                    <Text style={s.rowSub}>{isSecretLocked ? tCat('catalogue.royalMembersOnly') : catalogueItemSubtitle(item, tCat)}</Text>
+                    {item.price != null && !isSecretLocked ? (
+                      <Text style={s.price}>{formatCataloguePrice(item, tCat)}</Text>
+                    ) : null}
+                  </View>
+                  {!isSecretLocked ? <Text style={s.rate}>★ {item.rating}</Text> : null}
+                </RoyalCard>
+              </MobilePressableScale>
+              </MobileFadeIn>
+            );
+          })
+        )}
+      </ScrollView>
+    </View>
+  );
 }
 
-function Detail({ item, onBack, onInquiry }: { item: Item; onBack: () => void; onInquiry: () => void }) {
+function favoriteTypeForItem(item: Item): MobileFavorite['type'] {
+  if (item.cat === 'destinations') return 'destination';
+  if (item.cat === 'hotels') return 'hotel';
+  if (item.cat === 'packages') return 'package';
+  return 'vehicle';
+}
+
+function deepLinkPathForItem(item: Item) {
+  if (item.poiId) return `poi/${item.poiId}`;
+  return `${item.cat}/${item.id}`;
+}
+
+function Detail({ item, onBack, onAskConcierge, onViewOnMap }: { item: Item; onBack: () => void; onAskConcierge: () => void; onViewOnMap?: (poiId: string) => void }) {
+  const { isFavorite, toggleFavorite, shareItem, language, tMain, textAlign } = useAppSession();
+  const tCat = createCatalogueTranslator(language);
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const saved = isFavorite(item.id);
+  const displayDesc = catalogueItemDescription(item, tCat);
+  const favoritePayload: MobileFavorite = {
+    id: item.id,
+    title: item.title,
+    type: favoriteTypeForItem(item),
+  };
+
+  const handleFavoritePress = () => {
+    royalHaptics.selection();
+    void toggleFavorite(favoritePayload);
+  };
+
+  const handleSharePress = () => {
+    royalHaptics.light();
+    void shareItem(item.title, deepLinkPathForItem(item));
+  };
   const verifiedPoiImages = item.poiId ? getVerifiedPoiImages(item.poiId) : [];
-  const vehicleImages = item.cat === 'vehicles' ? getVehicleImages(item.id) : [];
+  const vehicleImages = item.cat === 'vehicles' && item.vehicleType ? getCategoryGalleryImages(item.vehicleType as VehicleRecord['type']) : [];
   const hasPremiumHotelAi = canUsePremiumHotelAi(currentPlanId);
   const nearbyHotels = item.poiId ? findCheapestHotelsNearPoi(item.poiId, hasPremiumHotelAi ? 5 : 3, hasPremiumHotelAi) : [];
-  return <View style={s.noPad}><ImageBackground source={item.image} style={s.hero}><LinearGradient colors={['rgba(0,0,0,0.08)', 'rgba(0,18,15,0.98)']} style={StyleSheet.absoluteFill} /><View style={s.heroTop}><Round icon="chevron-back" onPress={onBack} /><View style={s.heroActions}><Round icon="heart-outline" onPress={() => {}} /><Round icon="share-social-outline" onPress={() => {}} /></View></View><View style={s.heroText}><Text style={s.heroKicker}>{item.cat === 'destinations' ? 'ROYAL DESTINATION GUIDE' : 'CEYLON ROYAL CATALOGUE'}</Text><Text style={s.heroTitle}>{item.title}</Text><Text style={s.heroSub}>⌖ {item.sub}</Text><View style={s.heroPills}><Text style={s.heroPill}>★ {item.rating}</Text><Text style={s.heroPill}>{item.cat === 'destinations' ? 'Private guide ready' : 'Inquiry only'}</Text></View>{item.cat === 'destinations' && !item.imageVerified ? <Text style={s.heroPending}>Official image pending verification</Text> : null}</View></ImageBackground><View style={s.body}>{item.price ? <Text style={s.bigPrice}>{item.price}</Text> : null}<Text style={s.h2}>Overview</Text><Text style={s.p}>{item.desc}</Text>{item.cat === 'destinations' ? <DestinationIntel item={item} /> : null}{item.cat === 'destinations' ? <Gallery title="Destination gallery" count={verifiedPoiImages.length ? `${verifiedPoiImages.length} verified` : 'pending'} images={verifiedPoiImages} itemTitle={item.title} /> : null}{vehicleImages.length ? <Gallery title="Vehicle gallery" count={`${vehicleImages.length} mapped assets`} images={vehicleImages as any} itemTitle={item.title} /> : null}{nearbyHotels.length ? <View><View style={s.sectionHeader}><Text style={s.h2}>Luxury hotels nearby</Text><Text style={s.galleryCount}>{hasPremiumHotelAi ? 'Royal AI unlocked' : 'Preview'}</Text></View><View style={hasPremiumHotelAi ? s.aiUnlocked : s.aiLocked}><Ionicons name={hasPremiumHotelAi ? 'sparkles-outline' : 'lock-closed-outline'} size={18} color="#f4b744" /><Text style={s.aiText}>{hasPremiumHotelAi ? 'Premium AI can compare hotel fit, route flow and traveler style.' : 'Preview nearby hotels. Deeper AI matching comes with Royal.'}</Text></View>{nearbyHotels.map((hotel) => <View key={hotel.id} style={s.hotelCard}><View style={s.hotelIcon}><Ionicons name="bed-outline" size={22} color="#f4b744" /></View><View style={{ flex: 1 }}><Text style={s.rowTitle}>{hotel.name}</Text><Text style={s.rowSub}>{hotel.area} · ★ {hotel.rating}</Text><Text style={s.price}>From USD {hotel.nightlyPriceUsd} / night guide</Text></View><Pressable onPress={() => Linking.openURL(hotel.bookingUrl)} style={s.hotelButton}><Text style={s.hotelButtonText}>Open</Text></Pressable></View>)}<Text style={s.disclaimer}>Rates are indicative only. Final availability comes through inquiry/affiliate confirmation.</Text></View> : null}<Text style={s.h2}>Highlights</Text><View style={s.tags}>{item.tags.map((tag) => <View key={tag} style={s.tag}><Ionicons name="checkmark" size={14} color="#f4b744" /><Text style={s.tagText}>{tag}</Text></View>)}</View><Pressable onPress={onInquiry} style={s.cta}><Text style={s.ctaText}>{item.cat === 'destinations' ? 'Request itinerary around this' : 'Request details'}</Text></Pressable></View></View>;
+  const conciergeCta =
+    item.cat === 'vehicles'
+      ? tMain('detail.concierge.vehicle')
+      : item.cat === 'destinations'
+        ? tMain('detail.concierge.destination')
+        : tMain('detail.concierge.default');
+  const heroKicker =
+    item.cat === 'destinations'
+      ? tMain('detail.hero.destination')
+      : item.cat === 'vehicles'
+        ? tMain('detail.hero.vehicle')
+        : tMain('detail.hero.catalogue');
+  const heroPillSecondary =
+    item.cat === 'destinations'
+      ? tMain('detail.hero.privateGuide')
+      : item.cat === 'vehicles'
+        ? tMain('detail.hero.chauffeurReady')
+        : tMain('detail.hero.conciergePlanning');
+
+  return (
+    <View style={s.detailRoot}>
+      <Animated.ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={s.detailScroll}
+        scrollEventThrottle={16}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })}
+      >
+      <RoyalParallaxHero source={item.image} scrollY={scrollY} style={s.hero}>
+        <View style={s.heroTop}>
+          <RoyalIconButton icon="chevron-back" onPress={onBack} />
+          <View style={s.heroActions}>
+            <RoyalIconButton icon={saved ? 'heart' : 'heart-outline'} onPress={handleFavoritePress} />
+            <RoyalIconButton icon="share-social-outline" onPress={handleSharePress} />
+          </View>
+        </View>
+        <View style={s.heroText}>
+          <Text style={s.heroKicker}>
+            {heroKicker}
+          </Text>
+          <Text style={s.heroTitle}>{item.title}</Text>
+          <Text style={s.heroSub}>⌖ {item.sub}</Text>
+          <View style={s.heroPills}>
+            <Text style={s.heroPill}>★ {item.rating}</Text>
+            <Text style={s.heroPill}>
+              {heroPillSecondary}
+            </Text>
+            {item.cat === 'vehicles' && item.imageVerified ? <Text style={s.heroPill}>{tMain('detail.hero.fleetVerified')}</Text> : null}
+          </View>
+          {item.cat === 'destinations' && item.imageVerified ? (
+            <View style={s.heroVerifiedRow}>
+              <RoyalVerifiedBadge compact />
+              {onViewOnMap && item.poiId ? (
+                <Pressable onPress={() => onViewOnMap(item.poiId!)} style={s.mapLink}>
+                  <Ionicons name="map-outline" size={14} color={royalTheme.colors.gold} />
+                  <Text style={s.mapLinkText}>{tMain('detail.viewOnMap')}</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+          {item.cat === 'destinations' && !item.imageVerified ? <Text style={s.heroPending}>{tMain('detail.imagePending')}</Text> : null}
+        </View>
+      </RoyalParallaxHero>
+
+      <View style={s.body}>
+        {item.price != null ? <Text style={s.bigPrice}>{formatCataloguePrice(item, tCat)}</Text> : null}
+        <Text style={[s.h2, { textAlign }]}>{tMain('detail.overview')}</Text>
+        <Text style={[s.p, { textAlign }]}>{displayDesc}</Text>
+
+        {item.cat === 'destinations' ? <DestinationIntel item={item} tCat={tCat} tMain={tMain} /> : null}
+        {item.cat === 'vehicles' ? <VehicleSpecs item={item} tCat={tCat} /> : null}
+        {item.cat === 'destinations' ? (
+          <Gallery title={tMain('detail.gallery.destination')} count={verifiedPoiImages.length ? tMain('detail.gallery.verified').replace('{count}', String(verifiedPoiImages.length)) : tMain('detail.gallery.pending')} images={verifiedPoiImages} itemTitle={item.title} />
+        ) : null}
+        {item.cat === 'vehicles' && vehicleImages.length ? (
+          <Gallery title={tMain('detail.gallery.fleet')} count={tMain('detail.gallery.views').replace('{count}', String(vehicleImages.length))} images={vehicleImages} itemTitle={item.title} />
+        ) : null}
+        {item.cat === 'vehicles' ? (
+          <>
+            <Text style={[s.h2, { textAlign }]}>{tMain('detail.routeFit')}</Text>
+            <Text style={[s.p, { textAlign }]}>{vehicleRouteTipFor(item, tCat)}</Text>
+            <VehicleRating rating={item.rating} tMain={tMain} />
+          </>
+        ) : null}
+
+        {item.cat === 'vehicles' && item.vehicleModels?.length ? (
+          <View>
+            <View style={s.sectionHeader}>
+              <Text style={[s.h2, { textAlign }]}>{tCat('vehicle.category.modelsHeading')}</Text>
+              <Text style={s.galleryCount}>{tCat('vehicle.category.count', { count: item.vehicleCount ?? item.vehicleModels.length })}</Text>
+            </View>
+            <View style={s.tags}>
+              {item.vehicleModels.map((model) => (
+                <View key={model} style={s.tag}>
+                  <Ionicons name="car-sport-outline" size={14} color={royalTheme.colors.gold} />
+                  <Text style={s.tagText}>{model}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
+        {nearbyHotels.length ? (
+          <View>
+            <View style={s.sectionHeader}>
+              <Text style={[s.h2, { textAlign }]}>{tMain('detail.luxuryHotelsNearby')}</Text>
+              <Text style={s.galleryCount}>{hasPremiumHotelAi ? tMain('detail.aiUnlocked') : tMain('detail.aiPreview')}</Text>
+            </View>
+            <View style={hasPremiumHotelAi ? s.aiUnlocked : s.aiLocked}>
+              <Ionicons name={hasPremiumHotelAi ? 'sparkles-outline' : 'lock-closed-outline'} size={18} color={royalTheme.colors.gold} />
+              <Text style={s.aiText}>{hasPremiumHotelAi ? tMain('detail.aiUnlockedText') : tMain('detail.aiLockedText')}</Text>
+            </View>
+            {nearbyHotels.map((hotel) => (
+              <View key={hotel.id} style={s.hotelCard}>
+                <View style={s.hotelIcon}><Ionicons name="bed-outline" size={22} color={royalTheme.colors.gold} /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.rowTitle}>{hotel.name}</Text>
+                  <Text style={s.rowSub}>{hotel.area} · ★ {hotel.rating}</Text>
+                  <Text style={s.price}>{tMain('detail.priceFrom').replace('{price}', String(hotel.nightlyPriceUsd))}</Text>
+                </View>
+                <RoyalButton label={tMain('detail.open')} icon="open-outline" variant="outline" onPress={() => Linking.openURL(hotel.bookingUrl)} style={s.hotelButton} />
+              </View>
+            ))}
+            <Text style={[s.disclaimer, { textAlign }]}>{tMain('detail.ratesDisclaimer')}</Text>
+          </View>
+        ) : null}
+
+        <Text style={[s.h2, { textAlign }]}>{tMain('detail.highlights')}</Text>
+        <View style={s.tags}>
+          {item.tags.map((tag) => (
+            <View key={tag} style={s.tag}>
+              <Ionicons name="checkmark" size={14} color={royalTheme.colors.gold} />
+              <Text style={s.tagText}>{tag}</Text>
+            </View>
+          ))}
+        </View>
+
+        <View style={s.detailSpacer} />
+      </View>
+      </Animated.ScrollView>
+      <RoyalStickyBar
+        label={conciergeCta}
+        icon="sparkles"
+        onPress={onAskConcierge}
+        hint={item.cat === 'vehicles' ? tMain('detail.sticky.vehicleHint') : tMain('detail.sticky.defaultHint')}
+      />
+    </View>
+  );
 }
 
-function DestinationIntel({ item }: { item: Item }) { return <View style={s.intelGrid}><Intel icon="sunny-outline" title="Best time" text={seasonFor(item)} /><Intel icon="shield-checkmark-outline" title="Safety note" text={safetyFor(item)} /><Intel icon="car-sport-outline" title="Route fit" text={routeFor(item)} /><Intel icon="diamond-outline" title="Royal tip" text={royalTipFor(item)} /></View>; }
-function Intel({ icon, title, text }: { icon: keyof typeof Ionicons.glyphMap; title: string; text: string }) { return <View style={s.intelCard}><Ionicons name={icon} size={18} color="#f4b744" /><Text style={s.intelTitle}>{title}</Text><Text style={s.intelText}>{text}</Text></View>; }
-function Gallery({ title, count, images, itemTitle }: { title: string; count: string; images: any[]; itemTitle: string }) { return <View><View style={s.sectionHeader}><Text style={s.h2}>{title}</Text><Text style={s.galleryCount}>{count}</Text></View>{images.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.gallery}>{images.map((image) => <View key={image.key} style={s.galleryCard}><Image source={image.source as any} style={s.galleryImage} resizeMode="cover" /><Text style={s.galleryLabel}>{image.label}</Text></View>)}</ScrollView> : <View style={s.pendingPanel}><Ionicons name="shield-checkmark-outline" size={26} color="#f4b744" /><Text style={s.pendingTitle}>Exact images pending</Text><Text style={s.pendingBody}>No image is shown here until a real local file is verified to match {itemTitle}.</Text></View>}</View>; }
+function VehicleSpecs({ item, tCat }: { item: Item; tCat: ReturnType<typeof createCatalogueTranslator> }) {
+  return (
+    <View style={s.vehicleSpecs}>
+      {vehicleSpecsFor(item, tCat).map((spec) => (
+        <View key={spec.label} style={s.vehicleSpecCard}>
+          <Ionicons name={spec.icon} size={16} color={royalTheme.colors.gold} />
+          <Text style={s.vehicleSpecText}>{spec.label}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
 
-function Inquiry({ item, onBack, onDone }: { item: Item; onBack: () => void; onDone: () => void }) { const [sent, setSent] = useState(false); const [name, setName] = useState('Yasiru'); const [date, setDate] = useState('Flexible'); const [travelers, setTravelers] = useState(item.cat === 'vehicles' ? '1 vehicle · 1 day' : '2 travelers'); const [phone, setPhone] = useState(''); const [note, setNote] = useState(''); const submit = async () => { await saveBookingRequest({ itemId: item.id, itemTitle: item.title, category: item.cat, price: item.price, name, date, travelers, phone, note }); setSent(true); }; if (sent) return <View style={s.page}><Top title="Inquiry Saved" onBack={onDone} /><View style={s.done}><View style={s.doneIcon}><Ionicons name="checkmark" size={34} color="#071512" /></View><Text style={s.doneTitle}>Inquiry request saved</Text><Text style={s.doneText}>Your request for {item.title} is saved in Profile → Recent Inquiries. Full booking comes later when scaling.</Text><Pressable onPress={onDone} style={s.cta}><Text style={s.ctaText}>Back to Explore</Text></Pressable></View></View>; return <View style={s.page}><Top title="Inquiry Request" sub={item.title} onBack={onBack} /><View style={s.summary}><Image source={item.image} style={s.sumImg} /><View style={{ flex: 1 }}><Text style={s.rowTitle}>{item.title}</Text><Text style={s.rowSub}>{item.sub}</Text>{item.price ? <Text style={s.price}>{item.price}</Text> : null}</View></View><Field label="Full name" value={name} onChangeText={setName} /><Field label="Travel window" value={date} onChangeText={setDate} /><Field label={item.cat === 'vehicles' ? 'Vehicle / days' : 'Travelers'} value={travelers} onChangeText={setTravelers} /><Field label="Phone or WhatsApp" value={phone} onChangeText={setPhone} placeholder="Add contact number" /><Field label="Special requests" value={note} onChangeText={setNote} placeholder="Airport pickup, room type, halal meals..." large /><Pressable onPress={submit} style={s.cta}><Text style={s.ctaText}>Save Inquiry</Text></Pressable></View>; }
-function Top({ title, sub, onBack }: { title: string; sub?: string; onBack: () => void }) { return <View style={s.top}><Round icon="chevron-back" onPress={onBack} /><View style={{ flex: 1, alignItems: 'center' }}><Text style={s.topTitle}>{title}</Text>{sub ? <Text style={s.topSub}>{sub}</Text> : null}</View><View style={{ width: 38 }} /></View>; }
-function Round({ icon, onPress }: { icon: keyof typeof Ionicons.glyphMap; onPress: () => void }) { return <Pressable onPress={onPress} style={s.round}><Ionicons name={icon} size={20} color="#fff" /></Pressable>; }
-function Field({ label, value, onChangeText, placeholder, large }: { label: string; value: string; onChangeText: (value: string) => void; placeholder?: string; large?: boolean }) { return <View style={s.field}><Text style={s.label}>{label}</Text><TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="rgba(255,255,255,0.35)" multiline={large} style={[s.input, large && s.inputLarge]} /></View>; }
+function VehicleRating({ rating, tMain }: { rating: string; tMain: (key: MainAppTranslationKey) => string }) {
+  const stars = Math.min(5, Math.max(1, Math.floor(Number(rating))));
+  return (
+    <View style={s.ratingBlock}>
+      <Text style={s.ratingValue}>{rating}</Text>
+      <View>
+        <Text style={s.ratingStars}>{'★'.repeat(stars)}{'☆'.repeat(5 - stars)}</Text>
+        <Text style={s.ratingMeta}>{tMain('detail.rating.meta')}</Text>
+      </View>
+    </View>
+  );
+}
+
+function DestinationIntel({ item, tCat, tMain }: { item: Item; tCat: ReturnType<typeof createCatalogueTranslator>; tMain: (key: MainAppTranslationKey) => string }) {
+  return (
+    <View style={s.intelGrid}>
+      <Intel icon="sunny-outline" title={tMain('detail.intel.bestTime')} text={seasonFor(item, tCat)} />
+      <Intel icon="shield-checkmark-outline" title={tMain('detail.intel.safety')} text={safetyFor(item, tCat)} />
+      <Intel icon="car-sport-outline" title={tMain('detail.intel.routeFit')} text={routeFor(item, tCat)} />
+      <Intel icon="diamond-outline" title={tMain('detail.intel.royalTip')} text={royalTipFor(item, tCat)} />
+    </View>
+  );
+}
+
+function Intel({ icon, title, text }: { icon: keyof typeof Ionicons.glyphMap; title: string; text: string }) {
+  return (
+    <View style={s.intelCard}>
+      <Ionicons name={icon} size={18} color={royalTheme.colors.gold} />
+      <Text style={s.intelTitle}>{title}</Text>
+      <Text style={s.intelText}>{text}</Text>
+    </View>
+  );
+}
+
+function Gallery({ title, count, images, itemTitle }: { title: string; count: string; images: { key: string; label: string; source: number }[]; itemTitle: string }) {
+  return (
+    <View>
+      <View style={s.sectionHeader}>
+        <Text style={s.h2}>{title}</Text>
+        <Text style={s.galleryCount}>{count}</Text>
+      </View>
+      {images.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.gallery}>
+          {images.map((image) => (
+            <View key={image.key} style={s.galleryCard}>
+              <RoyalFadeImage source={image.source} style={s.galleryImage} resizeMode="cover" />
+              <Text style={s.galleryLabel}>{image.label}</Text>
+            </View>
+          ))}
+        </ScrollView>
+      ) : (
+        <View style={s.pendingPanel}>
+          <Ionicons name="shield-checkmark-outline" size={26} color={royalTheme.colors.gold} />
+          <Text style={s.pendingTitle}>Exact images pending</Text>
+          <Text style={s.pendingBody}>No image is shown here until a real local file is verified to match {itemTitle}.</Text>
+        </View>
+      )}
+    </View>
+  );
+}
 
 const s = StyleSheet.create({
-  page: { padding: 18, paddingBottom: 120 }, noPad: { paddingBottom: 120 }, top: { height: 44, flexDirection: 'row', alignItems: 'center', marginBottom: 12 }, topTitle: { color: '#fff', fontSize: 17, fontWeight: '900' }, topSub: { color: 'rgba(255,255,255,0.6)', fontSize: 11, marginTop: 2 }, round: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' }, search: { height: 44, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.055)', flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 13, marginBottom: 14 }, searchInput: { color: '#fff', flex: 1, fontSize: 12, padding: 0 }, catalogueNote: { borderRadius: 15, borderWidth: 1, borderColor: 'rgba(244,183,68,0.18)', backgroundColor: 'rgba(244,183,68,0.06)', flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, marginBottom: 12 }, filterRow: { gap: 9, paddingBottom: 12 }, filterChip: { borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: 'rgba(255,255,255,0.055)', paddingHorizontal: 14, paddingVertical: 8 }, filterChipActive: { borderColor: 'rgba(244,183,68,0.55)', backgroundColor: 'rgba(244,183,68,0.16)' }, filterText: { color: 'rgba(255,255,255,0.72)', fontSize: 12, fontWeight: '800' }, filterTextActive: { color: '#f4b744' }, row: { minHeight: 94, borderRadius: 15, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.055)', flexDirection: 'row', alignItems: 'center', gap: 12, padding: 9, marginBottom: 10 }, thumbWrap: { width: 88, height: 74, borderRadius: 12, overflow: 'hidden', position: 'relative' }, thumb: { width: '100%', height: '100%' }, pendingBadge: { position: 'absolute', right: 6, bottom: 6, width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(0,18,15,0.82)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(244,183,68,0.35)' }, rowTitle: { color: '#fff', fontSize: 14, fontWeight: '900' }, rowSub: { color: 'rgba(255,255,255,0.6)', fontSize: 11, marginTop: 4 }, price: { color: '#f4b744', fontSize: 12, fontWeight: '900', marginTop: 5 }, rate: { color: '#f4b744', fontSize: 11, fontWeight: '900' }, hero: { height: 430 }, heroTop: { paddingHorizontal: 18, paddingTop: 14, flexDirection: 'row', justifyContent: 'space-between' }, heroActions: { flexDirection: 'row', gap: 10 }, heroText: { position: 'absolute', left: 22, right: 22, bottom: 28 }, heroKicker: { color: '#ffd275', fontSize: 10, fontWeight: '900', letterSpacing: 2 }, heroTitle: { color: '#fff', fontSize: 29, fontWeight: '900', marginTop: 7 }, heroSub: { color: 'rgba(255,255,255,0.8)', marginTop: 7 }, heroRate: { color: '#f4b744', marginTop: 10, fontWeight: '900' }, heroPills: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 11 }, heroPill: { color: '#071512', backgroundColor: '#ffd275', borderRadius: 999, overflow: 'hidden', paddingHorizontal: 10, paddingVertical: 6, fontSize: 11, fontWeight: '900' }, heroPending: { color: 'rgba(244,183,68,0.9)', marginTop: 8, fontSize: 12, fontWeight: '900' }, body: { padding: 22 }, bigPrice: { color: '#f4b744', fontSize: 19, fontWeight: '900', marginBottom: 16 }, h2: { color: '#fff', fontSize: 18, fontWeight: '900', marginTop: 14 }, p: { color: 'rgba(255,255,255,0.68)', lineHeight: 21, marginTop: 8 }, sectionHeader: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 8 }, galleryCount: { color: 'rgba(255,255,255,0.5)', fontSize: 11, fontWeight: '800' }, gallery: { gap: 12, paddingTop: 12, paddingRight: 18 }, galleryCard: { width: 190, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(244,183,68,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', overflow: 'hidden' }, galleryImage: { height: 118, width: '100%' }, galleryLabel: { color: '#fff', fontSize: 12, fontWeight: '800', lineHeight: 17, padding: 12 }, pendingPanel: { borderRadius: 17, borderWidth: 1, borderColor: 'rgba(244,183,68,0.22)', backgroundColor: 'rgba(244,183,68,0.07)', padding: 16, marginTop: 12 }, pendingTitle: { color: '#fff', fontSize: 15, fontWeight: '900', marginTop: 10 }, pendingBody: { color: 'rgba(255,255,255,0.66)', fontSize: 12, lineHeight: 18, marginTop: 7 }, intelGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 }, intelCard: { width: '48%', borderRadius: 17, borderWidth: 1, borderColor: 'rgba(244,183,68,0.18)', backgroundColor: 'rgba(244,183,68,0.07)', padding: 13 }, intelTitle: { color: '#fff', fontSize: 13, fontWeight: '900', marginTop: 7 }, intelText: { color: 'rgba(255,255,255,0.66)', fontSize: 11, lineHeight: 16, marginTop: 5 }, aiLocked: { borderRadius: 15, borderWidth: 1, borderColor: 'rgba(244,183,68,0.18)', backgroundColor: 'rgba(244,183,68,0.06)', flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, marginTop: 10 }, aiUnlocked: { borderRadius: 15, borderWidth: 1, borderColor: 'rgba(244,183,68,0.36)', backgroundColor: 'rgba(244,183,68,0.12)', flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, marginTop: 10 }, aiText: { color: 'rgba(255,255,255,0.76)', flex: 1, fontSize: 12, lineHeight: 17, fontWeight: '700' }, hotelCard: { minHeight: 86, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(244,183,68,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, marginTop: 10 }, hotelIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(244,183,68,0.1)', alignItems: 'center', justifyContent: 'center' }, hotelButton: { minWidth: 58, height: 34, borderRadius: 17, backgroundColor: '#f4b744', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 }, hotelButtonText: { color: '#071512', fontSize: 12, fontWeight: '900' }, disclaimer: { color: 'rgba(255,255,255,0.45)', fontSize: 10, lineHeight: 15, marginTop: 10 }, tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }, tag: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(244,183,68,0.18)', backgroundColor: 'rgba(244,183,68,0.08)', paddingHorizontal: 10, paddingVertical: 7 }, tagText: { color: '#fff', fontSize: 11, fontWeight: '800' }, cta: { height: 54, borderRadius: 18, backgroundColor: '#f4b744', alignItems: 'center', justifyContent: 'center', marginTop: 24 }, ctaText: { color: '#071512', fontWeight: '900', fontSize: 15 }, summary: { flexDirection: 'row', gap: 12, alignItems: 'center', borderRadius: 18, borderWidth: 1, borderColor: 'rgba(244,183,68,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', padding: 12, marginBottom: 16 }, sumImg: { width: 74, height: 64, borderRadius: 13 }, field: { marginBottom: 12 }, label: { color: 'rgba(255,255,255,0.65)', fontSize: 11, fontWeight: '900', letterSpacing: 1, marginBottom: 7, textTransform: 'uppercase' }, input: { minHeight: 48, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: 'rgba(255,255,255,0.055)', color: '#fff', paddingHorizontal: 14 }, inputLarge: { height: 98, paddingTop: 12, textAlignVertical: 'top' }, done: { alignItems: 'center', paddingTop: 60 }, doneIcon: { width: 72, height: 72, borderRadius: 36, backgroundColor: '#f4b744', alignItems: 'center', justifyContent: 'center', marginBottom: 18 }, doneTitle: { color: '#fff', fontSize: 24, fontWeight: '900' }, doneText: { color: 'rgba(255,255,255,0.66)', textAlign: 'center', lineHeight: 21, marginTop: 8, marginBottom: 18 },
+  page: { flex: 1, paddingHorizontal: 18, paddingTop: 12 },
+  catalogueScroll: { paddingBottom: 130 },
+  detailRoot: { flex: 1 },
+  detailScroll: { paddingBottom: 130 },
+  detailSpacer: { height: 24 },
+  rowPressable: { marginBottom: 10 },
+  rowCard: { borderRadius: 18 },
+  editorialPress: { marginBottom: 12 },
+  editorialHero: { height: 168, borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: royalTheme.colors.borderStrong },
+  editorialHeroRadius: { borderRadius: 20 },
+  editorialBadge: { position: 'absolute', top: 12, left: 12 },
+  editorialCopy: { position: 'absolute', left: 16, right: 16, bottom: 16 },
+  editorialKicker: { color: royalTheme.colors.goldSoft, fontSize: 10, fontFamily: royalFonts.uiBlack, letterSpacing: 2 },
+  editorialTitle: { color: royalTheme.colors.text, fontSize: 22, fontFamily: royalFonts.display, marginTop: 6 },
+  editorialSub: { color: 'rgba(255,255,255,0.78)', fontSize: 12, fontFamily: royalFonts.ui, marginTop: 5 },
+  verifiedThumbBadge: {
+    position: 'absolute',
+    left: 6,
+    top: 6,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: 'rgba(0,18,15,0.82)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: royalTheme.colors.borderStrong,
+  },
+  heroVerifiedRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, flexWrap: 'wrap' },
+  mapLink: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 6, borderRadius: royalTheme.radius.pill, borderWidth: 1, borderColor: royalTheme.colors.border, backgroundColor: 'rgba(0,18,15,0.55)' },
+  mapLinkText: { color: royalTheme.colors.gold, fontSize: 11, fontFamily: royalFonts.uiExtraBold },
+  vehicleSpecs: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14, marginBottom: 4 },
+  vehicleSpecCard: {
+    width: '47%',
+    borderRadius: 15,
+    borderWidth: 1,
+    borderColor: royalTheme.colors.border,
+    backgroundColor: royalTheme.colors.goldSurface,
+    padding: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  vehicleSpecText: { color: royalTheme.colors.text, fontSize: 11, fontFamily: royalFonts.uiExtraBold, flex: 1 },
+  ratingBlock: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 14, marginBottom: 6 },
+  ratingValue: { color: royalTheme.colors.gold, fontSize: 42, fontFamily: royalFonts.uiExtraBold },
+  ratingStars: { color: royalTheme.colors.gold, fontSize: 16, letterSpacing: 1 },
+  ratingMeta: { color: royalTheme.colors.textMuted, fontSize: 11, fontFamily: royalFonts.ui, marginTop: 4 },
+  catalogueNote: {
+    borderRadius: 15,
+    borderWidth: 1,
+    borderColor: royalTheme.colors.border,
+    backgroundColor: royalTheme.colors.goldSurface,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    marginBottom: 4,
+  },
+  row: {
+    minHeight: 94,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 9,
+  },
+  thumbWrap: { width: 88, height: 74, borderRadius: 12, overflow: 'hidden', position: 'relative' },
+  thumb: { width: '100%', height: '100%' },
+  lockOverlay: { alignItems: 'center', justifyContent: 'center' },
+  pendingBadge: {
+    position: 'absolute',
+    right: 6,
+    bottom: 6,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: 'rgba(0,18,15,0.82)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: royalTheme.colors.borderStrong,
+  },
+  rowCopy: { flex: 1 },
+  rowTitle: { color: royalTheme.colors.text, fontSize: 14, fontFamily: royalFonts.uiExtraBold },
+  rowSub: { color: royalTheme.colors.textMuted, fontSize: 11, marginTop: 4, fontFamily: royalFonts.ui },
+  price: { color: royalTheme.colors.gold, fontSize: 12, fontFamily: royalFonts.uiExtraBold, marginTop: 5 },
+  rate: { color: royalTheme.colors.gold, fontSize: 11, fontFamily: royalFonts.uiExtraBold },
+  hero: { height: 430 },
+  heroTop: { paddingHorizontal: 18, paddingTop: 14, flexDirection: 'row', justifyContent: 'space-between' },
+  heroActions: { flexDirection: 'row', gap: 10 },
+  heroText: { position: 'absolute', left: 22, right: 22, bottom: 28 },
+  heroKicker: { color: royalTheme.colors.goldSoft, fontSize: 10, fontFamily: royalFonts.uiBlack, letterSpacing: 2 },
+  heroTitle: { color: royalTheme.colors.text, fontSize: 29, fontFamily: royalFonts.display, marginTop: 7 },
+  heroSub: { color: 'rgba(255,255,255,0.8)', marginTop: 7, fontFamily: royalFonts.ui },
+  heroPills: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 11 },
+  heroPill: {
+    color: royalTheme.colors.goldOnDark,
+    backgroundColor: royalTheme.colors.goldSoft,
+    borderRadius: royalTheme.radius.pill,
+    overflow: 'hidden',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    fontSize: 11,
+    fontFamily: royalFonts.uiExtraBold,
+  },
+  heroPending: { color: royalTheme.colors.gold, marginTop: 8, fontSize: 12, fontFamily: royalFonts.uiExtraBold },
+  body: { padding: 22 },
+  bigPrice: { color: royalTheme.colors.gold, fontSize: 19, fontFamily: royalFonts.uiExtraBold, marginBottom: 16 },
+  h2: { color: royalTheme.colors.text, fontSize: 18, fontFamily: royalFonts.uiExtraBold, marginTop: 14 },
+  p: { color: royalTheme.colors.textMuted, lineHeight: 21, marginTop: 8, fontFamily: royalFonts.ui },
+  sectionHeader: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 8 },
+  galleryCount: { color: royalTheme.colors.textFaint, fontSize: 11, fontFamily: royalFonts.uiExtraBold },
+  gallery: { gap: 12, paddingTop: 12, paddingRight: 18 },
+  galleryCard: { width: 190, borderRadius: 16, borderWidth: 1, borderColor: royalTheme.colors.border, backgroundColor: royalTheme.colors.surface, overflow: 'hidden' },
+  galleryImage: { height: 118, width: '100%' },
+  galleryLabel: { color: royalTheme.colors.text, fontSize: 12, fontFamily: royalFonts.uiExtraBold, lineHeight: 17, padding: 12 },
+  pendingPanel: { borderRadius: 17, borderWidth: 1, borderColor: royalTheme.colors.border, backgroundColor: royalTheme.colors.goldSurface, padding: 16, marginTop: 12 },
+  pendingTitle: { color: royalTheme.colors.text, fontSize: 15, fontFamily: royalFonts.uiExtraBold, marginTop: 10 },
+  pendingBody: { color: royalTheme.colors.textMuted, fontSize: 12, lineHeight: 18, marginTop: 7, fontFamily: royalFonts.ui },
+  intelGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 },
+  intelCard: { width: '48%', borderRadius: 17, borderWidth: 1, borderColor: royalTheme.colors.border, backgroundColor: royalTheme.colors.goldSurface, padding: 13 },
+  intelTitle: { color: royalTheme.colors.text, fontSize: 13, fontFamily: royalFonts.uiExtraBold, marginTop: 7 },
+  intelText: { color: royalTheme.colors.textMuted, fontSize: 11, lineHeight: 16, marginTop: 5, fontFamily: royalFonts.ui },
+  aiLocked: { borderRadius: 15, borderWidth: 1, borderColor: royalTheme.colors.border, backgroundColor: royalTheme.colors.goldSurface, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, marginTop: 10 },
+  aiUnlocked: { borderRadius: 15, borderWidth: 1, borderColor: royalTheme.colors.borderStrong, backgroundColor: royalTheme.colors.goldSurfaceStrong, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, marginTop: 10 },
+  aiText: { color: 'rgba(255,255,255,0.76)', flex: 1, fontSize: 12, lineHeight: 17, fontFamily: royalFonts.uiBold },
+  hotelCard: { minHeight: 86, borderRadius: 16, borderWidth: 1, borderColor: royalTheme.colors.border, backgroundColor: royalTheme.colors.surface, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, marginTop: 10 },
+  hotelIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: royalTheme.colors.goldSurface, alignItems: 'center', justifyContent: 'center' },
+  hotelButton: { minWidth: 88, minHeight: 40 },
+  disclaimer: { color: royalTheme.colors.textFaint, fontSize: 10, lineHeight: 15, marginTop: 10, fontFamily: royalFonts.ui },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: royalTheme.radius.pill, borderWidth: 1, borderColor: royalTheme.colors.border, backgroundColor: royalTheme.colors.goldSurface, paddingHorizontal: 10, paddingVertical: 7 },
+  tagText: { color: royalTheme.colors.text, fontSize: 11, fontFamily: royalFonts.uiExtraBold },
 });

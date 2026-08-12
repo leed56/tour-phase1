@@ -1,27 +1,22 @@
-import { Ionicons } from '@expo/vector-icons';
+import 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { AIConciergeScreen } from './src/AIConciergeScreen';
-import { ItineraryGeneratorPreview } from './src/ItineraryGeneratorPreview';
 import { LanguageSelectScreen, LoginPreviewScreen, OnboardingScreen, SafetyAwarenessScreen, SplashScreen } from './src/IntroScreens';
-import { LuxuryHomeScreen } from './src/LuxuryHomeScreen';
 import { createMobileTranslator, loadMobileLanguage, MobileLanguage, saveMobileLanguage } from './src/mobileI18n';
 import { getMobileOnboardingSlides } from './src/mobileOnboardingContent';
-import { PremiumCrowdScreen, PremiumMapScreen, VehicleRentalScreen } from './src/PremiumScreens';
-import { PremiumFlow } from './src/PremiumFlow';
-import { ProfileBookingsScreen } from './src/ProfileBookingsScreen';
+import { type ConciergeContext } from './src/PremiumFlow';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getSubscriptionStatus, setSubscriptionStatus, type SubStatus } from './src/SubscriptionState';
+import { getSubscriptionStatus, initPurchases, purchaseRoyalSubscription, restoreRoyalSubscription, setSubscriptionStatus, type SubStatus } from './src/SubscriptionState';
 import { SubscriptionPaywallScreen } from './src/SubscriptionPaywallScreen';
-
-import { AntiScamScreen } from './src/AntiScamScreen';
+import { RoyalRootNavigator } from './src/navigation/RoyalRootNavigator';
+import type { AppScreen } from './src/navigation/AppSessionContext';
+import { royalTheme } from './src/theme/royalTheme';
+import { useRoyalFonts } from './src/theme/useRoyalFonts';
 
 type AppStage = 'splash' | 'language' | 'safety' | 'onboarding' | 'login' | 'subscription' | 'app';
-type Screen = 'home' | 'destinations' | 'hotels' | 'packages' | 'vehicles' | 'pois' | 'itinerary' | 'feed' | 'map' | 'ai' | 'profile' | 'antiscam';
-type CatalogueScreen = 'destinations' | 'hotels' | 'packages' | 'vehicles';
-
+type Screen = AppScreen;
 const homeImageAssets = [
   require('./assets/home/hero-sigiriya.png'),
   require('./assets/home/ai-itinerary.png'),
@@ -37,6 +32,7 @@ const homeImageAssets = [
 ];
 
 export default function App() {
+  const fontsReady = useRoyalFonts();
   const [stage, setStage] = useState<AppStage>('splash');
   const [language, setLanguage] = useState<MobileLanguage>('en');
   const [onboardingIndex, setOnboardingIndex] = useState(0);
@@ -44,6 +40,10 @@ export default function App() {
   const [subStatus, setSubStatus] = useState<SubStatus>('free');
   const [showInterceptPaywall, setShowInterceptPaywall] = useState(false);
   const [pendingScreen, setPendingScreen] = useState<Screen | null>(null);
+  const [catalogueSearchQuery, setCatalogueSearchQuery] = useState('');
+  const [pendingPoiId, setPendingPoiId] = useState<string | null>(null);
+  const [poiDeepLink, setPoiDeepLink] = useState(false);
+  const [pendingConciergePrompt, setPendingConciergePrompt] = useState<string | null>(null);
 
   const t = useMemo(() => createMobileTranslator(language), [language]);
   const onboardingSlides = useMemo(() => getMobileOnboardingSlides(language), [language]);
@@ -52,18 +52,9 @@ export default function App() {
     getSubscriptionStatus().then(setSubStatus);
   }, [stage, showInterceptPaywall]);
 
-  const setScreen = (newScreen: Screen) => {
-    if (newScreen === 'home' || newScreen === 'destinations' || newScreen === 'hotels' || newScreen === 'packages' || newScreen === 'vehicles') {
-      setScreenState(newScreen);
-      return;
-    }
-    if (subStatus === 'free') {
-      setPendingScreen(newScreen);
-      setShowInterceptPaywall(true);
-      return;
-    }
-    setScreenState(newScreen);
-  };
+  useEffect(() => {
+    initPurchases(setSubStatus);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -79,12 +70,26 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    homeImageAssets.forEach((asset) => {
-      const source = Image.resolveAssetSource(asset);
-      if (source?.uri) {
-        Image.prefetch(source.uri).catch(() => undefined);
+    if (Platform.OS !== 'web') {
+      homeImageAssets.forEach((asset) => {
+        const source = Image.resolveAssetSource(asset);
+        if (source?.uri) {
+          Image.prefetch(source.uri).catch(() => undefined);
+        }
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem('ceylon_royal_subscription_v1').then((saved) => {
+      if (active && saved) {
+        setStage('app');
       }
     });
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -127,41 +132,57 @@ export default function App() {
     }
   };
 
+  if (!fontsReady) {
+    return (
+      <View style={[styles.fontGate, Platform.OS === 'web' && styles.webRoot]}>
+        <ActivityIndicator size="large" color={royalTheme.colors.gold} />
+      </View>
+    );
+  }
+
+  const introShell = (child: ReactNode) => (
+    <SafeAreaProvider>
+      <SafeAreaView style={[styles.introSafe, Platform.OS === 'web' && styles.webRoot]} edges={['top', 'left', 'right']}>
+        <StatusBar style="light" />
+        {child}
+      </SafeAreaView>
+    </SafeAreaProvider>
+  );
+
   if (stage === 'splash') {
-    return <SafeAreaProvider><SplashScreen /></SafeAreaProvider>;
+    return introShell(<SplashScreen />);
   }
 
   if (stage === 'language') {
-    return <SafeAreaProvider><LanguageSelectScreen selected={language} onChoose={chooseLanguage} t={t} /></SafeAreaProvider>;
+    return introShell(<LanguageSelectScreen selected={language} onChoose={chooseLanguage} t={t} />);
   }
 
   if (stage === 'safety') {
-    return <SafeAreaProvider><SafetyAwarenessScreen language={language} onNext={() => setStage('onboarding')} /></SafeAreaProvider>;
+    return introShell(<SafetyAwarenessScreen language={language} onNext={() => setStage('onboarding')} />);
   }
 
   if (stage === 'onboarding') {
-    return <SafeAreaProvider><OnboardingScreen index={onboardingIndex} language={language} onNext={nextOnboarding} onSkip={() => setStage('login')} t={t} /></SafeAreaProvider>;
+    return introShell(<OnboardingScreen index={onboardingIndex} language={language} onNext={nextOnboarding} onSkip={() => setStage('login')} t={t} />);
   }
 
   if (stage === 'login') {
-    return <SafeAreaProvider><LoginPreviewScreen language={language} onContinue={handleLoginContinue} t={t} /></SafeAreaProvider>;
+    return introShell(<LoginPreviewScreen language={language} onContinue={handleLoginContinue} t={t} />);
   }
 
   if (stage === 'subscription') {
     return (
       <SafeAreaProvider>
         <SubscriptionPaywallScreen
+          language={language}
           onSubscribe={async () => {
-            await setSubscriptionStatus('royal');
-            setStage('app');
+            if (await purchaseRoyalSubscription()) setStage('app');
           }}
           onSkip={async () => {
             await setSubscriptionStatus('free');
             setStage('app');
           }}
           onRestore={async () => {
-            await setSubscriptionStatus('royal');
-            setStage('app');
+            if (await restoreRoyalSubscription()) setStage('app');
           }}
         />
       </SafeAreaProvider>
@@ -172,18 +193,23 @@ export default function App() {
     return (
       <SafeAreaProvider>
         <SubscriptionPaywallScreen
+          language={language}
           onSubscribe={async () => {
-            await setSubscriptionStatus('royal');
+            if (!(await purchaseRoyalSubscription())) return;
             setSubStatus('royal');
             setShowInterceptPaywall(false);
             if (pendingScreen) setScreenState(pendingScreen);
           }}
           onSkip={() => {
+            const target = pendingScreen;
             setShowInterceptPaywall(false);
             setPendingScreen(null);
+            if (target) {
+              setScreenState(target);
+            }
           }}
           onRestore={async () => {
-            await setSubscriptionStatus('royal');
+            if (!(await restoreRoyalSubscription())) return;
             setSubStatus('royal');
             setShowInterceptPaywall(false);
             if (pendingScreen) setScreenState(pendingScreen);
@@ -195,51 +221,63 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+      <SafeAreaView style={[styles.safe, Platform.OS === 'web' && styles.webRoot]} edges={['top', 'left', 'right']}>
         <StatusBar style="light" />
-        <View style={styles.app}>
-          {screen === 'home' ? (
-            <LuxuryHomeScreen setScreen={setScreen} />
-          ) : (
-            <ScrollView style={styles.scrollArea} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-              {isCatalogue(screen) ? <PremiumFlow screen={screen} setScreen={setScreen} /> : null}
-              {screen === 'vehicles' ? <VehicleRentalScreen setScreen={setScreen} /> : null}
-              {screen === 'feed' ? <PremiumCrowdScreen /> : null}
-              {screen === 'map' ? <PremiumMapScreen setScreen={setScreen} /> : null}
-              {screen === 'profile' ? <ProfileBookingsScreen /> : null}
-              {screen === 'antiscam' ? <AntiScamScreen onBack={() => setScreen('home')} /> : null}
-              {screen === 'ai' ? <ScreenShell title="AI Concierge" onBack={() => setScreen('home')}><AIConciergeScreen language={language} /></ScreenShell> : null}
-              {screen === 'itinerary' ? <ScreenShell title="AI Itinerary Planner" onBack={() => setScreen('home')}><ItineraryGeneratorPreview favorites={[]} language={language} /></ScreenShell> : null}
-              <View style={styles.bottomSpacer} />
-            </ScrollView>
-          )}
-          <Bottom active={screen} setScreen={setScreen} />
-        </View>
+        <RoyalRootNavigator
+          language={language}
+          subStatus={subStatus}
+          screen={screen}
+          setScreenState={setScreenState}
+          catalogueSearchQuery={catalogueSearchQuery}
+          setCatalogueSearchQuery={setCatalogueSearchQuery}
+          pendingPoiId={pendingPoiId}
+          setPendingPoiId={setPendingPoiId}
+          poiDeepLink={poiDeepLink}
+          setPoiDeepLink={setPoiDeepLink}
+          pendingConciergePrompt={pendingConciergePrompt}
+          setPendingConciergePrompt={setPendingConciergePrompt}
+          onInterceptPremium={(target) => {
+            setPendingScreen(target);
+            setShowInterceptPaywall(true);
+          }}
+          buildConciergePrompt={buildConciergePrompt}
+          onLanguageChange={setLanguage}
+        />
       </SafeAreaView>
     </SafeAreaProvider>
   );
 }
 
-function isCatalogue(screen: Screen): screen is CatalogueScreen {
-  return screen === 'destinations' || screen === 'hotels' || screen === 'packages';
-}
-
-function ScreenShell({ title, onBack, children }: { title: string; onBack: () => void; children: ReactNode }) {
-  return <View style={styles.shell}><View style={styles.topBar}><Pressable onPress={onBack} style={styles.backButton}><Ionicons name="chevron-back" size={22} color="#fff" /></Pressable><Text style={styles.shellTitle}>{title}</Text><View style={{ width: 38 }} /></View>{children}</View>;
-}
-function iconFor(screen: Screen): keyof typeof Ionicons.glyphMap {
-  if (screen === 'home') return 'home';
-  if (screen === 'vehicles') return 'car-outline';
-  if (screen === 'feed') return 'people-outline';
-  if (screen === 'profile') return 'person-outline';
-  return 'navigate-outline';
-}
-
-function Bottom({ active, setScreen }: { active: Screen; setScreen: (screen: Screen) => void }) {
-  const nav: { screen: Screen; label: string }[] = [{ screen: 'home', label: 'Home' }, { screen: 'destinations', label: 'Explore' }, { screen: 'vehicles', label: 'Vehicles' }, { screen: 'feed', label: 'Crowd' }, { screen: 'profile', label: 'Profile' }];
-  return <View style={styles.tab}>{nav.map((item) => { const isActive = active === item.screen; return <Pressable key={item.screen} onPress={() => setScreen(item.screen)} style={[styles.tabItem, isActive && styles.tabItemActive]}><View style={[styles.tabIconWrap, isActive && styles.tabIconWrapActive]}><Ionicons name={iconFor(item.screen)} size={isActive ? 27 : 25} color={isActive ? '#130d05' : 'rgba(255,255,255,0.72)'} /></View><Text style={[styles.tabText, isActive && styles.tabActive]}>{item.label}</Text></Pressable>; })}</View>;
+function buildConciergePrompt(context?: ConciergeContext) {
+  if (context?.poiName) {
+    const area = context.poiArea ? ` near ${context.poiArea}` : '';
+    return `I am planning around ${context.poiName}${area}. Please suggest a quote-ready Sri Lanka route, hotel style, chauffeur vehicle, safety notes, and ideal timing.`;
+  }
+  if (!context?.vehicleName) return null;
+  const type = context.vehicleType ? context.vehicleType.toUpperCase() : 'VEHICLE';
+  const seats = context.vehicleSeats ? `${context.vehicleSeats} seats` : 'flexible seating';
+  const rate = context.vehiclePriceLkr
+    ? `around LKR ${context.vehiclePriceLkr.toLocaleString()} per day guide`
+    : 'guide rate on request';
+  return `I am interested in the ${context.vehicleName} (${type}, ${seats}). Please suggest a Sri Lanka route with chauffeur timing, hotel style, and a quote-ready plan. Daily rate ${rate}.`;
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#00120f' }, app: { flex: 1, backgroundColor: '#00120f' }, scrollArea: { flex: 1, marginBottom: 118 }, content: { padding: 0 }, shell: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 140 }, topBar: { height: 44, flexDirection: 'row', alignItems: 'center', marginBottom: 12 }, backButton: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.10)', alignItems: 'center', justifyContent: 'center' }, shellTitle: { color: '#fff', flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '800' }, bottomSpacer: { height: 24 }, tab: { position: 'absolute', left: 14, right: 14, bottom: 8, minHeight: 82, borderRadius: 30, borderWidth: 1, borderColor: 'rgba(244,183,68,0.24)', backgroundColor: 'rgba(0,22,18,0.94)', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingHorizontal: 8, paddingVertical: 10, shadowColor: '#000', shadowOffset: { width: 0, height: 18 }, shadowOpacity: 0.36, shadowRadius: 28, elevation: 12 }, tabItem: { alignItems: 'center', gap: 4, minWidth: 58, paddingVertical: 4, borderRadius: 22 }, tabItemActive: { backgroundColor: 'rgba(244,183,68,0.08)' }, tabIconWrap: { width: 42, height: 34, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }, tabIconWrapActive: { backgroundColor: '#f4b744' }, tabText: { color: 'rgba(255,255,255,0.72)', fontSize: 12, fontWeight: '700' }, tabActive: { color: '#ffd275', fontWeight: '900' },
+  fontGate: { flex: 1, backgroundColor: royalTheme.colors.background, alignItems: 'center', justifyContent: 'center' },
+  webRoot: Platform.OS === 'web' ? ({
+    height: '100dvh' as unknown as number,
+    maxHeight: '100dvh' as unknown as number,
+    overflow: 'hidden' as const,
+    // Without a width cap, wide desktop browsers stretch mobile-designed
+    // layouts across the full window. Fixed-height image cells (like the
+    // onboarding collage) then get cropped by `cover` on a much wider/shorter
+    // box than intended, clipping subjects positioned toward the top of the
+    // source photo. Cap to a phone-like width and center on wider screens.
+    width: '100%' as unknown as number,
+    maxWidth: 480,
+    marginLeft: 'auto' as unknown as number,
+    marginRight: 'auto' as unknown as number,
+  } as const) : {},
+  introSafe: { flex: 1, backgroundColor: royalTheme.colors.background },
+  safe: { flex: 1, backgroundColor: royalTheme.colors.background },
 });

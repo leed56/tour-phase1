@@ -46,9 +46,27 @@ export function MobilePressableScale({ children, style, onPress, ...props }: Pre
 
   return (
     <Animated.View style={[style, { transform: [{ scale }] }]}>
-      <Pressable {...props} onPress={onPress} onPressIn={pressIn} onPressOut={pressOut}>
+      <Pressable {...props} style={{ flex: 1 }} onPress={onPress} onPressIn={pressIn} onPressOut={pressOut}>
         {children}
       </Pressable>
+    </Animated.View>
+  );
+}
+
+export function MobileHeroEntrance({ children, style }: FadeInProps) {
+  const opacity = useRef(new Animated.Value(0)).current;
+  const scale = useRef(new Animated.Value(0.96)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(opacity, { toValue: 1, duration: 360, useNativeDriver: true }),
+      Animated.spring(scale, { toValue: 1, useNativeDriver: true, damping: 20, stiffness: 210 }),
+    ]).start();
+  }, [opacity, scale]);
+
+  return (
+    <Animated.View style={[style, { flex: 1, opacity, transform: [{ scale }] }]}>
+      {children}
     </Animated.View>
   );
 }

@@ -1,3 +1,5 @@
+import { applyCors, isRateLimited } from './_lib/security';
+
 type BookingInquiry = {
   customerName?: string;
   phone?: string;
@@ -21,9 +23,7 @@ function cleanNumber(value: unknown, fallback = 1) {
 }
 
 export default async function handler(req: any, res: any) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  applyCors(req, res);
 
   if (req.method === 'OPTIONS') {
     res.status(200).end();
@@ -32,6 +32,11 @@ export default async function handler(req: any, res: any) {
 
   if (req.method !== 'POST') {
     res.status(405).json({ ok: false, error: 'Use POST' });
+    return;
+  }
+
+  if (isRateLimited(req)) {
+    res.status(429).json({ ok: false, error: 'Too many requests, please try again shortly.' });
     return;
   }
 

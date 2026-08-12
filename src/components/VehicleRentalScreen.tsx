@@ -4,15 +4,20 @@ import { vehicleRentals } from '../data/travelBusinessData';
 import { getPublicVehicleListings } from '../services/publicContentRepository';
 import { PublicVehicleRental } from '../services/publicContent';
 import { subscribePublishedInventory } from '../services/firestoreSync';
+import {
+  buildWhatsAppUrl,
+  defaultBookingSettings,
+  getBookingSettings,
+  type BookingSettings,
+} from '../services/bookingSettingsService';
 
 interface Props {
   onBack: () => void;
 }
 
-const whatsappNumber = '94770000000';
-
 export default function VehicleRentalScreen({ onBack }: Props) {
   const [vehicles, setVehicles] = useState<PublicVehicleRental[]>(vehicleRentals as PublicVehicleRental[]);
+  const [bookingSettings, setBookingSettings] = useState<BookingSettings>(defaultBookingSettings);
   const [syncStatus, setSyncStatus] = useState('Loading vehicles...');
 
   useEffect(() => {
@@ -47,6 +52,14 @@ export default function VehicleRentalScreen({ onBack }: Props) {
       },
     );
 
+    getBookingSettings()
+      .then((settings) => {
+        if (mounted) setBookingSettings(settings);
+      })
+      .catch((error) => {
+        console.warn('Using fallback booking settings', error);
+      });
+
     return () => {
       mounted = false;
       unsubscribe();
@@ -54,8 +67,8 @@ export default function VehicleRentalScreen({ onBack }: Props) {
   }, []);
 
   const openWhatsApp = (vehicleName: string) => {
-    const text = encodeURIComponent(`Hello, I want to book vehicle rental: ${vehicleName}`);
-    window.open(`https://wa.me/${whatsappNumber}?text=${text}`, '_blank');
+    const text = `Hello, I want to book vehicle rental: ${vehicleName}`;
+    window.open(buildWhatsAppUrl(bookingSettings.whatsappNumber, text), '_blank');
   };
 
   return (
@@ -112,13 +125,19 @@ export default function VehicleRentalScreen({ onBack }: Props) {
                 ))}
               </div>
 
-              <button
-                onClick={() => openWhatsApp(vehicle.name)}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-green-500 py-4 font-bold text-black shadow-xl shadow-green-500/10"
-              >
-                <MessageCircle size={18} />
-                Book via WhatsApp
-              </button>
+              {bookingSettings.whatsappEnabled ? (
+                <button
+                  onClick={() => openWhatsApp(vehicle.name)}
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-green-500 py-4 font-bold text-black shadow-xl shadow-green-500/10"
+                >
+                  <MessageCircle size={18} />
+                  Book via WhatsApp
+                </button>
+              ) : (
+                <p className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/55">
+                  WhatsApp booking is currently paused. Send a quote request and the concierge team will reply by email or phone.
+                </p>
+              )}
             </div>
           </div>
         ))}

@@ -14,9 +14,11 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { MobileLanguage, MobileTranslationKey, mobileLanguages } from './mobileI18n';
+import { MobileLanguage, MobileTranslationKey, getAppSupportedLanguages } from './mobileI18n';
 import { getMobileLoginContent, getMobileOnboardingSlides, getMobileSafetyContent } from './mobileOnboardingContent';
 import { continueAsPreview, hasMobileFirebaseConfig, mobileSignIn, mobileSignUp } from './mobileFirebaseAuth';
+import { royalFonts } from './theme/royalFonts';
+import { royalTheme } from './theme/royalTheme';
 
 const heroSigiriya = require('../assets/home/hero-sigiriya.png');
 const mirissa = require('../assets/home/mirissa.png');
@@ -37,7 +39,6 @@ export function SplashScreen() {
     <ImageBackground source={heroSigiriya} style={styles.full} imageStyle={styles.coverImage}>
       <LinearGradient colors={['rgba(0,28,26,0.25)', 'rgba(0,18,16,0.62)', '#00110f']} style={StyleSheet.absoluteFill} />
       <SparkField />
-      <StatusBarMock />
       <View style={styles.splashCenter}>
         <View style={styles.royalSeal}>
           <MaterialCommunityIcons name="crown-outline" size={52} color="#ffd36f" />
@@ -62,7 +63,6 @@ export function LanguageSelectScreen({ selected, onChoose, t }: { selected: Mobi
   const rtl = selected === 'ar';
   return (
     <PremiumBackground>
-      <StatusBarMock />
       <View style={styles.languageHero}>
         <View style={[styles.languageIcon, rtl && styles.alignEnd]}>
           <Ionicons name="language-outline" size={34} color="#20efe3" />
@@ -73,7 +73,7 @@ export function LanguageSelectScreen({ selected, onChoose, t }: { selected: Mobi
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.languageList}>
-        {mobileLanguages.map((language) => {
+        {getAppSupportedLanguages().map((language) => {
           const active = language.code === selected;
           return (
             <Pressable key={language.code} onPress={() => onChoose(language.code)} style={[styles.languageCard, active && styles.languageCardActive, rtl && styles.rowReverse]}>
@@ -98,7 +98,6 @@ export function SafetyAwarenessScreen({ language = 'en', onNext }: { language?: 
 
   return (
     <PremiumBackground>
-      <StatusBarMock />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.safetyWrap}>
         <View style={[styles.safetyBadge, rtl && styles.alignEnd]}>
           <MaterialCommunityIcons name="shield-check" size={34} color="#ffd36f" />
@@ -153,7 +152,6 @@ export function OnboardingScreen({ index, language = 'en', onNext, onSkip, t }: 
       <ImageBackground source={mirissa} style={styles.full} imageStyle={styles.coverImage}>
         <LinearGradient colors={['rgba(0,10,12,0.05)', 'rgba(0,27,25,0.35)', '#00110f']} style={StyleSheet.absoluteFill} />
         <SparkField />
-        <StatusBarMock />
         <SkipButton onPress={onSkip} label={t('onboarding.skip')} rtl={rtl} />
         <View style={styles.onboardingBottom}>
           <View style={styles.crownMedallion}>
@@ -170,15 +168,18 @@ export function OnboardingScreen({ index, language = 'en', onNext, onSkip, t }: 
   if (slideIndex === 1) {
     return (
       <PremiumBackground>
-        <StatusBarMock />
         <SkipButton onPress={onSkip} label={t('onboarding.skip')} rtl={rtl} />
         <View style={[styles.discoverStage, compact && styles.discoverStageCompact]}>
           <ImageBackground source={sigiriya} resizeMode="cover" style={[styles.discoverHero, compact && styles.discoverHeroCompact]} imageStyle={styles.discoverHeroImage}>
             <LinearGradient colors={['rgba(0,0,0,0.02)', 'rgba(0,18,15,0.35)']} style={StyleSheet.absoluteFill} />
           </ImageBackground>
           <View style={styles.collageRow}>
-            <Image source={yala} style={[styles.collageHalf, compact && styles.collageHalfCompact]} />
-            <Image source={ella} style={[styles.collageHalf, compact && styles.collageHalfCompact]} />
+            <View style={[styles.collageHalf, compact && styles.collageHalfCompact]}>
+              <Image source={yala} style={styles.collageHalfImage} resizeMode="cover" />
+            </View>
+            <View style={[styles.collageHalf, compact && styles.collageHalfCompact]}>
+              <Image source={ella} style={styles.collageHalfImage} resizeMode="cover" />
+            </View>
           </View>
           <Image source={dambulla} style={[styles.collageWide, compact && styles.collageWideCompact]} />
           <View style={[styles.discoverPanel, compact && styles.discoverPanelCompact]}>
@@ -197,7 +198,6 @@ export function OnboardingScreen({ index, language = 'en', onNext, onSkip, t }: 
   if (slideIndex === 2) {
     return (
       <PremiumBackground>
-        <StatusBarMock />
         <SkipButton onPress={onSkip} label={t('onboarding.skip')} rtl={rtl} />
         <View style={styles.experienceHeader}>
           <Text style={[styles.experienceTitle, rtl && styles.textRight]}>{slide.title}</Text>
@@ -220,9 +220,8 @@ export function OnboardingScreen({ index, language = 'en', onNext, onSkip, t }: 
   }
 
   return (
-    <ImageBackground source={sriLankaMap} style={styles.full} imageStyle={styles.coverImage}>
+    <ImageBackground source={sriLankaMap} style={styles.full} imageStyle={styles.mapContainImage}>
       <LinearGradient colors={['transparent', 'rgba(0,18,16,0.6)', '#00110f']} style={StyleSheet.absoluteFill} />
-      <StatusBarMock />
       <SkipButton onPress={onSkip} label={t('onboarding.skip')} rtl={rtl} />
       <View style={styles.onboardingBottom}>
         <Text style={[styles.aiTitle, rtl && styles.textRight]}>{slide.title}</Text>
@@ -230,7 +229,7 @@ export function OnboardingScreen({ index, language = 'en', onNext, onSkip, t }: 
           {slide.text.split('with AI recommendations.').map((part, i, arr) => 
             <Fragment key={i}>
               {part}
-              {i < arr.length - 1 && <Text style={{ color: '#f6b544', fontWeight: '800' }}>with AI recommendations.</Text>}
+              {i < arr.length - 1 && <Text style={{ color: '#f6b544', fontFamily: royalFonts.uiExtraBold }}>with AI recommendations.</Text>}
             </Fragment>
           )}
         </Text>
@@ -278,7 +277,6 @@ export function LoginPreviewScreen({ language = 'en', onContinue }: { language?:
 
   return (
     <PremiumBackground>
-      <StatusBarMock />
       <View style={styles.loginWrap}>
         <View style={styles.crownMedallion}>
           <MaterialCommunityIcons name="lock-outline" size={34} color="#ffd36f" />
@@ -310,19 +308,6 @@ function PremiumBackground({ children }: { children: ReactNode }) {
       <SparkField />
       {children}
     </LinearGradient>
-  );
-}
-
-function StatusBarMock() {
-  return (
-    <View style={styles.statusBar}>
-      <Text style={styles.statusTextTop}>9:41</Text>
-      <View style={styles.statusIcons}>
-        <Ionicons name="cellular" size={15} color="#fff" />
-        <Ionicons name="wifi" size={15} color="#fff" />
-        <Ionicons name="battery-full" size={18} color="#fff" />
-      </View>
-    </View>
   );
 }
 
@@ -454,10 +439,8 @@ function SparkField() {
 
 const styles = StyleSheet.create({
   full: { flex: 1, backgroundColor: '#00110f' },
-  coverImage: { resizeMode: 'cover' },
-  statusBar: { position: 'absolute', left: 24, right: 24, top: 16, zIndex: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  statusTextTop: { color: '#fff', fontSize: 13, fontWeight: '800' },
-  statusIcons: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  coverImage: { width: '100%', height: '100%', resizeMode: 'cover' },
+  mapContainImage: { width: '100%', height: '100%', resizeMode: 'contain' },
   tealAuraOne: { position: 'absolute', width: 260, height: 260, borderRadius: 130, backgroundColor: 'rgba(0,224,210,0.12)', right: -90, top: 20 },
   tealAuraTwo: { position: 'absolute', width: 260, height: 260, borderRadius: 130, backgroundColor: 'rgba(255,196,82,0.10)', left: -120, bottom: 80 },
   spark: { position: 'absolute', width: 4, height: 4, borderRadius: 2, backgroundColor: '#ffd36f', opacity: 0.8 },
@@ -465,57 +448,57 @@ const styles = StyleSheet.create({
 
   splashCenter: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
   royalSeal: { width: 142, height: 142, borderRadius: 71, borderWidth: 2, borderColor: '#ffd36f', backgroundColor: 'rgba(0,35,31,0.72)', alignItems: 'center', justifyContent: 'center', shadowColor: '#ffd36f', shadowOpacity: 0.8, shadowRadius: 18, elevation: 10 },
-  sealLetters: { color: '#ffd36f', fontFamily: 'serif', fontSize: 28, fontWeight: '900', letterSpacing: 2, marginTop: -8 },
-  splashBrand: { color: '#fff', fontFamily: 'serif', fontSize: 42, lineHeight: 47, fontWeight: '900', letterSpacing: 2.8, marginTop: 32 },
-  splashBrandSub: { color: '#fff', fontFamily: 'serif', fontSize: 25, lineHeight: 29, fontWeight: '800', letterSpacing: 1.5 },
-  splashTagline: { color: '#fff', fontSize: 13, fontWeight: '700', marginTop: 10 },
+  sealLetters: { color: royalTheme.colors.goldSoft, fontFamily: royalFonts.display, fontSize: 28, letterSpacing: 2, marginTop: -8 },
+  splashBrand: { color: royalTheme.colors.text, fontFamily: royalFonts.display, fontSize: 42, lineHeight: 47, letterSpacing: 2.8, marginTop: 32 },
+  splashBrandSub: { color: royalTheme.colors.text, fontFamily: royalFonts.display, fontSize: 25, lineHeight: 29, letterSpacing: 1.5 },
+  splashTagline: { color: '#fff', fontSize: 13, fontFamily: royalFonts.uiBold, marginTop: 10 },
   goldDivider: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 22 },
   goldLine: { width: 58, height: 1, backgroundColor: '#ffd36f' },
   splashFooter: { position: 'absolute', left: 0, right: 0, bottom: 86, alignItems: 'center' },
   loadingTrack: { width: 180, height: 5, borderRadius: 3, borderWidth: 1, borderColor: 'rgba(255,211,111,0.65)', overflow: 'hidden', backgroundColor: 'rgba(0,0,0,0.28)' },
   loadingGlow: { height: '100%', width: '72%' },
-  loadingText: { color: '#fff', marginTop: 14, fontSize: 13, fontWeight: '800' },
+  loadingText: { color: '#fff', marginTop: 14, fontSize: 13, fontFamily: royalFonts.uiExtraBold },
 
-  languageHero: { paddingHorizontal: 24, paddingTop: 78, paddingBottom: 16 },
+  languageHero: { paddingHorizontal: 24, paddingTop: 56, paddingBottom: 16 },
   languageIcon: { width: 66, height: 66, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(32,239,227,0.36)', backgroundColor: 'rgba(32,239,227,0.08)', alignItems: 'center', justifyContent: 'center', marginBottom: 22 },
-  kicker: { color: '#ffd36f', fontSize: 11, fontWeight: '900', letterSpacing: 2.5, textTransform: 'uppercase' },
-  languageTitle: { color: '#fff', fontFamily: 'serif', fontSize: 34, lineHeight: 39, fontWeight: '900', marginTop: 10 },
+  kicker: { color: royalTheme.colors.goldSoft, fontSize: 11, fontFamily: royalFonts.uiBlack, letterSpacing: 2.5, textTransform: 'uppercase' },
+  languageTitle: { color: royalTheme.colors.text, fontFamily: royalFonts.display, fontSize: 34, lineHeight: 39, marginTop: 10 },
   languageSub: { color: 'rgba(255,255,255,0.68)', fontSize: 14, lineHeight: 22, marginTop: 12 },
   languageList: { gap: 10, paddingHorizontal: 24, paddingBottom: 30 },
   languageCard: { minHeight: 64, borderRadius: 19, borderWidth: 1, borderColor: 'rgba(255,211,111,0.16)', backgroundColor: 'rgba(255,255,255,0.055)', paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   languageCardActive: { borderColor: 'rgba(255,211,111,0.72)', backgroundColor: 'rgba(255,211,111,0.13)' },
   languageCopy: { flex: 1 },
-  languageNative: { color: '#fff', fontSize: 17, fontWeight: '900' },
+  languageNative: { color: '#fff', fontSize: 17, fontFamily: royalFonts.uiBlack },
   languageEnglish: { color: 'rgba(255,255,255,0.48)', fontSize: 11, textTransform: 'uppercase', letterSpacing: 1.4, marginTop: 3 },
   languageBadge: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
   languageBadgeActive: { backgroundColor: '#ffd36f' },
-  languageBadgeText: { color: 'rgba(255,255,255,0.58)', fontSize: 10, fontWeight: '900' },
+  languageBadgeText: { color: 'rgba(255,255,255,0.58)', fontSize: 10, fontFamily: royalFonts.uiBlack },
 
-  safetyWrap: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 82, paddingBottom: 42 },
+  safetyWrap: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 56, paddingBottom: 42 },
   safetyBadge: { width: 62, height: 62, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(255,211,111,0.55)', backgroundColor: 'rgba(255,211,111,0.10)', alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
-  safetyTitle: { color: '#fff', fontFamily: 'serif', fontSize: 29, lineHeight: 34, fontWeight: '900', marginTop: 10 },
+  safetyTitle: { color: royalTheme.colors.text, fontFamily: royalFonts.display, fontSize: 29, lineHeight: 34, marginTop: 10 },
   safetyText: { color: 'rgba(255,255,255,0.70)', fontSize: 14, lineHeight: 22, marginTop: 12 },
   safetyGrid: { gap: 9, marginTop: 18 },
   safetyCard: { minHeight: 74, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(32,239,227,0.18)', backgroundColor: 'rgba(255,255,255,0.06)', padding: 11, flexDirection: 'row', alignItems: 'center', gap: 12 },
   safetyIcon: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: 'rgba(32,239,227,0.38)', backgroundColor: 'rgba(32,239,227,0.10)', alignItems: 'center', justifyContent: 'center' },
   safetyCopy: { flex: 1 },
-  safetyCardTitle: { color: '#fff', fontSize: 14, fontWeight: '900' },
+  safetyCardTitle: { color: '#fff', fontSize: 14, fontFamily: royalFonts.uiBlack },
   safetyCardText: { color: 'rgba(255,255,255,0.64)', fontSize: 11, lineHeight: 16, marginTop: 4 },
   crowdPanel: { marginTop: 14, minHeight: 86, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(255,211,111,0.35)', backgroundColor: 'rgba(255,211,111,0.10)', padding: 13, flexDirection: 'row', alignItems: 'center', gap: 12 },
   crowdIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#ffd36f', alignItems: 'center', justifyContent: 'center' },
-  crowdTitle: { color: '#fff', fontSize: 14, fontWeight: '900' },
+  crowdTitle: { color: '#fff', fontSize: 14, fontFamily: royalFonts.uiBlack },
   crowdText: { color: 'rgba(255,255,255,0.68)', fontSize: 11, lineHeight: 16, marginTop: 4 },
   safetyButton: { marginTop: 18, minHeight: 54, borderRadius: 20, backgroundColor: '#ffd36f', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10 },
 
-  skipButton: { position: 'absolute', top: 46, zIndex: 30, padding: 10 },
+  skipButton: { position: 'absolute', top: 18, zIndex: 30, padding: 10 },
   skipButtonRight: { right: 22 },
   skipButtonLeft: { left: 22 },
-  skipText: { color: '#fff', fontSize: 14, fontWeight: '900' },
+  skipText: { color: '#fff', fontSize: 14, fontFamily: royalFonts.uiBlack },
   onboardingBottom: { position: 'absolute', left: 26, right: 26, bottom: 28, alignItems: 'center' },
   crownMedallion: { width: 70, height: 70, borderRadius: 35, borderWidth: 1.4, borderColor: '#ffd36f', backgroundColor: 'rgba(0,43,38,0.82)', alignItems: 'center', justifyContent: 'center', shadowColor: '#ffd36f', shadowOpacity: 0.8, shadowRadius: 12, elevation: 8 },
   pinMedallion: { position: 'absolute', top: -38, alignSelf: 'center', width: 76, height: 76, borderRadius: 38, borderWidth: 1.5, borderColor: '#ffd36f', backgroundColor: 'rgba(0,43,38,0.92)', alignItems: 'center', justifyContent: 'center', zIndex: 3 },
-  onboardingTitle: { color: '#fff', fontFamily: 'serif', fontSize: 28, lineHeight: 34, fontWeight: '900', textAlign: 'center', marginTop: 18 },
-  onboardingText: { color: '#fff', fontSize: 14, lineHeight: 22, textAlign: 'center', marginTop: 12 },
+  onboardingTitle: { color: royalTheme.colors.text, fontFamily: royalFonts.display, fontSize: 19, lineHeight: 24, textAlign: 'center', marginTop: 8 },
+  onboardingText: { color: '#fff', fontSize: 13, lineHeight: 20, textAlign: 'center', marginTop: 10 },
   controls: { width: '100%', minHeight: 74, marginTop: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   controlsFloating: { position: 'absolute', left: 32, right: 32, bottom: 28, width: 'auto' },
   dots: { flexDirection: 'row', gap: 9, alignItems: 'center' },
@@ -523,30 +506,36 @@ const styles = StyleSheet.create({
   dotActive: { backgroundColor: '#ffd36f', shadowColor: '#ffd36f', shadowOpacity: 0.9, shadowRadius: 8, elevation: 5 },
   nextButton: { width: 58, height: 58, borderRadius: 29, backgroundColor: '#ffbd2d', alignItems: 'center', justifyContent: 'center', shadowColor: '#ffbd2d', shadowOpacity: 0.9, shadowRadius: 16, elevation: 10 },
 
-  discoverStage: { flex: 1, paddingHorizontal: 22, paddingTop: 72, paddingBottom: 118 },
+  discoverStage: { flex: 1, paddingHorizontal: 22, paddingTop: 56, paddingBottom: 118 },
   discoverStageCompact: { paddingTop: 62, paddingBottom: 96 },
   discoverHero: { height: 205, borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,211,111,0.34)' },
   discoverHeroCompact: { height: 154 },
-  discoverHeroImage: { borderRadius: 24, resizeMode: 'cover' },
+  discoverHeroImage: { width: '100%', height: '100%', borderRadius: 24, resizeMode: 'cover' },
   collageRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
-  collageHalf: { flex: 1, height: 126, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,211,111,0.28)' },
-  collageHalfCompact: { height: 86 },
-  collageWide: { height: 114, borderRadius: 20, marginTop: 12, borderWidth: 1, borderColor: 'rgba(255,211,111,0.28)' },
+  // `<Image flex:1>` directly inside this row doesn't reliably grow on web
+  // (react-native-web renders Image as a plain <img>, which resolved to
+  // flex-grow:0/flex-basis:auto in testing instead of respecting flex:1) —
+  // the two collage photos ended up wildly uneven widths (105px vs 317px)
+  // regardless of viewport. Wrapping in a View that owns flex:1 sidesteps it.
+  collageHalf: { flex: 1, height: 150, borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,211,111,0.28)' },
+  collageHalfImage: { width: '100%', height: '100%' },
+  collageHalfCompact: { height: 96 },
+  collageWide: { height: 130, borderRadius: 20, marginTop: 12, borderWidth: 1, borderColor: 'rgba(255,211,111,0.28)' },
   collageWideCompact: { height: 78 },
-  discoverPanel: { minHeight: 178, marginTop: 12, borderTopLeftRadius: 40, borderTopRightRadius: 40, borderBottomLeftRadius: 24, borderBottomRightRadius: 24, backgroundColor: 'rgba(0,35,31,0.94)', borderWidth: 1, borderColor: 'rgba(32,239,227,0.17)', paddingHorizontal: 22, paddingTop: 42, alignItems: 'center' },
-  discoverPanelCompact: { minHeight: 136, paddingTop: 30 },
+  discoverPanel: { minHeight: 200, marginTop: 12, marginBottom: 90, borderTopLeftRadius: 40, borderTopRightRadius: 40, borderBottomLeftRadius: 24, borderBottomRightRadius: 24, backgroundColor: 'rgba(0,35,31,0.94)', borderWidth: 1, borderColor: 'rgba(32,239,227,0.17)', paddingHorizontal: 22, paddingTop: 42, paddingBottom: 28, alignItems: 'center' },
+  discoverPanelCompact: { minHeight: 156, paddingTop: 30, paddingBottom: 20 },
 
-  experienceHeader: { paddingTop: 96, paddingHorizontal: 34 },
-  experienceTitle: { color: '#fff', fontFamily: 'serif', fontSize: 31, lineHeight: 35, fontWeight: '900' },
+  experienceHeader: { paddingTop: 72, paddingHorizontal: 34 },
+  experienceTitle: { color: royalTheme.colors.text, fontFamily: royalFonts.display, fontSize: 31, lineHeight: 35 },
   titleLine: { width: 116, height: 1, backgroundColor: '#ffd36f', marginTop: 14 },
-  experienceList: { paddingHorizontal: 22, marginTop: 28, gap: 14 },
-  experienceListCompact: { marginTop: 18, gap: 10 },
-  experienceCard: { height: 130, borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(32,239,227,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', flexDirection: 'row', alignItems: 'center', padding: 12 },
-  experienceIcon: { width: 54, height: 54, borderRadius: 27, borderWidth: 1, borderColor: 'rgba(255,211,111,0.6)', backgroundColor: 'rgba(0,44,38,0.82)', alignItems: 'center', justifyContent: 'center', zIndex: 2 },
-  experienceCopy: { flex: 1, paddingLeft: 12, zIndex: 2 },
-  experienceCardTitle: { color: '#fff', fontSize: 15, fontWeight: '900' },
-  experienceCardText: { color: '#9ff8ee', fontSize: 11, lineHeight: 16, marginTop: 5 },
-  experienceImage: { width: 128, height: 104, borderRadius: 17 },
+  experienceList: { paddingHorizontal: 22, marginTop: 28, gap: 14, marginBottom: 100 },
+  experienceListCompact: { marginTop: 18, gap: 10, marginBottom: 80 },
+  experienceCard: { minHeight: 160, borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(32,239,227,0.18)', backgroundColor: 'rgba(255,255,255,0.055)', flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 16, paddingHorizontal: 12, gap: 8 },
+  experienceIcon: { width: 54, height: 54, borderRadius: 27, borderWidth: 1, borderColor: 'rgba(255,211,111,0.6)', backgroundColor: 'rgba(0,44,38,0.82)', alignItems: 'center', justifyContent: 'center', zIndex: 2, flexShrink: 0, marginTop: 2 },
+  experienceCopy: { flex: 1, minWidth: 0, zIndex: 2 },
+  experienceCardTitle: { color: '#fff', fontSize: 14, fontFamily: royalFonts.uiBlack, lineHeight: 19, flexWrap: 'wrap' },
+  experienceCardText: { color: '#9ff8ee', fontSize: 10, lineHeight: 15, marginTop: 3, flexWrap: 'wrap' },
+  experienceImage: { width: 80, height: 65, borderRadius: 14, flexShrink: 0 },
 
   mapStage: { flex: 1, paddingHorizontal: 24, paddingTop: 66, paddingBottom: 112, justifyContent: 'flex-end' },
   mapStageCompact: { paddingTop: 56, paddingBottom: 100 },
@@ -572,25 +561,25 @@ const styles = StyleSheet.create({
   aiTraceRight: { right: 8, width: 1, height: 34 },
   aiTraceBottom: { bottom: 8, width: 34, height: 1 },
   aiTraceLeft: { left: 8, width: 1, height: 34 },
-  aiBadgeText: { color: '#ffd36f', fontSize: 25, fontWeight: '900' },
-  aiTitle: { color: '#fefefe', fontFamily: 'serif', fontSize: 26, lineHeight: 32, fontWeight: '900', textAlign: 'center', marginTop: 15 },
+  aiBadgeText: { color: '#ffd36f', fontSize: 25, fontFamily: royalFonts.uiBlack },
+  aiTitle: { color: royalTheme.colors.text, fontFamily: royalFonts.display, fontSize: 26, lineHeight: 32, textAlign: 'center', marginTop: 15 },
   aiText: { color: 'rgba(255,255,255,0.7)', fontSize: 14, lineHeight: 22, textAlign: 'center', marginTop: 10, marginBottom: 25 },
   aiFeatures: { flexDirection: 'row', gap: 12, width: '100%', paddingHorizontal: 20 },
   featureChip: { flex: 1, minHeight: 92, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, borderWidth: 1, borderColor: 'rgba(32,239,227,0.1)' },
-  featureLabel: { color: '#fff', fontSize: 11, fontWeight: '700', textAlign: 'center', lineHeight: 15 },
+  featureLabel: { color: '#fff', fontSize: 11, fontFamily: royalFonts.uiBold, textAlign: 'center', lineHeight: 15 },
   featureChipDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: '#f6b544', position: 'absolute', bottom: 10 },
 
   loginWrap: { flex: 1, paddingHorizontal: 26, justifyContent: 'center' },
   loginCard: { marginTop: 26, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(255,211,111,0.20)', backgroundColor: 'rgba(255,255,255,0.06)', padding: 18, gap: 10 },
-  loginLabel: { color: '#ffd36f', fontSize: 11, textTransform: 'uppercase', letterSpacing: 2, fontWeight: '900' },
+  loginLabel: { color: '#ffd36f', fontSize: 11, textTransform: 'uppercase', letterSpacing: 2, fontFamily: royalFonts.uiBlack },
   loginInput: { minHeight: 50, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', backgroundColor: 'rgba(0,0,0,0.24)', color: '#fff', paddingHorizontal: 14 },
   statusText: { color: 'rgba(255,255,255,0.60)', fontSize: 12, lineHeight: 18 },
   goldButton: { marginTop: 24, borderRadius: 20, backgroundColor: '#ffd36f', paddingVertical: 16, alignItems: 'center' },
-  goldText: { color: '#071512', fontWeight: '900', fontSize: 15 },
+  goldText: { color: '#071512', fontFamily: royalFonts.uiBlack, fontSize: 15 },
   outlineButton: { marginTop: 12, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,211,111,0.38)', paddingVertical: 15, alignItems: 'center' },
-  outlineText: { color: '#ffd36f', fontWeight: '900' },
+  outlineText: { color: '#ffd36f', fontFamily: royalFonts.uiBlack },
   previewButton: { paddingVertical: 16, alignItems: 'center' },
-  previewText: { color: 'rgba(255,255,255,0.62)', fontWeight: '800' },
+  previewText: { color: 'rgba(255,255,255,0.62)', fontFamily: royalFonts.uiExtraBold },
   disabled: { opacity: 0.65 },
 
   rowReverse: { flexDirection: 'row-reverse' },

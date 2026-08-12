@@ -1,4 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
+import { applyCors, isRateLimited } from './_lib/security';
 
 type ChatMessage = {
   role: 'user' | 'assistant';
@@ -71,9 +72,7 @@ function isQuotaOrModelError(error: unknown) {
 }
 
 export default async function handler(req: any, res: any) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  applyCors(req, res);
 
   if (req.method === 'OPTIONS') {
     res.status(200).end();
@@ -82,6 +81,11 @@ export default async function handler(req: any, res: any) {
 
   if (req.method !== 'POST') {
     res.status(405).json({ ok: false, error: 'Use POST' });
+    return;
+  }
+
+  if (isRateLimited(req)) {
+    res.status(429).json({ ok: false, error: 'Too many requests, please try again shortly.' });
     return;
   }
 

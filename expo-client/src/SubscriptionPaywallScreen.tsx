@@ -1,24 +1,55 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useEffect, useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import type { MobileLanguage } from './mobileI18n';
+import { createPaywallTranslator, paywallFeatures } from './paywallI18n';
+import { royalHaptics } from './royalHaptics';
+import { royalFonts } from './theme/royalFonts';
+import { royalTheme } from './theme/royalTheme';
 
 interface Props {
+  language: MobileLanguage;
   onSubscribe: () => void;
   onSkip: () => void;
   onRestore: () => void;
 }
 
-const premiumFeatures = [
-  'Unlimited AI travel concierge',
-  'Smart AI itinerary generation',
-  'Premium hotel AI matching',
-  'Offline saved itineraries',
-  'Priority booking support',
-  'Ad-free experience',
-  'Exclusive travel deals',
-];
+function RoyalPriceShimmer({ label }: { label: string }) {
+  const shimmer = useSharedValue(0.65);
 
-export function SubscriptionPaywallScreen({ onSubscribe, onSkip, onRestore }: Props) {
+  useEffect(() => {
+    shimmer.value = withRepeat(withTiming(1, { duration: 1800 }), -1, true);
+  }, [shimmer]);
+
+  const animatedStyle = useAnimatedStyle(() => ({ opacity: shimmer.value }));
+
+  return (
+    <Animated.View style={[styles.priceContainer, animatedStyle]}>
+      <LinearGradient
+        colors={['#f4b744', '#ffd275', '#f4b744']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={styles.priceBadge}
+      >
+        <Text style={styles.priceText}>{label}</Text>
+      </LinearGradient>
+    </Animated.View>
+  );
+}
+
+export function SubscriptionPaywallScreen({ language, onSubscribe, onSkip, onRestore }: Props) {
+  const tPaywall = useMemo(() => createPaywallTranslator(language), [language]);
+  const features = useMemo(() => paywallFeatures(tPaywall), [tPaywall]);
+  const isRTL = language === 'ar';
+  const textAlign = isRTL ? 'right' : 'center';
+
+  const handleSubscribe = () => {
+    royalHaptics.success();
+    onSubscribe();
+  };
+
   return (
     <View style={styles.container}>
       <LinearGradient
@@ -27,8 +58,7 @@ export function SubscriptionPaywallScreen({ onSubscribe, onSkip, onRestore }: Pr
       />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.topSpacer} />
-        
-        {/* Crown & Radial Glow */}
+
         <View style={styles.iconContainer}>
           <View style={styles.iconGlow} />
           <View style={styles.iconCircle}>
@@ -36,58 +66,43 @@ export function SubscriptionPaywallScreen({ onSubscribe, onSkip, onRestore }: Pr
           </View>
         </View>
 
-        {/* Headline */}
-        <Text style={styles.headline}>Unlock Ceylon Royal</Text>
-        <Text style={styles.subHeadline}>Experience Sri Lanka with premium travel privileges</Text>
+        <Text style={[styles.headline, { textAlign }]}>{tPaywall('paywall.headline')}</Text>
+        <Text style={[styles.subHeadline, { textAlign }]}>{tPaywall('paywall.subHeadline')}</Text>
 
-        {/* Price Tag with Gold Shimmer */}
-        <View style={styles.priceContainer}>
-          <LinearGradient
-            colors={['#f4b744', '#ffd275', '#f4b744']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.priceBadge}
-          >
-            <Text style={styles.priceText}>USD 1.99 / 30 Days</Text>
-          </LinearGradient>
-        </View>
+        <RoyalPriceShimmer label={tPaywall('paywall.price')} />
 
-        {/* Premium Features List */}
         <View style={styles.featuresList}>
-          {premiumFeatures.map((feature, index) => (
-            <View key={index} style={styles.featureRow}>
+          {features.map((feature, index) => (
+            <View key={index} style={[styles.featureRow, isRTL && styles.featureRowRtl]}>
               <View style={styles.checkCircle}>
                 <Ionicons name="checkmark" size={14} color="#00120f" />
               </View>
-              <Text style={styles.featureText}>{feature}</Text>
+              <Text style={[styles.featureText, { textAlign: isRTL ? 'right' : 'left' }]}>{feature}</Text>
             </View>
           ))}
         </View>
 
-        {/* Reassurance text */}
-        <Text style={styles.reassuranceText}>One-time payment · No auto-renewal</Text>
+        <Text style={[styles.reassuranceText, { textAlign }]}>{tPaywall('paywall.reassurance')}</Text>
 
-        {/* Buttons */}
         <View style={styles.buttonContainer}>
-          <Pressable onPress={onSubscribe} style={styles.subscribeBtnWrap}>
+          <Pressable onPress={handleSubscribe} style={styles.subscribeBtnWrap}>
             <LinearGradient
               colors={['#f4b744', '#ffd275']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.subscribeButton}
             >
-              <Text style={styles.subscribeText}>Start Royal Experience</Text>
+              <Text style={styles.subscribeText}>{tPaywall('paywall.subscribe')}</Text>
             </LinearGradient>
           </Pressable>
 
           <Pressable onPress={onSkip} style={styles.skipButton}>
-            <Text style={styles.skipText}>Continue with Free plan</Text>
+            <Text style={styles.skipText}>{tPaywall('paywall.skip')}</Text>
           </Pressable>
         </View>
 
-        {/* Restore purchases link */}
         <Pressable onPress={onRestore} style={styles.restoreLink}>
-          <Text style={styles.restoreText}>Restore purchases</Text>
+          <Text style={styles.restoreText}>{tPaywall('paywall.restore')}</Text>
         </Pressable>
 
         <View style={styles.bottomSpacer} />
@@ -117,11 +132,10 @@ const styles = StyleSheet.create({
   },
   iconGlow: {
     position: 'absolute',
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: 'rgba(244, 183, 68, 0.25)',
-    filter: 'blur(20px)',
+    width: 130,
+    height: 130,
+    borderRadius: 65,
+    backgroundColor: 'rgba(244, 183, 68, 0.2)',
   },
   iconCircle: {
     width: 90,
@@ -140,9 +154,8 @@ const styles = StyleSheet.create({
   },
   headline: {
     fontSize: 32,
-    fontFamily: 'serif',
-    fontWeight: '900',
-    color: '#fff',
+    fontFamily: royalFonts.display,
+    color: royalTheme.colors.text,
     textAlign: 'center',
     marginBottom: 8,
   },
@@ -165,7 +178,7 @@ const styles = StyleSheet.create({
   priceText: {
     color: '#00120f',
     fontSize: 16,
-    fontWeight: '900',
+    fontFamily: royalFonts.uiBlack,
     letterSpacing: 0.5,
   },
   featuresList: {
@@ -183,6 +196,9 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     gap: 12,
   },
+  featureRowRtl: {
+    flexDirection: 'row-reverse',
+  },
   checkCircle: {
     width: 22,
     height: 22,
@@ -194,7 +210,8 @@ const styles = StyleSheet.create({
   featureText: {
     color: 'rgba(255, 255, 255, 0.85)',
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: royalFonts.uiBold,
+    flex: 1,
   },
   reassuranceText: {
     color: 'rgba(255, 255, 255, 0.45)',
@@ -220,7 +237,7 @@ const styles = StyleSheet.create({
   subscribeText: {
     color: '#00120f',
     fontSize: 16,
-    fontWeight: '900',
+    fontFamily: royalFonts.uiBlack,
   },
   skipButton: {
     width: '100%',
@@ -231,7 +248,7 @@ const styles = StyleSheet.create({
   skipText: {
     color: 'rgba(255, 255, 255, 0.65)',
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: royalFonts.uiBold,
     textDecorationLine: 'underline',
   },
   restoreLink: {
@@ -241,7 +258,7 @@ const styles = StyleSheet.create({
   restoreText: {
     color: 'rgba(255, 255, 255, 0.35)',
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: royalFonts.uiSemiBold,
   },
   bottomSpacer: {
     height: 60,

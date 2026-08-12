@@ -1,3 +1,5 @@
+import { royalFonts } from './royalFonts';
+
 export const royalTheme = {
   colors: {
     background: '#00120f',
@@ -9,13 +11,19 @@ export const royalTheme = {
     gold: '#f4b744',
     goldSoft: '#ffd275',
     goldDark: '#9a6a21',
+    goldOnDark: '#130d05',
+    goldSurface: 'rgba(244,183,68,0.08)',
+    goldSurfaceStrong: 'rgba(244,183,68,0.16)',
     emerald: '#01392f',
     emeraldSoft: '#045848',
+    tealAccent: '#20efe3',
     text: '#ffffff',
     textMuted: 'rgba(255,255,255,0.66)',
     textFaint: 'rgba(255,255,255,0.42)',
     danger: '#ff6b6b',
+    navBackground: 'rgba(0,22,18,0.94)',
   },
+  fonts: royalFonts,
   spacing: {
     xs: 6,
     sm: 10,
@@ -32,6 +40,7 @@ export const royalTheme = {
     pill: 999,
   },
   typography: {
+    display: 42,
     title: 28,
     subtitle: 18,
     body: 14,

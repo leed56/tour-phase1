@@ -7,7 +7,10 @@ service firebase.storage {
     }
 
     function adminEmail() {
-      return signedIn() && request.auth.token.email == 'admin@ceylonroyaltravels.com';
+      return signedIn() && request.auth.token.email in [
+        'admin@ceylonroyaltravels.com',
+        'qa-admin@ceylonroyaltravels.com',
+      ];
     }
 
     function adminUser() {

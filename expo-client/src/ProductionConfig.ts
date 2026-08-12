@@ -1,8 +1,11 @@
+import { APP_SUPPORTED_LANGUAGE_CODES } from './mobileI18n';
+
 export const productionConfig = {
   appName: 'Ceylon Royal Travels',
   firebaseProjectId: 'torism-8b895',
   defaultLocale: 'en',
-  supportedLocales: ['en', 'si', 'ta', 'ar', 'zh', 'de', 'fr'],
+  /** en, ar, fr, zh, de, pl, si, ta, hi, ja, ru, ko */
+  supportedLocales: [...APP_SUPPORTED_LANGUAGE_CODES],
   bookingAffiliate: {
     provider: 'booking.com',
     affiliateId: process.env.EXPO_PUBLIC_BOOKING_AFFILIATE_ID || 'replace-with-affiliate-id',

@@ -6,13 +6,19 @@
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "scheme": "ceylonroyaltravels",
-    "platforms": ["ios", "android", "web"],
-    "assetBundlePatterns": ["**/*"],
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "icon": "./assets/icon.png",
     "splash": {
       "image": "./assets/splash.png",
-      "resizeMode": "cover",
-      "backgroundColor": "#00110f"
+      "resizeMode": "contain",
+      "backgroundColor": "#00120f"
     },
     "ios": {
       "supportsTablet": true,
@@ -20,14 +26,35 @@
     },
     "android": {
       "package": "com.ceylonroyaltravels.mobile",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "data": [
+            {
+              "scheme": "ceylonroyaltravels"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#00110f"
+        "backgroundColor": "#00120f"
       }
     },
     "extra": {
       "appType": "tourism-mobile-client",
-      "supportsRTL": true
-    }
+      "supportsRTL": true,
+      "eas": {
+        "projectId": "ede7b73c-f4e5-43e2-a841-520c8a1ce2d2"
+      }
+    },
+    "plugins": [
+      "expo-font"
+    ],
+    "owner": "657886"
   }
 }

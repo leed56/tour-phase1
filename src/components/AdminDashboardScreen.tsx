@@ -13,6 +13,8 @@ import AdminPackageManager from './AdminPackageManager';
 import AdminPOIManager from './AdminPOIManager';
 import AdminVehicleManager from './AdminVehicleManager';
 import AdminInquiryInbox from './AdminInquiryInbox';
+import AdminAffiliateManager from './AdminAffiliateManager';
+import AdminBookingSettings from './AdminBookingSettings';
 
 interface Props {
   onBack: () => void;
@@ -39,7 +41,7 @@ function getInventoryStats() {
     packages: collections.Packages.length,
     pois: collections.POIs.length,
     vehicles: collections.Vehicles.length,
-    affiliates: affiliateLinks.length,
+    affiliates: readAdminData(adminStoreKeys.affiliates, affiliateLinks).length,
     whatsapp: 1,
     cms: getAdminDashboardSummary(collections),
   };
@@ -208,8 +210,8 @@ export default function AdminDashboardScreen({ onBack }: Props) {
         </div>
 
         <div className="mt-6 grid gap-4 lg:grid-cols-2">
-          <AdminAction title="Affiliate link manager" subtitle="Add Booking.com, hotel partner, and travel insurance links." />
-          <AdminAction title="Booking settings" subtitle="Set WhatsApp number, email, deposit rules, and inquiry form text." />
+          <AdminAffiliateManager />
+          <AdminBookingSettings />
         </div>
       </div>
     </div>
@@ -226,16 +228,3 @@ function AdminStat({ icon, label, value, suffix = '' }: { icon: ReactNode; label
   );
 }
 
-function AdminAction({ title, subtitle }: { title: string; subtitle: string }) {
-  return (
-    <button className="luxury-card flex w-full items-center gap-4 rounded-[1.6rem] p-4 text-left hover:border-gold/30">
-      <div className="flex h-11 w-11 items-center justify-center rounded-full bg-gold/15 text-gold">
-        <Settings size={18} />
-      </div>
-      <div>
-        <h3 className="font-semibold text-white">{title}</h3>
-        <p className="mt-1 text-xs leading-5 text-white/50">{subtitle}</p>
-      </div>
-    </button>
-  );
-}

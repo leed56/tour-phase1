@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Calendar, Hotel, MapPin, Sparkles } from 'lucide-react';
-import { affiliateLinks } from '../data/travelBusinessData';
+import type { AffiliateLink } from '../data/travelBusinessData';
 import { generateLuxuryItinerary, ItineraryResult } from '../services/aiItineraryService';
+import { ADMIN_STORE_CHANGED_EVENT, adminStoreKeys } from '../services/adminStore';
+import { getLocalAffiliateLinks } from '../services/affiliateLinksService';
 
 interface Props {
   onBack: () => void;
@@ -15,7 +17,8 @@ const defaultRequest = {
 };
 
 export default function ItineraryScreen({ onBack }: Props) {
-  const bookingLink = affiliateLinks[0];
+  const [affiliateItems, setAffiliateItems] = useState<AffiliateLink[]>(() => getLocalAffiliateLinks());
+  const bookingLink = affiliateItems[0];
   const [itinerary, setItinerary] = useState<ItineraryResult | null>(null);
   const [isGenerating, setIsGenerating] = useState(true);
   const [status, setStatus] = useState('Preparing premium itinerary...');
@@ -37,6 +40,17 @@ export default function ItineraryScreen({ onBack }: Props) {
 
   useEffect(() => {
     void loadItinerary();
+  }, []);
+
+  useEffect(() => {
+    const refreshAffiliateLinks = (event: Event) => {
+      const detail = (event as CustomEvent<{ key?: string }>).detail;
+      if (!detail?.key || detail.key === adminStoreKeys.affiliates) {
+        setAffiliateItems(getLocalAffiliateLinks());
+      }
+    };
+    window.addEventListener(ADMIN_STORE_CHANGED_EVENT, refreshAffiliateLinks);
+    return () => window.removeEventListener(ADMIN_STORE_CHANGED_EVENT, refreshAffiliateLinks);
   }, []);
 
   return (
@@ -111,14 +125,16 @@ export default function ItineraryScreen({ onBack }: Props) {
         ))}
       </div>
 
-      <a
-        href={bookingLink.url}
-        target="_blank"
-        rel="noreferrer"
-        className="gold-shimmer gold-luxury-glow mt-6 block rounded-2xl py-4 text-center font-bold text-black"
-      >
-        {bookingLink.label}
-      </a>
+      {bookingLink && (
+        <a
+          href={bookingLink.url}
+          target="_blank"
+          rel="noreferrer"
+          className="gold-shimmer gold-luxury-glow mt-6 block rounded-2xl py-4 text-center font-bold text-black"
+        >
+          {bookingLink.label}
+        </a>
+      )}
     </div>
   );
 }

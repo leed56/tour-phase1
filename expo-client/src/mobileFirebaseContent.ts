@@ -1,6 +1,6 @@
 import type { MobileCardItem } from './publicMobileAdapters';
 
-const firebaseProjectId = 'torism-8b895';
+const firebaseProjectId = process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID || 'torism-8b895';
 const firestoreBaseUrl = `https://firestore.googleapis.com/v1/projects/${firebaseProjectId}/databases/(default)/documents`;
 
 type FirestoreValue = {
@@ -14,6 +14,10 @@ type FirestoreValue = {
 type FirestoreDocument = {
   name: string;
   fields?: Record<string, FirestoreValue>;
+};
+
+type FirestoreRunQueryRow = {
+  document?: FirestoreDocument;
 };
 
 type MobileInventoryDiagnostics = {
@@ -35,7 +39,12 @@ function getDocId(name: string): string {
 
 function readString(fields: Record<string, FirestoreValue> | undefined, key: string, fallback = ''): string {
   const value = fields?.[key];
-  return value?.stringValue || value?.integerValue || String(value?.doubleValue || '') || fallback;
+  if (!value) return fallback;
+  if (typeof value.stringValue === 'string') return value.stringValue;
+  if (typeof value.integerValue === 'string') return value.integerValue;
+  if (typeof value.doubleValue === 'number') return String(value.doubleValue);
+  if (typeof value.booleanValue === 'boolean') return String(value.booleanValue);
+  return fallback;
 }
 
 function readNumber(fields: Record<string, FirestoreValue> | undefined, key: string, fallback = 0): number {
@@ -59,14 +68,30 @@ function readCoordinate(fields: Record<string, FirestoreValue> | undefined, prim
 
 async function fetchPublishedCollection(collectionName: string): Promise<{ docs: FirestoreDocument[]; error?: string }> {
   try {
-    const url = `${firestoreBaseUrl}/${collectionName}`;
-    const response = await fetch(url);
+    const response = await fetch(`${firestoreBaseUrl}:runQuery`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: collectionName }],
+          where: {
+            fieldFilter: {
+              field: { fieldPath: 'status' },
+              op: 'EQUAL',
+              value: { stringValue: 'published' },
+            },
+          },
+        },
+      }),
+    });
     if (!response.ok) {
       return { docs: [], error: `${collectionName}: HTTP ${response.status}` };
     }
-    const data = await response.json();
-    const documents = Array.isArray(data.documents) ? data.documents as FirestoreDocument[] : [];
-    return { docs: documents.filter((doc) => readString(doc.fields, 'status', 'published') === 'published') };
+    const rows = await response.json() as FirestoreRunQueryRow[];
+    const documents = Array.isArray(rows)
+      ? rows.map((row) => row.document).filter((doc): doc is FirestoreDocument => Boolean(doc))
+      : [];
+    return { docs: documents };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.warn(`Firebase mobile load failed for ${collectionName}`, error);

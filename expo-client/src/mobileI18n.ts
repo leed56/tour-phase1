@@ -33,6 +33,32 @@ export const mobileLanguages: { code: MobileLanguage; englishName: string; nativ
   { code: 'nl', englishName: 'Dutch', nativeName: 'Nederlands', direction: 'ltr' },
 ];
 
+/** Primary app languages — matches product language lineup. */
+export const APP_SUPPORTED_LANGUAGE_CODES: MobileLanguage[] = [
+  'en', // English
+  'ar', // Arabic (RTL)
+  'fr', // French
+  'zh', // Chinese
+  'de', // German
+  'pl', // Polish
+  'si', // Sinhala
+  'ta', // Tamil
+  'hi', // Hindi
+  'ja', // Japanese
+  'ru', // Russian
+  'ko', // Korean
+];
+
+export function getAppSupportedLanguages() {
+  return APP_SUPPORTED_LANGUAGE_CODES.map((code) => mobileLanguages.find((item) => item.code === code)).filter(
+    (item): item is (typeof mobileLanguages)[number] => Boolean(item),
+  );
+}
+
+export function getMobileLanguageMeta(code: MobileLanguage) {
+  return mobileLanguages.find((item) => item.code === code);
+}
+
 const en: Record<MobileTranslationKey, string> = {
   'language.kicker': 'Select Language',
   'language.title': 'Choose your travel language',

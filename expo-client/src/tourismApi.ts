@@ -1,4 +1,4 @@
-const TOURISM_API_BASE_URL = 'https://tour-one-sigma.vercel.app';
+const TOURISM_API_BASE_URL = 'https://us-central1-torism-8b895.cloudfunctions.net';
 
 export type GeneratedItineraryDay = {
   day: number;
@@ -37,7 +37,7 @@ export type ConciergeChatMessage = {
 
 export async function generateTourismItinerary(input: GenerateItineraryInput): Promise<GeneratedItinerary | null> {
   try {
-    const response = await fetch(`${TOURISM_API_BASE_URL}/api/generate-itinerary`, {
+    const response = await fetch(`${TOURISM_API_BASE_URL}/generateItinerary`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
@@ -54,15 +54,19 @@ export async function generateTourismItinerary(input: GenerateItineraryInput): P
 
 export async function sendConciergeChatMessage(input: { language: string; message: string; history: ConciergeChatMessage[] }): Promise<string | null> {
   try {
-    const response = await fetch(`${TOURISM_API_BASE_URL}/api/concierge-chat`, {
+    const response = await fetch(`${TOURISM_API_BASE_URL}/aiConcierge`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
+      body: JSON.stringify({
+        language: input.language,
+        message: input.message,
+        messages: input.history.map((entry) => ({ role: entry.role, content: entry.text })),
+      }),
     });
 
     const data = await response.json();
-    if (!response.ok || !data?.ok || !data?.reply) return null;
-    return String(data.reply);
+    if (!response.ok || !data?.ok || !data?.message) return null;
+    return String(data.message);
   } catch (error) {
     console.warn('Tourism concierge API failed', error);
     return null;
@@ -71,7 +75,7 @@ export async function sendConciergeChatMessage(input: { language: string; messag
 
 export async function createTourismBookingInquiry(input: Record<string, unknown>) {
   try {
-    const response = await fetch(`${TOURISM_API_BASE_URL}/api/create-booking`, {
+    const response = await fetch(`${TOURISM_API_BASE_URL}/createBookingInquiry`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),

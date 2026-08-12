@@ -1,4 +1,5 @@
 import { bookingAffiliateUrl } from './ProductionConfig';
+import { getPoiCoordinate } from './poiCoordinates';
 import { subscriptionPlans } from './SubscriptionPlans';
 
 export type PoiRecord = {
@@ -94,8 +95,7 @@ export const pois: PoiRecord[] = poiSeed.map((item, index) => ({
   area: item[2],
   province: item[3],
   category: item[4] as PoiRecord['category'],
-  lat: 6.8 + index * 0.035,
-  lng: 79.8 + index * 0.041,
+  ...getPoiCoordinate(item[0], index),
   images: [`poi-${item[0]}-1`, `poi-${item[0]}-2`, `poi-${item[0]}-3`],
   tags: [item[4], item[2], 'Sri Lanka'],
   isSecret: ['ritigala', 'meemure', 'pigeon-island', 'belihuloya'].includes(item[0]),

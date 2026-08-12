@@ -28,6 +28,69 @@ type ConciergeRequest = {
   travelStyle?: string;
 };
 
+type BookingInquiryRequest = {
+  customerName?: unknown;
+  phone?: unknown;
+  preferredDate?: unknown;
+  message?: unknown;
+  source?: unknown;
+  itemId?: unknown;
+  itemTitle?: unknown;
+  itemSubtitle?: unknown;
+  userId?: unknown;
+  userEmail?: unknown;
+  authMode?: unknown;
+  createdFrom?: unknown;
+};
+
+function cleanText(value: unknown, fallback = "", maxLength = 500) {
+  return typeof value === "string" ? value.trim().slice(0, maxLength) : fallback;
+}
+
+function cleanNumber(value: unknown, fallback = 1) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+// Always allowed regardless of ALLOWED_ORIGINS env config: localhost dev ports and
+// private-network LAN IPs, so testing the Expo web build on a phone browser over LAN
+// (e.g. http://192.168.1.12:8081) never gets blocked by CORS. Native (non-web) mobile
+// requests don't send an Origin header at all, so they're unaffected either way.
+const DEV_ORIGIN_PATTERNS: Array<string | RegExp> = [
+  "http://localhost:3000",
+  "http://localhost:5173",
+  "http://localhost:8081",
+  "http://localhost:19006",
+  /^http:\/\/192\.168\.\d{1,3}\.\d{1,3}:\d+$/,
+  /^http:\/\/10\.\d{1,3}\.\d{1,3}\.\d{1,3}:\d+$/,
+  /^http:\/\/172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}:\d+$/,
+];
+const EXTRA_ALLOWED_ORIGINS = process.env.ALLOWED_ORIGINS
+  ? process.env.ALLOWED_ORIGINS.split(",").map((o) => o.trim()).filter(Boolean)
+  : [];
+const ALLOWED_ORIGINS: Array<string | RegExp> = [...DEV_ORIGIN_PATTERNS, ...EXTRA_ALLOWED_ORIGINS];
+
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_REQUESTS = 12;
+// Per-instance only: Cloud Functions instances don't share memory, so this is a
+// best-effort throttle, not a hard cap. It still blunts a single abusive client
+// hammering a warm instance.
+const requestLog = new Map<string, number[]>();
+
+function isRateLimited(req: { headers: Record<string, unknown>; ip?: string }): boolean {
+  const forwardedFor = req.headers["x-forwarded-for"];
+  const ip = (Array.isArray(forwardedFor) ? forwardedFor[0] : (forwardedFor as string | undefined))
+    ?.split(",")[0]
+    ?.trim() || req.ip || "unknown";
+
+  const now = Date.now();
+  const timestamps = (requestLog.get(ip) || []).filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
+  timestamps.push(now);
+  requestLog.set(ip, timestamps);
+
+  return timestamps.length > RATE_LIMIT_MAX_REQUESTS;
+}
+
 function getGeminiModel() {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -35,7 +98,7 @@ function getGeminiModel() {
   }
 
   const genAI = new GoogleGenerativeAI(apiKey);
-  return genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+  return genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
 }
 
 function buildItineraryPrompt(request: ItineraryRequest) {
@@ -129,10 +192,15 @@ export const healthCheck = onRequest({ cors: true }, async (_req, res) => {
   });
 });
 
-export const generateItinerary = onRequest({ cors: true, secrets: ["GEMINI_API_KEY"] }, async (req, res) => {
+export const generateItinerary = onRequest({ cors: ALLOWED_ORIGINS, secrets: ["GEMINI_API_KEY"] }, async (req, res) => {
   try {
     if (req.method !== "POST") {
       res.status(405).json({ error: "Use POST" });
+      return;
+    }
+
+    if (isRateLimited(req)) {
+      res.status(429).json({ error: "Too many requests, please try again shortly." });
       return;
     }
 
@@ -165,10 +233,15 @@ export const generateItinerary = onRequest({ cors: true, secrets: ["GEMINI_API_K
   }
 });
 
-export const aiConcierge = onRequest({ cors: true, secrets: ["GEMINI_API_KEY"] }, async (req, res) => {
+export const aiConcierge = onRequest({ cors: ALLOWED_ORIGINS, secrets: ["GEMINI_API_KEY"] }, async (req, res) => {
   try {
     if (req.method !== "POST") {
       res.status(405).json({ error: "Use POST" });
+      return;
+    }
+
+    if (isRateLimited(req)) {
+      res.status(429).json({ error: "Too many requests, please try again shortly." });
       return;
     }
 
@@ -198,18 +271,34 @@ export const aiConcierge = onRequest({ cors: true, secrets: ["GEMINI_API_KEY"] }
   }
 });
 
-export const createBookingInquiry = onRequest({ cors: true }, async (req, res) => {
+export const createBookingInquiry = onRequest({ cors: ALLOWED_ORIGINS }, async (req, res) => {
   try {
     if (req.method !== "POST") {
       res.status(405).json({ error: "Use POST" });
       return;
     }
 
+    if (isRateLimited(req)) {
+      res.status(429).json({ error: "Too many requests, please try again shortly." });
+      return;
+    }
+
+    const body = (req.body || {}) as BookingInquiryRequest;
     const data = {
-      ...req.body,
+      customerName: cleanText(body.customerName, "Guest Traveler"),
+      phone: cleanText(body.phone, "", 40),
+      preferredDate: cleanText(body.preferredDate, "", 100),
+      message: cleanText(body.message, "Tourism inquiry", 2000),
+      source: cleanText(body.source, "mobile-detail", 100),
+      itemId: cleanText(body.itemId, "", 200),
+      itemTitle: cleanText(body.itemTitle, "", 300),
+      itemSubtitle: cleanText(body.itemSubtitle, "", 300),
+      userId: cleanText(body.userId, "", 200),
+      userEmail: cleanText(body.userEmail, "", 200),
+      authMode: cleanText(body.authMode, "guest", 40),
+      createdFrom: cleanText(body.createdFrom, "expo-client", 100),
       status: "new",
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
-      source: "mobile_app"
+      createdAt: admin.firestore.FieldValue.serverTimestamp()
     };
 
     const doc = await admin.firestore().collection("booking_inquiries").add(data);

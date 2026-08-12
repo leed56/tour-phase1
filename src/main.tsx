@@ -5,14 +5,17 @@ import AdminDashboardScreen from './components/AdminDashboardScreen.tsx';
 import AdminLoginScreen from './components/AdminLoginScreen.tsx';
 import AppContentBridge from './components/AppContentBridge.tsx';
 import { getFirebaseAuth } from './services/firebase';
-import { onAuthStateChanged, type User } from 'firebase/auth';
+import { getIdTokenResult, onAuthStateChanged } from 'firebase/auth';
 import './index.css';
 
 const isAdminRoute = window.location.pathname.startsWith('/admin');
 
+// Mirrors the admin allowlist enforced server-side in firestore.rules / storage.rules.
+const ADMIN_EMAILS = ['admin@ceylonroyaltravels.com', 'qa-admin@ceylonroyaltravels.com'];
+
 function AdminAuthRouter() {
   const [loading, setLoading] = useState(true);
-  const [user, setUser] = useState<User | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     const auth = getFirebaseAuth();
@@ -20,8 +23,17 @@ function AdminAuthRouter() {
       setLoading(false);
       return;
     }
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      if (!currentUser) {
+        setIsAdmin(false);
+        setLoading(false);
+        return;
+      }
+
+      const tokenResult = await getIdTokenResult(currentUser);
+      const hasAdminClaim = tokenResult.claims.admin === true;
+      const hasAdminEmail = Boolean(currentUser.email && ADMIN_EMAILS.includes(currentUser.email));
+      setIsAdmin(hasAdminClaim || hasAdminEmail);
       setLoading(false);
     });
     return () => unsubscribe();
@@ -39,7 +51,7 @@ function AdminAuthRouter() {
     );
   }
 
-  return user ? (
+  return isAdmin ? (
     <AdminDashboardScreen onBack={() => { window.location.href = '/'; }} />
   ) : (
     <AdminLoginScreen onLogin={() => {}} />

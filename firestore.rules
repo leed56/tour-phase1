@@ -7,7 +7,10 @@ service cloud.firestore {
     }
 
     function isAdminEmail() {
-      return signedIn() && request.auth.token.email == 'admin@ceylonroyaltravels.com';
+      return signedIn() && request.auth.token.email in [
+        'admin@ceylonroyaltravels.com',
+        'qa-admin@ceylonroyaltravels.com',
+      ];
     }
 
     function isAdmin() {
@@ -20,6 +23,24 @@ service cloud.firestore {
 
     function isValidAdminRecord() {
       return request.resource.data.keys().hasAny(['status', 'updatedAt']);
+    }
+
+    function isValidBookingInquiry() {
+      let data = request.resource.data;
+      return data.status == 'new'
+        && data.keys().hasOnly([
+          'customerName', 'phone', 'email', 'message', 'note', 'source', 'status',
+          'preferredDate', 'guestCount', 'budget', 'itemId', 'itemTitle',
+          'createdAt', 'updatedAt', 'mobileBookingId', 'category', 'price',
+          'travelers', 'mobileStatus', 'userId', 'userEmail', 'sourceApp'
+        ])
+        && data.customerName is string && data.customerName.size() <= 200
+        && data.phone is string && data.phone.size() <= 40
+        && (!('email' in data) || (data.email is string && data.email.size() <= 200))
+        && (!('message' in data) || (data.message is string && data.message.size() <= 2000))
+        && (!('note' in data) || (data.note is string && data.note.size() <= 2000))
+        && (!('itemId' in data) || (data.itemId is string && data.itemId.size() <= 200))
+        && (!('itemTitle' in data) || (data.itemTitle is string && data.itemTitle.size() <= 300));
     }
 
     match /hotels/{docId} {
@@ -51,12 +72,34 @@ service cloud.firestore {
     }
 
     match /settings/{docId} {
-      allow read, write: if isAdmin();
+      allow read: if isAdmin() || docId == 'booking';
+      allow write: if isAdmin();
     }
 
     match /booking_inquiries/{docId} {
-      allow create: if true;
+      allow create: if isValidBookingInquiry();
       allow read, update, delete: if isAdmin();
+    }
+
+    function isValidCrowdPost() {
+      let data = request.resource.data;
+      return data.keys().hasAll(['username', 'location', 'title', 'tags', 'status', 'createdAt'])
+        && data.status == 'published'
+        && data.username is string && data.username.size() > 0 && data.username.size() <= 60
+        && data.location is string && data.location.size() <= 120
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 500
+        && data.tags is string && data.tags.size() <= 200
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 2000))
+        && (!('coverAssetKey' in data) || (data.coverAssetKey is string && data.coverAssetKey.size() <= 100))
+        && (!('likes' in data) || data.likes == 0)
+        && (!('commentsCount' in data) || data.commentsCount == 0)
+        && (!('commentsPreview' in data) || data.commentsPreview.size() == 0);
+    }
+
+    match /crowd_posts/{postId} {
+      allow read: if resource.data.status == 'published' || isAdmin();
+      allow create: if isAdmin() || isValidCrowdPost();
+      allow update, delete: if isAdmin();
     }
 
     match /{document=**} {
