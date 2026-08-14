@@ -7,24 +7,26 @@ on:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
-    
+
     steps:
-      - uses: actions/checkout@v3
-      
+      - uses: actions/checkout@v4
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-      
-      - name: Install dependencies
+
+      - name: Install Expo web dependencies
+        working-directory: expo-client
         run: |
           rm -rf node_modules package-lock.json
           npm install --include=optional
           npm rebuild
-      
-      - name: Build React app
-        run: npm run build
-      
+
+      - name: Build Expo web app
+        working-directory: expo-client
+        run: npx expo export --platform web --output-dir dist
+
       - name: Deploy to Firebase Hosting
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
