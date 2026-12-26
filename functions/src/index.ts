@@ -96,7 +96,7 @@ function isRateLimited(req: { headers: Record<string, unknown>; ip?: string }): 
   return timestamps.length > RATE_LIMIT_MAX_REQUESTS;
 }
 
-const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
 
 async function generateWithFallback(prompt: string): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY;
