@@ -96,7 +96,7 @@ function isRateLimited(req: { headers: Record<string, unknown>; ip?: string }): 
   return timestamps.length > RATE_LIMIT_MAX_REQUESTS;
 }
 
-const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"];
+const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
 
 async function generateWithFallback(prompt: string): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -108,14 +108,23 @@ async function generateWithFallback(prompt: string): Promise<string> {
   let lastError: unknown;
 
   for (const modelName of GEMINI_MODELS) {
-    try {
-      const model = genAI.getGenerativeModel({ model: modelName });
-      const result = await model.generateContent(prompt);
-      const text = result.response.text();
-      if (text?.trim()) return text;
-    } catch (error) {
-      lastError = error;
-      console.warn(`Gemini model ${modelName} failed, trying fallback if available`, error);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const model = genAI.getGenerativeModel({ model: modelName });
+        const result = await model.generateContent(prompt);
+        const text = result.response.text();
+        if (text?.trim()) return text;
+      } catch (error) {
+        lastError = error;
+        const msg = error instanceof Error ? error.message : String(error);
+        const isTransient = msg.includes("503") || msg.includes("429") || msg.includes("overloaded") || msg.includes("high demand");
+        console.warn(`Gemini model ${modelName} attempt ${attempt + 1} failed`, error);
+        if (isTransient && attempt === 0) {
+          await new Promise((r) => setTimeout(r, 900));
+          continue;
+        }
+        break;
+      }
     }
   }
 

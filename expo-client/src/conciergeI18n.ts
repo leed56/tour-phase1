@@ -56,17 +56,17 @@ const en: Record<ConciergeTranslationKey, string> = {
   'concierge.badge.live': 'LIVE ROYAL ADVISOR',
   'concierge.badge.fallback': 'CURATED ROYAL ADVISOR',
   'concierge.badge.default': 'ROYAL ADVISOR',
-  'concierge.welcome': 'Welcome to your Royal Concierge. Tell me your arrival date, travelers, halal/family needs, budget, and preferred pace. I will shape it into a quote-ready Sri Lanka plan.',
+  'concierge.welcome': 'Welcome to your Royal Concierge. Tell me your arrival date, region, travelers, food preference, and budget — I will shape it into a quote-ready Sri Lanka plan.',
   'concierge.quickStarts': 'Quote-ready quick starts',
-  'concierge.prompt.1': 'I land in Colombo 14 June, need halal food, traveling with wife',
+  'concierge.prompt.1': '3-day Eastern Coast tour with beaches & seafood',
   'concierge.prompt.2': 'Plan a 7 day luxury family route with chauffeur',
-  'concierge.prompt.3': 'Beach, safari and Galle with premium hotels',
+  'concierge.prompt.3': 'Northern Sri Lanka Jaffna & islands 4-day route',
   'concierge.prompt.4': 'Quote-ready honeymoon plan under a luxury budget',
   'concierge.intel.route': 'Route',
   'concierge.intel.hotels': 'Hotels',
   'concierge.intel.vehicle': 'Vehicle',
   'concierge.intel.safety': 'Safety',
-  'concierge.inputPlaceholder': 'Example: landing 14 June, couple, halal food...',
+  'concierge.inputPlaceholder': 'Example: 3-day Eastern tour, couple, seafood...',
   'concierge.typing': 'Royal Concierge is preparing a quote-ready answer...',
   'concierge.saveInline': 'Save to My Trips',
   'concierge.requestQuote': 'Request quote',
@@ -87,7 +87,7 @@ const en: Record<ConciergeTranslationKey, string> = {
   'concierge.section.days': 'Day-by-day outline',
   'concierge.section.hotels': 'Hotel style',
   'concierge.section.vehicle': 'Chauffeur/vehicle',
-  'concierge.section.halal': 'Halal/family notes',
+  'concierge.section.halal': 'Dining & travel notes',
   'concierge.section.safety': 'Safety/weather notes',
   'concierge.section.quote': 'Quote summary',
   'concierge.section.note': 'Royal note',
@@ -263,6 +263,47 @@ export function buildConciergeLocalReply(prompt: string, language: MobileLanguag
     });
   }
 
+  const foodNote = lower.includes('seafood')
+    ? 'Curate fresh Indian Ocean seafood dining — lagoon crab, grilled prawns, and beachfront catch-of-the-day restaurants.'
+    : lower.includes('vegetarian') || lower.includes('vegan')
+      ? 'Curate authentic Sri Lankan vegetarian curries, organic farm-to-table kitchens, and plant-based resort menus.'
+      : lower.includes('halal')
+        ? 'Prioritize halal-certified restaurants, family-friendly resorts, and flexible prayer and rest stops.'
+        : 'Curate top local and international dining along your route with comfortable, unhurried daily pacing.';
+
+  if (lower.includes('east') || lower.includes('trincomalee') || lower.includes('pasikuda') || lower.includes('nilaveli') || lower.includes('arugam')) {
+    return joinSections(t, {
+      route: 'Trincomalee & Nilaveli Beach → Pigeon Island Marine Park → Pasikuda Bay (or Arugam Bay extension).',
+      days: 'Day 1: Arrive on the East Coast (Nilaveli / Pasikuda) for sunset beachfront relaxation. Day 2: Morning Pigeon Island coral snorkeling and Trincomalee harbour viewpoints. Day 3: Calm lagoon swim in Pasikuda and scenic return or hill-country connection.',
+      hotels: 'Uga Jungle Beach Trincomalee, Karpaha Sands or Uga Bay Pasikuda, and luxury east-coast beachfront villas.',
+      vehicle: 'Executive SUV or luxury van with dedicated long-distance chauffeur for smooth cross-island transfers.',
+      halal: foodNote,
+      safety: 'Best season is May to September when east-coast seas are crystal clear and calm for snorkeling.',
+      quote: 'Share your dates, traveler count, and whether you prefer Nilaveli, Pasikuda, or Arugam Bay to prepare your quote.',
+    });
+  }
+  if (lower.includes('north') || lower.includes('jaffna') || lower.includes('delft') || lower.includes('mannar')) {
+    return joinSections(t, {
+      route: 'Jaffna Fort & Library → Nallur Kandaswamy Temple → Delft Island → Mannar Island.',
+      days: 'Day 1: Arrive in Jaffna and explore Jaffna Fort & lagoon causeways. Day 2: Nallur Temple, northern markets, and Point Pedro coast. Day 3: Morning boat crossing to Delft Island for wild ponies & coral walls, returning via Mannar.',
+      hotels: 'Jetwing Jaffna, Fox Jaffna, or The Thinnai boutique suites.',
+      vehicle: 'Private Executive SUV or Luxury Van (optional domestic flight to Jaffna available).',
+      halal: foodNote,
+      safety: 'Best season is February to September; start temple and island crossings early to beat midday heat.',
+      quote: 'Share your travel dates, group size, and hotel preference to finalize a Northern Heritage quote.',
+    });
+  }
+  if (lower.includes('hill') || lower.includes('ella') || lower.includes('tea') || lower.includes('nuwara')) {
+    return joinSections(t, {
+      route: 'Kandy (Temple of the Tooth) → Nuwara Eliya Tea Estates → Scenic Highland Train → Ella (Nine Arch Bridge).',
+      days: 'Day 1: Kandy culture & botanical gardens. Day 2: Tea plantations & Nuwara Eliya bungalows. Day 3: Iconic scenic train to Ella, Nine Arch Bridge, and Little Adam’s Peak sunset.',
+      hotels: 'Ceylon Tea Trails, 98 Acres Resort Ella, and boutique Kandy hillside sanctuaries.',
+      vehicle: 'Mountain-ready Executive SUV with experienced highland chauffeur (luggage transferred while you ride the train).',
+      halal: foodNote,
+      safety: 'Pack a light jacket for cool highland evenings and allow relaxed timing on winding mountain roads.',
+      quote: 'Confirm dates, travelers, and whether you want first-class scenic train seats included in your quote.',
+    });
+  }
   if (lower.includes('halal') || lower.includes('wife') || lower.includes('family')) {
     return joinSections(t, {
       route: 'Colombo arrival → Kandy culture → Nuwara Eliya tea country → Bentota or Galle coast.',

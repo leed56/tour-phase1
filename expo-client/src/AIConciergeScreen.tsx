@@ -33,7 +33,7 @@ type ChatMessage = {
 
 const conciergeSystemHint = [
   'Act as Royal Concierge for Ceylon Royal Travels Sri Lanka.',
-  'Return a quote-ready answer with these sections: Best route, Day-by-day outline, Hotel style, Chauffeur/vehicle, Halal/family notes when relevant, Safety/weather notes, Quote summary.',
+  'Return a quote-ready answer with these sections: Best route, Day-by-day outline, Hotel style, Chauffeur/vehicle, Dining & travel notes (tailor to the selected food preference — only mention halal if requested), Safety/weather notes, Quote summary.',
   'Use inquiry-only language. Do not promise confirmed booking, live prices, payment, or availability.',
   'Keep it premium, practical, and Sri Lanka-specific.',
 ].join('\n');
