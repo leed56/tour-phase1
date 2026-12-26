@@ -96,14 +96,30 @@ function isRateLimited(req: { headers: Record<string, unknown>; ip?: string }): 
   return timestamps.length > RATE_LIMIT_MAX_REQUESTS;
 }
 
-function getGeminiModel() {
+const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"];
+
+async function generateWithFallback(prompt: string): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error("Missing GEMINI_API_KEY environment variable");
   }
 
   const genAI = new GoogleGenerativeAI(apiKey);
-  return genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+  let lastError: unknown;
+
+  for (const modelName of GEMINI_MODELS) {
+    try {
+      const model = genAI.getGenerativeModel({ model: modelName });
+      const result = await model.generateContent(prompt);
+      const text = result.response.text();
+      if (text?.trim()) return text;
+    } catch (error) {
+      lastError = error;
+      console.warn(`Gemini model ${modelName} failed, trying fallback if available`, error);
+    }
+  }
+
+  throw lastError instanceof Error ? lastError : new Error("All Gemini models failed");
 }
 
 function buildItineraryPrompt(request: ItineraryRequest) {
@@ -218,11 +234,9 @@ export const generateItinerary = onRequest({ cors: ALLOWED_ORIGINS, secrets: ["G
     }
 
     const request = req.body as ItineraryRequest;
-    const model = getGeminiModel();
     const prompt = buildItineraryPrompt(request);
 
-    const result = await model.generateContent(prompt);
-    const text = result.response.text();
+    const text = await generateWithFallback(prompt);
 
     const parsed = parseJsonOrFallback(text, {
       title: "Luxury Sri Lanka Itinerary",
@@ -259,10 +273,8 @@ export const aiConcierge = onRequest({ cors: ALLOWED_ORIGINS, secrets: ["GEMINI_
     }
 
     const request = req.body as ConciergeRequest;
-    const model = getGeminiModel();
     const prompt = buildConciergePrompt(request);
-    const result = await model.generateContent(prompt);
-    const text = result.response.text();
+    const text = await generateWithFallback(prompt);
 
     const parsed = parseJsonOrFallback(text, {
       message: text,
