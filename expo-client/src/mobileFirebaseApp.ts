@@ -1,17 +1,14 @@
 import { getApp, getApps, initializeApp, type FirebaseApp, type FirebaseOptions } from 'firebase/app';
 
-function getEnv(name: string) {
-  const value = process.env[name];
-  return typeof value === 'string' && value.trim().length ? value.trim() : '';
-}
-
+// Expo/Metro only inlines static dot-notation `process.env.EXPO_PUBLIC_*` references at build time
+// (dynamic `process.env[name]` evaluates to undefined in production bundles).
 export const mobileFirebaseConfig: FirebaseOptions = {
-  apiKey: getEnv('EXPO_PUBLIC_FIREBASE_API_KEY'),
-  authDomain: getEnv('EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN'),
-  projectId: getEnv('EXPO_PUBLIC_FIREBASE_PROJECT_ID'),
-  storageBucket: getEnv('EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET'),
-  messagingSenderId: getEnv('EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID'),
-  appId: getEnv('EXPO_PUBLIC_FIREBASE_APP_ID'),
+  apiKey: (process.env.EXPO_PUBLIC_FIREBASE_API_KEY || '').trim(),
+  authDomain: (process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN || '').trim(),
+  projectId: (process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID || '').trim(),
+  storageBucket: (process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET || '').trim(),
+  messagingSenderId: (process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || '').trim(),
+  appId: (process.env.EXPO_PUBLIC_FIREBASE_APP_ID || '').trim(),
 };
 
 export function hasMobileFirebaseConfig() {
