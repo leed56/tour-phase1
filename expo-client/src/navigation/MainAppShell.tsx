@@ -3,12 +3,13 @@ import { useEffect, useRef } from 'react';
 import { AIConciergeScreen } from '../AIConciergeScreen';
 import { AntiScamScreen } from '../AntiScamScreen';
 import { ItineraryGeneratorPreview } from '../ItineraryGeneratorPreview';
-import { LuxuryHomeScreen } from '../LuxuryHomeScreen';
+import { PremiumHomeDashboard as LuxuryHomeScreen } from '../PremiumHomeDashboard';
 import { PremiumFlow } from '../PremiumFlow';
 import { ProfileBookingsScreen } from '../ProfileBookingsScreen';
 import { RoyalCrowdFeedScreen } from '../RoyalCrowdFeedScreen';
 import { RoyalMapScreen } from '../RoyalMapScreen';
 import { RoyalBottomNav } from '../components/RoyalBottomNav';
+import { PremiumHomeNav } from '../components/PremiumHomeNav';
 import { RoyalMapFab } from '../components/RoyalMapFab';
 import { RoyalScreenHeader } from '../components/RoyalScreenHeader';
 import { royalTheme } from '../theme/royalTheme';
@@ -42,7 +43,7 @@ export function MainAppShell() {
   const navActive = navTabHighlightFor(screen);
   const slideAnim = useRef(new Animated.Value(40)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
-  const showMapFab = !overlay && mapFabScreens.has(screen) && screen !== 'map';
+  const showMapFab = !overlay && mapFabScreens.has(screen) && screen !== 'map' && screen !== 'home';
 
   useEffect(() => {
     if (!overlay) {
@@ -148,7 +149,7 @@ export function MainAppShell() {
       ) : null}
 
       {showMapFab ? <RoyalMapFab onPress={() => setScreen('map')} /> : null}
-      {!overlay ? <RoyalBottomNav active={navActive} setScreen={setScreen} /> : null}
+      {!overlay ? (screen === 'home' ? <PremiumHomeNav setScreen={setScreen} /> : <RoyalBottomNav active={navActive} setScreen={setScreen} />) : null}
     </View>
   );
 }

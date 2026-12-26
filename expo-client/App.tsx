@@ -221,8 +221,8 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={[styles.safe, Platform.OS === 'web' && styles.webRoot]} edges={['top', 'left', 'right']}>
-        <StatusBar style="light" />
+      <SafeAreaView style={[styles.safe, screen === 'home' && styles.homeSafe, Platform.OS === 'web' && styles.webRoot]} edges={['top', 'left', 'right']}>
+        <StatusBar style={screen === 'home' ? 'dark' : 'light'} />
         <RoyalRootNavigator
           language={language}
           subStatus={subStatus}
@@ -280,4 +280,5 @@ const styles = StyleSheet.create({
   } as const) : {},
   introSafe: { flex: 1, backgroundColor: royalTheme.colors.background },
   safe: { flex: 1, backgroundColor: royalTheme.colors.background },
+  homeSafe: { backgroundColor: '#F7F3EA' },
 });

@@ -27,6 +27,11 @@ export type HomeTranslationKey =
   | 'home.stat.routes'
   | 'home.editorial.kicker'
   | 'home.editorial.title'
+  | 'home.regionalTours'
+  | 'home.tours.browse'
+  | 'home.tours.previous'
+  | 'home.tours.next'
+  | 'home.tours.position'
   | 'home.season.peak'
   | 'home.season.east'
   | 'home.season.shoulder'
@@ -36,6 +41,8 @@ export type HomeTranslationKey =
   | 'home.member.free.eyebrow'
   | 'home.member.free.title'
   | 'home.member.free.cta'
+  | 'home.member.free.benefits'
+  | 'home.member.royal.benefits'
   | 'home.trip.kicker'
   | 'home.trip.continue'
   | 'home.trip.myTrips'
@@ -96,6 +103,11 @@ const en: Record<HomeTranslationKey, string> = {
   'home.stat.routes': 'Routes',
   'home.editorial.kicker': 'CURATED BY ROYAL CONCIERGE',
   'home.editorial.title': 'Seasonal luxury picks',
+  'home.regionalTours': 'Regional tours',
+  'home.tours.browse': 'Swipe to explore',
+  'home.tours.previous': 'Previous tour',
+  'home.tours.next': 'Next tour',
+  'home.tours.position': 'Tour {current} of {total}',
   'home.season.peak': 'Peak south-coast & wildlife season',
   'home.season.east': 'East coast & cultural triangle season',
   'home.season.shoulder': 'Shoulder season — flexible boutique routing',
@@ -105,6 +117,8 @@ const en: Record<HomeTranslationKey, string> = {
   'home.member.free.eyebrow': 'FREE DISCOVERY PLAN',
   'home.member.free.title': '{name}, explore verified POIs free — upgrade for unlimited AI & secret locations.',
   'home.member.free.cta': 'See Royal benefits',
+  'home.member.free.benefits': 'Unlock more AI planning and exclusive places with Royal membership.',
+  'home.member.royal.benefits': 'Your concierge and member experiences are ready to explore.',
   'home.trip.kicker': 'TRIP IN PROGRESS',
   'home.trip.continue': 'Continue planning',
   'home.trip.myTrips': 'My Trips',
@@ -142,6 +156,13 @@ const en: Record<HomeTranslationKey, string> = {
 
 const localized: Partial<Record<MobileLanguage, Partial<Record<HomeTranslationKey, string>>>> = {
   ar: {
+    'home.tours.browse': 'اسحب للاستكشاف',
+    'home.tours.previous': 'الجولة السابقة',
+    'home.tours.next': 'الجولة التالية',
+    'home.tours.position': 'الجولة {current} من {total}',
+    'home.regionalTours': 'الجولات الإقليمية',
+    'home.member.free.benefits': 'استمتع بمزيد من التخطيط بالذكاء الاصطناعي وأماكن حصرية مع عضوية رويال.',
+    'home.member.royal.benefits': 'خدمات الكونسيرج وتجارب الأعضاء جاهزة للاستكشاف.',
     'home.hero.discover.kicker': 'اكتشف سريلانكا',
     'home.hero.discover.title': 'تجارب فاخرة\nذكريات خالدة',
     'home.hero.discover.sub': 'رحلات مختارة\nللمسافرين المميزين.',
@@ -163,6 +184,13 @@ const localized: Partial<Record<MobileLanguage, Partial<Record<HomeTranslationKe
     'editorial.edit-sigiriya.title': 'مسار شروق سيجيريا',
   },
   fr: {
+    'home.tours.browse': 'Balayer pour explorer',
+    'home.tours.previous': 'Circuit précédent',
+    'home.tours.next': 'Circuit suivant',
+    'home.tours.position': 'Circuit {current} sur {total}',
+    'home.regionalTours': 'Circuits régionaux',
+    'home.member.free.benefits': 'Profitez de plus de planification IA et de lieux exclusifs avec Royal.',
+    'home.member.royal.benefits': 'Votre concierge et vos expériences membres sont disponibles.',
     'home.hero.discover.cta': 'Explorer',
     'home.feature.itinerary.text': 'Planifiez votre voyage\nSri Lanka avec IA',
     'home.editorial.title': 'Selections de luxe saisonnieres',
@@ -179,11 +207,25 @@ const localized: Partial<Record<MobileLanguage, Partial<Record<HomeTranslationKe
     'home.trip.myTrips': '我的行程',
   },
   de: {
+    'home.tours.browse': 'Zum Entdecken wischen',
+    'home.tours.previous': 'Vorherige Tour',
+    'home.tours.next': 'Nächste Tour',
+    'home.tours.position': 'Tour {current} von {total}',
+    'home.regionalTours': 'Regionale Touren',
+    'home.member.free.benefits': 'Mit Royal erhalten Sie mehr KI-Reiseplanung und Zugang zu exklusiven Orten.',
+    'home.member.royal.benefits': 'Ihr Concierge und Ihre Mitgliedserlebnisse stehen bereit.',
     'home.hero.discover.cta': 'Jetzt entdecken',
     'home.trip.continue': 'Planung fortsetzen',
     'home.trip.myTrips': 'Meine Reisen',
   },
   si: {
+    'home.tours.browse': 'ගවේෂණය සඳහා ස්වයිප් කරන්න',
+    'home.tours.previous': 'පෙර සංචාරය',
+    'home.tours.next': 'ඊළඟ සංචාරය',
+    'home.tours.position': 'සංචාරය {current} / {total}',
+    'home.regionalTours': 'ප්‍රාදේශීය සංචාර',
+    'home.member.free.benefits': 'Royal සාමාජිකත්වය සමඟ වැඩි AI සැලසුම් සහ විශේෂ ස්ථාන භුක්ති විඳින්න.',
+    'home.member.royal.benefits': 'ඔබේ කොන්සියර්ජ් සහ සාමාජික අත්දැකීම් සූදානම්.',
     'home.trip.continue': 'සැලසුම දිගට',
     'home.trip.myTrips': 'මගේ ගමන්',
   },
@@ -211,6 +253,13 @@ const localized: Partial<Record<MobileLanguage, Partial<Record<HomeTranslationKe
     'home.trip.myTrips': 'मेरी यात्राएँ',
   },
   ta: {
+    'home.tours.browse': 'ஆராய ஸ்வைப் செய்யவும்',
+    'home.tours.previous': 'முந்தைய சுற்றுலா',
+    'home.tours.next': 'அடுத்த சுற்றுலா',
+    'home.tours.position': 'சுற்றுலா {current} / {total}',
+    'home.regionalTours': 'பிராந்திய சுற்றுலாக்கள்',
+    'home.member.free.benefits': 'Royal உறுப்பினர் திட்டத்துடன் கூடுதல் AI திட்டமிடல் மற்றும் சிறப்பு இடங்களைப் பெறுங்கள்.',
+    'home.member.royal.benefits': 'உங்கள் பயண உதவியும் உறுப்பினர் அனுபவங்களும் தயாராக உள்ளன.',
     'home.trip.continue': 'திட்டம் தொடரவும்',
     'home.trip.myTrips': 'என் பயணங்கள்',
   },
