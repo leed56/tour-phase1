@@ -93,9 +93,16 @@ export function PremiumHomeDashboard({ setScreen, onSearch, onOpenPoi }: Props) 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
           <View style={[styles.brandLockup, compactHeader && styles.compactBrandLockup]} accessible accessibilityLabel="Ceylon Royal Travels, Sri Lanka">
-            <View style={[styles.brandMark, compactHeader && styles.compactBrandMark]}>
-              <Image source={brandMark} resizeMode="contain" style={styles.brandMarkImage} accessible={false} />
-            </View>
+            <LinearGradient
+              colors={['#F8D58A', '#C9963B', '#8C6420']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={[styles.brandMarkRing, compactHeader && styles.compactBrandMarkRing]}
+            >
+              <View style={[styles.brandMark, compactHeader && styles.compactBrandMark]}>
+                <Image source={brandMark} resizeMode="contain" style={styles.brandMarkImage} accessible={false} />
+              </View>
+            </LinearGradient>
             <View style={styles.brand}>
               <Text style={[styles.brandName, compactHeader && styles.compactBrandName]} numberOfLines={1}>Ceylon Royal</Text>
               <Text style={styles.brandSub} numberOfLines={1}>TRAVELS · SRI LANKA</Text>
@@ -118,10 +125,15 @@ export function PremiumHomeDashboard({ setScreen, onSearch, onOpenPoi }: Props) 
               </View>
               <Text style={styles.heroTitle}>{words.explore}</Text>
               <Text style={styles.heroSubtitle}>{tHome('home.hero.heritage.title').replace(/\n/g, ' ')}</Text>
-              <View style={styles.heroCta}>
+              <LinearGradient
+                colors={['#F8D687', '#E5AE44', '#CC9128']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.heroCta}
+              >
                 <Text style={styles.heroCtaText}>{tHome('home.hero.heritage.cta')}</Text>
                 <DashboardIcon name="arrow-forward-outline" color={royalTheme.colors.goldOnDark} size={16} />
-              </View>
+              </LinearGradient>
             </View>
         </Pressable>
         <View style={styles.search}>
@@ -330,32 +342,45 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: homePalette.paper },
   content: { paddingHorizontal: 18, paddingTop: 13, paddingBottom: 112 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 17 },
-  brandLockup: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  compactBrandLockup: { gap: 6 },
-  brandMark: { width: 44, height: 44, borderRadius: 16, backgroundColor: '#173329', borderWidth: 1, borderColor: '#70572B', alignItems: 'center', justifyContent: 'center' },
-  compactBrandMark: { width: 36, height: 36, borderRadius: 13 },
-  brandMarkImage: { width: '94%', height: '94%' },
+  brandLockup: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  compactBrandLockup: { gap: 7 },
+  brandMarkRing: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    padding: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#F4B744',
+    shadowOpacity: 0.28,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  compactBrandMarkRing: { width: 38, height: 38, borderRadius: 19 },
+  brandMark: { width: '100%', height: '100%', borderRadius: 22, backgroundColor: '#0E241E', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  compactBrandMark: { borderRadius: 18 },
+  brandMarkImage: { width: '88%', height: '88%' },
   brand: { alignItems: 'flex-start' },
-  brandName: { fontFamily: royalFonts.displayRegular, fontSize: 23, lineHeight: 29, letterSpacing: 0.15, color: '#F8D58A' },
+  brandName: { fontFamily: royalFonts.displayRegular, fontSize: 23, lineHeight: 27, letterSpacing: 0.4, color: '#F8D58A' },
   compactBrandName: { fontSize: 18, lineHeight: 22 },
-  brandSub: { fontFamily: royalFonts.uiSemiBold, fontSize: 9, lineHeight: 12, letterSpacing: 1.1, color: homePalette.brass },
+  brandSub: { fontFamily: royalFonts.uiSemiBold, fontSize: 8.5, lineHeight: 11, letterSpacing: 2.2, marginTop: 2, color: '#CFA958' },
   headerActions: { flexDirection: 'row', gap: 7 },
   compactActions: { gap: 5 },
-  iconAction: { width: 39, height: 39, borderRadius: 20, backgroundColor: homePalette.surface, borderWidth: 1, borderColor: homePalette.line, alignItems: 'center', justifyContent: 'center' },
+  iconAction: { width: 39, height: 39, borderRadius: 20, backgroundColor: homePalette.surface, borderWidth: 1, borderColor: 'rgba(248, 213, 138, 0.22)', alignItems: 'center', justifyContent: 'center' },
   compactAction: { width: 34, height: 34, borderRadius: 17 },
-  hero: { height: 252, borderRadius: 24, overflow: 'hidden', justifyContent: 'flex-end', borderWidth: 1, borderColor: '#6C552E', backgroundColor: homePalette.surface },
+  hero: { height: 252, borderRadius: 24, overflow: 'hidden', justifyContent: 'flex-end', borderWidth: 1, borderColor: 'rgba(248, 213, 138, 0.34)', backgroundColor: homePalette.surface },
   heroImage: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
   heroCopy: { padding: 18, alignItems: 'flex-start' },
-  heroBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 20, borderWidth: 1, borderColor: '#957337', backgroundColor: 'rgba(0,18,15,0.72)', marginBottom: 8 },
-  heroKicker: { color: homePalette.brass, fontFamily: royalFonts.uiSemiBold, fontSize: 10, letterSpacing: 1.2 },
-  heroTitle: { ...strongText, color: '#FFFFFF', fontSize: 30, lineHeight: 36, letterSpacing: -0.7 },
-  heroSubtitle: { color: '#D6E2DC', fontFamily: royalFonts.ui, fontSize: 14, marginTop: 2 },
-  heroCta: { marginTop: 12, borderRadius: 20, backgroundColor: homePalette.brass, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 13, paddingVertical: 8 },
-  heroCtaText: { fontFamily: royalFonts.uiSemiBold, fontSize: 12, color: royalTheme.colors.goldOnDark },
+  heroBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(248, 213, 138, 0.42)', backgroundColor: 'rgba(0,18,15,0.72)', marginBottom: 8 },
+  heroKicker: { color: '#F8D58A', fontFamily: royalFonts.uiSemiBold, fontSize: 10, letterSpacing: 1.5 },
+  heroTitle: { fontFamily: royalFonts.display, color: '#FFFFFF', fontSize: 32, lineHeight: 38, letterSpacing: 0.2 },
+  heroSubtitle: { color: '#D6E2DC', fontFamily: royalFonts.ui, fontSize: 14, marginTop: 3 },
+  heroCta: { marginTop: 14, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 15, paddingVertical: 9, shadowColor: '#F4B744', shadowOpacity: 0.24, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
+  heroCtaText: { fontFamily: royalFonts.uiBold, fontSize: 12.5, letterSpacing: 0.2, color: royalTheme.colors.goldOnDark },
   search: { marginTop: 14, minHeight: 52, borderWidth: 1, borderColor: homePalette.line, borderRadius: 16, backgroundColor: homePalette.surface, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 15, gap: 10 },
   searchInput: { flex: 1, fontFamily: royalFonts.ui, fontSize: 15, color: homePalette.ink, paddingVertical: 10 },
-  sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginTop: 25, marginBottom: 12 },
-  heading: { ...mediumText, flexShrink: 1, fontSize: 21, lineHeight: 27, letterSpacing: -0.35, color: homePalette.ink },
+  sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginTop: 26, marginBottom: 12 },
+  heading: { fontFamily: royalFonts.display, flexShrink: 1, fontSize: 22, lineHeight: 28, letterSpacing: 0.15, color: homePalette.ink },
   link: { color: homePalette.brass, fontFamily: royalFonts.uiSemiBold, fontSize: 13 },
   regionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   regionCard: { flexBasis: '47%', flexGrow: 1, height: 142, borderRadius: 17, overflow: 'hidden' },
