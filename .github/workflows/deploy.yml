@@ -40,3 +40,22 @@ jobs:
           firebaseServiceAccount: '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}'
           channelId: live
           projectId: torism-8b895
+
+      - name: Build Firebase Functions
+        working-directory: functions
+        run: |
+          npm install
+          npm run build
+
+      - name: Set GEMINI_API_KEY secret and deploy Cloud Functions
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          echo "$FIREBASE_SERVICE_ACCOUNT" > /tmp/firebase-sa.json
+          export GOOGLE_APPLICATION_CREDENTIALS=/tmp/firebase-sa.json
+          if [ -n "$GEMINI_API_KEY" ]; then
+            printf '%s' "$GEMINI_API_KEY" | npx --yes firebase-tools functions:secrets:set GEMINI_API_KEY --project torism-8b895 --data-file=- --force
+          fi
+          npx --yes firebase-tools deploy --only functions --project torism-8b895 --force
+          rm -f /tmp/firebase-sa.json
