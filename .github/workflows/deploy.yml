@@ -28,7 +28,7 @@ jobs:
 
       - name: Build Expo web app
         working-directory: expo-client
-        run: npx expo export --platform web --output-dir dist
+        run: npm run export:web
 
       - name: Build Admin CMS into /admin
         run: npm run build:admin
