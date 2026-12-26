@@ -28,9 +28,25 @@ jobs:
 
       - name: Build Expo web app
         working-directory: expo-client
+        env:
+          EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY || 'AIzaSyAuqvpEw3Y8yccWKxePtg3DTfEk6D22xFw' }}
+          EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: torism-8b895.firebaseapp.com
+          EXPO_PUBLIC_FIREBASE_PROJECT_ID: torism-8b895
+          EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET: torism-8b895.firebasestorage.app
+          EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: '571881226614'
+          EXPO_PUBLIC_FIREBASE_APP_ID: 1:571881226614:web:4602f6959b173f287c7a57
         run: npm run export:web
 
       - name: Build Admin CMS into /admin
+        env:
+          VITE_ADMIN_BACKEND: firebase
+          VITE_IMAGE_STORAGE_BACKEND: firebase
+          VITE_FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY || 'AIzaSyAuqvpEw3Y8yccWKxePtg3DTfEk6D22xFw' }}
+          VITE_FIREBASE_AUTH_DOMAIN: torism-8b895.firebaseapp.com
+          VITE_FIREBASE_PROJECT_ID: torism-8b895
+          VITE_FIREBASE_STORAGE_BUCKET: torism-8b895.firebasestorage.app
+          VITE_FIREBASE_MESSAGING_SENDER_ID: '571881226614'
+          VITE_FIREBASE_APP_ID: 1:571881226614:web:4602f6959b173f287c7a57
         run: npm run build:admin
 
       - name: Deploy to Firebase Hosting
