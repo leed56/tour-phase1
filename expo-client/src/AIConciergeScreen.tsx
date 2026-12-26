@@ -93,6 +93,7 @@ export function AIConciergeScreen({
   const textAlign = isRTL ? 'right' : 'left';
   const rowDirection = isRTL ? 'row-reverse' : 'row';
   const [input, setInput] = useState('');
+  const [foodPreference, setFoodPreference] = useState<'any' | 'halal' | 'vegetarian' | 'seafood'>('any');
   const [isSending, setIsSending] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [replyMode, setReplyMode] = useState<'local' | 'live' | 'fallback'>('local');
@@ -165,7 +166,8 @@ export function AIConciergeScreen({
         .filter((message) => message.role === 'user' || message.role === 'assistant')
         .map((message) => ({ role: message.role, text: message.text }));
 
-      const reply = await sendConciergeChatMessage({ language, message: buildConciergeRequest(prompt), history: apiHistory });
+      const foodTag = foodPreference === 'any' ? '' : ` (Food preference: ${foodPreference})`;
+      const reply = await sendConciergeChatMessage({ language, message: buildConciergeRequest(`${prompt}${foodTag}`), history: apiHistory });
 
       if (subStatus === 'free' && reply) {
         const newCount = await incrementConciergeUsageCount();
@@ -368,6 +370,23 @@ export function AIConciergeScreen({
           </View>
         ) : null}
 
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.foodRow}>
+          {([
+            { id: 'any', label: 'Any Food' },
+            { id: 'halal', label: 'Halal' },
+            { id: 'vegetarian', label: 'Vegetarian' },
+            { id: 'seafood', label: 'Seafood' },
+          ] as const).map((opt) => (
+            <Pressable
+              key={opt.id}
+              onPress={() => setFoodPreference(opt.id)}
+              style={[styles.foodChip, foodPreference === opt.id && styles.foodChipActive]}
+            >
+              <Text style={[styles.foodChipText, foodPreference === opt.id && styles.foodChipTextActive]}>{opt.label}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+
         <View style={[styles.inputRow, { flexDirection: rowDirection }]}> 
           <TextInput
             value={input}
@@ -417,6 +436,21 @@ const styles = StyleSheet.create({
     gap: 8,
     backgroundColor: royalTheme.colors.background,
   },
+  foodRow: { gap: 6, paddingVertical: 2 },
+  foodChip: {
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+  },
+  foodChipActive: {
+    borderColor: royalTheme.colors.gold,
+    backgroundColor: 'rgba(244,183,68,0.18)',
+  },
+  foodChipText: { color: 'rgba(255,255,255,0.65)', fontSize: 11, fontFamily: royalFonts.uiBold },
+  foodChipTextActive: { color: royalTheme.colors.goldSoft, fontFamily: royalFonts.uiBlack },
   message: { borderRadius: 22, padding: 14 },
   userMessage: { backgroundColor: '#d4af37', maxWidth: '86%' },
   assistantMessage: { backgroundColor: 'rgba(255,255,255,0.075)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)', maxWidth: '94%' },

@@ -150,7 +150,7 @@ export function ItineraryGeneratorPreview({
   const [budgetLevel, setBudgetLevel] = useState<BudgetLevel>('luxury');
   const [startLocation, setStartLocation] = useState('Colombo');
   const [travelMonth, setTravelMonth] = useState<TravelMonth>('Flexible');
-  const [halalFriendly, setHalalFriendly] = useState(true);
+  const [halalFriendly, setHalalFriendly] = useState(false);
   const [familyFriendly, setFamilyFriendly] = useState(false);
   const [generated, setGenerated] = useState(false);
   const [quoteOpen, setQuoteOpen] = useState(false);

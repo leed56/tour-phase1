@@ -6,7 +6,7 @@ const CONCIERGE_DAY_KEY = 'ceylon_free_concierge_day';
 const ITINERARY_DAY_KEY = 'ceylon_free_itinerary_day';
 const LEGACY_SHARED_KEY = 'ceylon_free_messages_count';
 
-export const FREE_TIER_DAILY_LIMIT = 3;
+export const FREE_TIER_DAILY_LIMIT = 5;
 
 function todayKey() {
   return new Date().toISOString().slice(0, 10);
