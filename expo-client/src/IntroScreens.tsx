@@ -16,10 +16,11 @@ import {
 } from 'react-native';
 import { MobileLanguage, MobileTranslationKey, getAppSupportedLanguages } from './mobileI18n';
 import { getMobileLoginContent, getMobileOnboardingSlides, getMobileSafetyContent } from './mobileOnboardingContent';
-import { continueAsPreview, hasMobileFirebaseConfig, mobileSignIn, mobileSignUp } from './mobileFirebaseAuth';
+import { continueAsPreview, hasMobileFirebaseConfig, mobileSignIn, mobileSignInWithGoogle, mobileSignUp } from './mobileFirebaseAuth';
 import { royalFonts } from './theme/royalFonts';
 import { royalTheme } from './theme/royalTheme';
 
+const brandMark = require('../assets/brand/royal-mark.png');
 const heroSigiriya = require('../assets/home/hero-sigiriya.png');
 const mirissa = require('../assets/home/mirissa.png');
 const sigiriya = require('../assets/home/sigiriya.png');
@@ -37,23 +38,22 @@ type PremiumIcon = keyof typeof MaterialCommunityIcons.glyphMap;
 export function SplashScreen() {
   return (
     <ImageBackground source={heroSigiriya} style={styles.full} imageStyle={styles.coverImage}>
-      <LinearGradient colors={['rgba(0,28,26,0.25)', 'rgba(0,18,16,0.62)', '#00110f']} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={['rgba(0,22,20,0.42)', 'rgba(0,18,16,0.72)', '#00110f']} style={StyleSheet.absoluteFill} />
       <SparkField />
       <View style={styles.splashCenter}>
         <View style={styles.royalSeal}>
-          <MaterialCommunityIcons name="crown-outline" size={52} color="#ffd36f" />
-          <Text style={styles.sealLetters}>CRT</Text>
+          <Image source={brandMark} style={styles.splashBrandMark} resizeMode="contain" />
         </View>
-        <Text style={styles.splashBrand}>CEYLON</Text>
-        <Text style={styles.splashBrandSub}>ROYAL TRAVELS</Text>
-        <Text style={styles.splashTagline}>Premium Sri Lanka Experiences</Text>
+        <Text style={styles.splashBrand}>CEYLON ROYAL</Text>
+        <Text style={styles.splashBrandSub}>TRAVELS · SRI LANKA</Text>
+        <Text style={styles.splashTagline}>Curated Luxury Journeys & AI Concierge</Text>
         <GoldDivider />
       </View>
       <View style={styles.splashFooter}>
         <View style={styles.loadingTrack}>
           <LinearGradient colors={['transparent', '#ffd36f', 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.loadingGlow} />
         </View>
-        <Text style={styles.loadingText}>Preparing your journey...</Text>
+        <Text style={styles.loadingText}>Preparing your Sri Lanka journey...</Text>
       </View>
     </ImageBackground>
   );
@@ -247,16 +247,18 @@ export function OnboardingScreen({ index, language = 'en', onNext, onSkip, t }: 
 export function LoginPreviewScreen({ language = 'en', onContinue }: { language?: MobileLanguage; onContinue: () => void; t?: (key: MobileTranslationKey) => string }) {
   const login = getMobileLoginContent(language);
   const rtl = language === 'ar';
-  const [email, setEmail] = useState('guest@ceylonroyaltravels.com');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [status, setStatus] = useState(hasMobileFirebaseConfig() ? login.firebase : login.demo);
 
-  const authenticate = async (mode: 'signin' | 'signup' | 'preview') => {
+  const authenticate = async (mode: 'google' | 'signin' | 'signup' | 'preview') => {
     setIsLoading(true);
     setStatus(mode === 'preview' ? login.previewStatus : login.connectingStatus);
     try {
-      if (mode === 'preview') {
+      if (mode === 'google') {
+        await mobileSignInWithGoogle();
+      } else if (mode === 'preview') {
         await continueAsPreview(email || 'guest@ceylonroyaltravels.com');
       } else if (!email.trim() || password.length < 6) {
         setStatus(login.validation);
@@ -277,16 +279,24 @@ export function LoginPreviewScreen({ language = 'en', onContinue }: { language?:
 
   return (
     <PremiumBackground>
-      <View style={styles.loginWrap}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.loginWrap} keyboardShouldPersistTaps="handled">
         <View style={styles.crownMedallion}>
-          <MaterialCommunityIcons name="lock-outline" size={34} color="#ffd36f" />
+          <Image source={brandMark} style={styles.loginBrandMark} resizeMode="contain" />
         </View>
         <Text style={[styles.kicker, rtl && styles.textRight]}>{login.kicker}</Text>
         <Text style={[styles.languageTitle, rtl && styles.textRight]}>{login.title}</Text>
         <Text style={[styles.languageSub, rtl && styles.textRight]}>{login.text}</Text>
+
+        {hasMobileFirebaseConfig() ? (
+          <Pressable disabled={isLoading} onPress={() => authenticate('google')} style={[styles.googleButton, isLoading && styles.disabled]}>
+            <Ionicons name="logo-google" size={20} color="#071512" />
+            <Text style={styles.googleButtonText}>Continue with Google</Text>
+          </Pressable>
+        ) : null}
+
         <View style={styles.loginCard}>
           <Text style={[styles.loginLabel, rtl && styles.textRight]}>{hasMobileFirebaseConfig() ? login.firebase : login.demo}</Text>
-          <TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder={login.emailPlaceholder || 'Email'} placeholderTextColor="rgba(255,255,255,0.38)" style={[styles.loginInput, rtl && styles.textRight]} />
+          <TextInput value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder={login.emailPlaceholder || 'you@example.com'} placeholderTextColor="rgba(255,255,255,0.38)" style={[styles.loginInput, rtl && styles.textRight]} />
           <TextInput value={password} onChangeText={setPassword} secureTextEntry placeholder={login.passwordPlaceholder || 'Password'} placeholderTextColor="rgba(255,255,255,0.38)" style={[styles.loginInput, rtl && styles.textRight]} />
           <Text style={[styles.statusText, rtl && styles.textRight]}>{status}</Text>
         </View>
@@ -295,7 +305,7 @@ export function LoginPreviewScreen({ language = 'en', onContinue }: { language?:
         </Pressable>
         {hasMobileFirebaseConfig() && <Pressable disabled={isLoading} onPress={() => authenticate('signup')} style={styles.outlineButton}><Text style={styles.outlineText}>{login.createAccount}</Text></Pressable>}
         <Pressable disabled={isLoading} onPress={() => authenticate('preview')} style={styles.previewButton}><Text style={styles.previewText}>{login.preview}</Text></Pressable>
-      </View>
+      </ScrollView>
     </PremiumBackground>
   );
 }
@@ -569,7 +579,21 @@ const styles = StyleSheet.create({
   featureLabel: { color: '#fff', fontSize: 11, fontFamily: royalFonts.uiBold, textAlign: 'center', lineHeight: 15 },
   featureChipDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: '#f6b544', position: 'absolute', bottom: 10 },
 
-  loginWrap: { flex: 1, paddingHorizontal: 26, justifyContent: 'center' },
+  loginWrap: { flexGrow: 1, paddingHorizontal: 26, paddingVertical: 32, justifyContent: 'center' },
+  splashBrandMark: { width: 88, height: 88 },
+  loginBrandMark: { width: 52, height: 52 },
+  googleButton: {
+    height: 54,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    marginTop: 18,
+    marginBottom: 4,
+  },
+  googleButtonText: { color: '#071512', fontSize: 15, fontFamily: royalFonts.uiBlack },
   loginCard: { marginTop: 26, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(255,211,111,0.20)', backgroundColor: 'rgba(255,255,255,0.06)', padding: 18, gap: 10 },
   loginLabel: { color: '#ffd36f', fontSize: 11, textTransform: 'uppercase', letterSpacing: 2, fontFamily: royalFonts.uiBlack },
   loginInput: { minHeight: 50, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', backgroundColor: 'rgba(0,0,0,0.24)', color: '#fff', paddingHorizontal: 14 },

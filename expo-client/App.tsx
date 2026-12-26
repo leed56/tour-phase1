@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Image, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { LanguageSelectScreen, LoginPreviewScreen, OnboardingScreen, SafetyAwarenessScreen, SplashScreen } from './src/IntroScreens';
+import { resolveMobileGoogleRedirect } from './src/mobileFirebaseAuth';
 import { createMobileTranslator, loadMobileLanguage, MobileLanguage, saveMobileLanguage } from './src/mobileI18n';
 import { getMobileOnboardingSlides } from './src/mobileOnboardingContent';
 import { type ConciergeContext } from './src/PremiumFlow';
@@ -54,6 +55,7 @@ export default function App() {
 
   useEffect(() => {
     initPurchases(setSubStatus);
+    void resolveMobileGoogleRedirect();
   }, []);
 
   useEffect(() => {

@@ -1,12 +1,18 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import {
   createUserWithEmailAndPassword,
   getAuth,
+  getRedirectResult,
+  GoogleAuthProvider,
   onAuthStateChanged,
   signInWithEmailAndPassword,
+  signInWithPopup,
+  signInWithRedirect,
   signOut,
   type User,
 } from 'firebase/auth';
+import { saveMobileUser } from './AuthStorage';
 import { getMobileFirebaseApp, hasMobileFirebaseConfig } from './mobileFirebaseApp';
 
 export { hasMobileFirebaseConfig } from './mobileFirebaseApp';
@@ -14,6 +20,7 @@ export { hasMobileFirebaseConfig } from './mobileFirebaseApp';
 export type MobileAuthUser = {
   uid: string;
   email: string | null;
+  displayName?: string | null;
   mode: 'firebase' | 'preview';
 };
 
@@ -23,10 +30,22 @@ function getFirebaseAuth() {
   return getAuth(getMobileFirebaseApp());
 }
 
+async function persistFirebaseUserProfile(user: User) {
+  const fallbackName = user.email ? user.email.split('@')[0] : 'Royal Traveler';
+  await saveMobileUser({
+    id: user.uid,
+    name: user.displayName?.trim() || fallbackName,
+    contact: user.email || '',
+    phone: user.phoneNumber || undefined,
+    memberTier: 'Premium',
+  }).catch(() => undefined);
+}
+
 function toMobileUser(user: User): MobileAuthUser {
   return {
     uid: user.uid,
     email: user.email,
+    displayName: user.displayName,
     mode: 'firebase',
   };
 }
@@ -51,15 +70,58 @@ export async function continueAsPreview(email = 'guest@ceylonroyaltravels.com') 
   return user;
 }
 
+export async function mobileSignInWithGoogle(): Promise<MobileAuthUser> {
+  if (!hasMobileFirebaseConfig()) {
+    return continueAsPreview('guest@ceylonroyaltravels.com');
+  }
+
+  if (Platform.OS !== 'web') {
+    throw new Error('Google Sign-In on native builds requires Google OAuth client configuration. Use email/password or web.');
+  }
+
+  const auth = getFirebaseAuth();
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+
+  try {
+    const credential = await signInWithPopup(auth, provider);
+    await persistFirebaseUserProfile(credential.user);
+    return toMobileUser(credential.user);
+  } catch (error: any) {
+    const code = error?.code || '';
+    if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+      await signInWithRedirect(auth, provider);
+      throw new Error('Redirecting to Google Sign-In...');
+    }
+    throw error;
+  }
+}
+
+export async function resolveMobileGoogleRedirect(): Promise<MobileAuthUser | null> {
+  if (Platform.OS !== 'web' || !hasMobileFirebaseConfig()) return null;
+  try {
+    const result = await getRedirectResult(getFirebaseAuth());
+    if (result?.user) {
+      await persistFirebaseUserProfile(result.user);
+      return toMobileUser(result.user);
+    }
+  } catch (error) {
+    console.warn('Google redirect resolution skipped', error);
+  }
+  return null;
+}
+
 export async function mobileSignIn(email: string, password: string) {
   if (!hasMobileFirebaseConfig()) return continueAsPreview(email || 'guest@ceylonroyaltravels.com');
   const credential = await signInWithEmailAndPassword(getFirebaseAuth(), email, password);
+  await persistFirebaseUserProfile(credential.user);
   return toMobileUser(credential.user);
 }
 
 export async function mobileSignUp(email: string, password: string) {
   if (!hasMobileFirebaseConfig()) return continueAsPreview(email || 'guest@ceylonroyaltravels.com');
   const credential = await createUserWithEmailAndPassword(getFirebaseAuth(), email, password);
+  await persistFirebaseUserProfile(credential.user);
   return toMobileUser(credential.user);
 }
 
@@ -80,6 +142,9 @@ export function subscribeMobileAuth(callback: (user: MobileAuthUser | null) => v
   }
 
   return onAuthStateChanged(getFirebaseAuth(), (user) => {
+    if (user) {
+      void persistFirebaseUserProfile(user);
+    }
     callback(user ? toMobileUser(user) : null);
   });
 }
