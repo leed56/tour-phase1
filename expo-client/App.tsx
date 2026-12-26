@@ -172,52 +172,48 @@ export default function App() {
   }
 
   if (stage === 'subscription') {
-    return (
-      <SafeAreaProvider>
-        <SubscriptionPaywallScreen
-          language={language}
-          onSubscribe={async () => {
-            if (await purchaseRoyalSubscription()) setStage('app');
-          }}
-          onSkip={async () => {
-            await setSubscriptionStatus('free');
-            setStage('app');
-          }}
-          onRestore={async () => {
-            if (await restoreRoyalSubscription()) setStage('app');
-          }}
-        />
-      </SafeAreaProvider>
+    return introShell(
+      <SubscriptionPaywallScreen
+        language={language}
+        onSubscribe={async () => {
+          if (await purchaseRoyalSubscription()) setStage('app');
+        }}
+        onSkip={async () => {
+          await setSubscriptionStatus('free');
+          setStage('app');
+        }}
+        onRestore={async () => {
+          if (await restoreRoyalSubscription()) setStage('app');
+        }}
+      />
     );
   }
 
   if (showInterceptPaywall) {
-    return (
-      <SafeAreaProvider>
-        <SubscriptionPaywallScreen
-          language={language}
-          onSubscribe={async () => {
-            if (!(await purchaseRoyalSubscription())) return;
-            setSubStatus('royal');
-            setShowInterceptPaywall(false);
-            if (pendingScreen) setScreenState(pendingScreen);
-          }}
-          onSkip={() => {
-            const target = pendingScreen;
-            setShowInterceptPaywall(false);
-            setPendingScreen(null);
-            if (target) {
-              setScreenState(target);
-            }
-          }}
-          onRestore={async () => {
-            if (!(await restoreRoyalSubscription())) return;
-            setSubStatus('royal');
-            setShowInterceptPaywall(false);
-            if (pendingScreen) setScreenState(pendingScreen);
-          }}
-        />
-      </SafeAreaProvider>
+    return introShell(
+      <SubscriptionPaywallScreen
+        language={language}
+        onSubscribe={async () => {
+          if (!(await purchaseRoyalSubscription())) return;
+          setSubStatus('royal');
+          setShowInterceptPaywall(false);
+          if (pendingScreen) setScreenState(pendingScreen);
+        }}
+        onSkip={() => {
+          const target = pendingScreen;
+          setShowInterceptPaywall(false);
+          setPendingScreen(null);
+          if (target) {
+            setScreenState(target);
+          }
+        }}
+        onRestore={async () => {
+          if (!(await restoreRoyalSubscription())) return;
+          setSubStatus('royal');
+          setShowInterceptPaywall(false);
+          if (pendingScreen) setScreenState(pendingScreen);
+        }}
+      />
     );
   }
 
