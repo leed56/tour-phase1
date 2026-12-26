@@ -149,9 +149,16 @@ Rules:
 }
 
 function buildConciergePrompt(request: ConciergeRequest) {
-  const messages = request.messages?.length
-    ? request.messages.slice(-8).map((message) => `${message.role || "user"}: ${message.content || ""}`).join("\n")
-    : `user: ${request.message || "Plan a Sri Lanka trip"}`;
+  const historyLines = (request.messages || [])
+    .slice(-8)
+    .map((message) => `${message.role || "user"}: ${message.content || ""}`);
+  if (request.message?.trim()) {
+    const latestLine = `user: ${request.message.trim()}`;
+    if (historyLines[historyLines.length - 1] !== latestLine) {
+      historyLines.push(latestLine);
+    }
+  }
+  const messages = historyLines.length ? historyLines.join("\n") : "user: Plan a Sri Lanka trip";
   const savedPlaces = request.savedPlaces?.length ? request.savedPlaces.join(", ") : "none";
 
   return `
