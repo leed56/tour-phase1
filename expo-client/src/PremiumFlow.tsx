@@ -30,6 +30,7 @@ import {
   type RegionalTour,
   type RegionalTourKey,
 } from './regionalToursData';
+import { getLocalizedRegionOptions } from './extraI18n';
 import { getSubscriptionStatus, purchaseRoyalSubscription, restoreRoyalSubscription, type SubStatus } from './SubscriptionState';
 import { SubscriptionPaywallScreen } from './SubscriptionPaywallScreen';
 import { royalFonts } from './theme/royalFonts';
@@ -453,7 +454,7 @@ function Catalogue({ cat, items, setScreen, onBack, onOpen, initialSearchQuery =
               <Text style={s.aiText}>{tCat('catalogue.destNote', { count: filteredItems.length, verified: verifiedCount })}</Text>
             </View>
             <RoyalFilterChips options={destFilters} active={destFilter} onChange={setDestFilter} />
-            <RoyalFilterChips options={REGIONAL_FILTER_OPTIONS} active={selectedRegion} onChange={setSelectedRegion} />
+            <RoyalFilterChips options={getLocalizedRegionOptions(language)} active={selectedRegion} onChange={setSelectedRegion} />
             {!loading && editorialPick ? (
               <MobilePressableScale onPress={() => onOpen(editorialPick)} style={s.editorialPress}>
                 <ImageBackground source={editorialPick.image} style={s.editorialHero} imageStyle={s.editorialHeroRadius}>
@@ -505,7 +506,7 @@ function Catalogue({ cat, items, setScreen, onBack, onOpen, initialSearchQuery =
               <Ionicons name="map-outline" size={18} color={royalTheme.colors.gold} />
               <Text style={s.aiText}>{tCat('catalogue.packageNote', { count: filteredItems.length })}</Text>
             </View>
-            <RoyalFilterChips options={REGIONAL_FILTER_OPTIONS} active={selectedRegion} onChange={setSelectedRegion} />
+            <RoyalFilterChips options={getLocalizedRegionOptions(language)} active={selectedRegion} onChange={setSelectedRegion} />
           </>
         ) : null}
 

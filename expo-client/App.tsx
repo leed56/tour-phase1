@@ -55,7 +55,11 @@ export default function App() {
 
   useEffect(() => {
     initPurchases(setSubStatus);
-    void resolveMobileGoogleRedirect();
+    resolveMobileGoogleRedirect().then(async (redirectUser) => {
+      if (!redirectUser) return;
+      const saved = await AsyncStorage.getItem('ceylon_royal_subscription_v1');
+      setStage(saved ? 'app' : 'subscription');
+    });
   }, []);
 
   useEffect(() => {

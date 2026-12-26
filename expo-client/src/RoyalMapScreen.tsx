@@ -11,6 +11,7 @@ import { RoyalScreenHeader } from './components/RoyalScreenHeader';
 import { RoyalVerifiedBadge } from './components/RoyalVerifiedBadge';
 import { pois } from './PoiHotelVehicleData';
 import { REGIONAL_FILTER_OPTIONS, poiMatchesRegion } from './regionalToursData';
+import { getLocalizedRegionOptions } from './extraI18n';
 import { getSubscriptionStatus, purchaseRoyalSubscription, restoreRoyalSubscription, type SubStatus } from './SubscriptionState';
 import { SubscriptionPaywallScreen } from './SubscriptionPaywallScreen';
 import { royalFonts } from './theme/royalFonts';
@@ -102,7 +103,7 @@ export function RoyalMapScreen({ onOpenPoi, highlightPoiId }: RoyalMapScreenProp
       <RoyalScreenHeader title={tMap('map.title')} subtitle={tMap('map.subtitle')} />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         <RoyalFilterChips options={filters} active={filter} onChange={setFilter} />
-        <RoyalFilterChips options={REGIONAL_FILTER_OPTIONS} active={selectedRegion} onChange={setSelectedRegion} />
+        <RoyalFilterChips options={getLocalizedRegionOptions(language)} active={selectedRegion} onChange={setSelectedRegion} />
 
         <View style={styles.statsRow}>
           <Text style={styles.statsText}>{tMap('map.stats', { count: pins.length, verified: verifiedCount })}</Text>

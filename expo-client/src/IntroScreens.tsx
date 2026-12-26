@@ -17,6 +17,7 @@ import {
 import { MobileLanguage, MobileTranslationKey, getAppSupportedLanguages } from './mobileI18n';
 import { getMobileLoginContent, getMobileOnboardingSlides, getMobileSafetyContent } from './mobileOnboardingContent';
 import { continueAsPreview, hasMobileFirebaseConfig, mobileSignIn, mobileSignInWithGoogle, mobileSignUp } from './mobileFirebaseAuth';
+import { getExtraCopy } from './extraI18n';
 import { royalFonts } from './theme/royalFonts';
 import { royalTheme } from './theme/royalTheme';
 
@@ -246,6 +247,7 @@ export function OnboardingScreen({ index, language = 'en', onNext, onSkip, t }: 
 
 export function LoginPreviewScreen({ language = 'en', onContinue }: { language?: MobileLanguage; onContinue: () => void; t?: (key: MobileTranslationKey) => string }) {
   const login = getMobileLoginContent(language);
+  const extra = getExtraCopy(language);
   const rtl = language === 'ar';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -290,7 +292,7 @@ export function LoginPreviewScreen({ language = 'en', onContinue }: { language?:
         {hasMobileFirebaseConfig() ? (
           <Pressable disabled={isLoading} onPress={() => authenticate('google')} style={[styles.googleButton, isLoading && styles.disabled]}>
             <Ionicons name="logo-google" size={20} color="#071512" />
-            <Text style={styles.googleButtonText}>Continue with Google</Text>
+            <Text style={styles.googleButtonText}>{extra.continueWithGoogle}</Text>
           </Pressable>
         ) : null}
 

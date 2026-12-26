@@ -53,6 +53,12 @@ const copy: Partial<Record<string, { explore: string; regions: string; tools: st
   fr: { explore: 'Explorer le Sri Lanka', regions: 'Explorer par région', tools: 'Outils de voyage', search: 'Rechercher des lieux ou circuits', names: ['Sud', 'Nord', 'Est', 'Hautes terres'] },
   de: { explore: 'Sri Lanka entdecken', regions: 'Nach Region entdecken', tools: 'Reisewerkzeuge', search: 'Orte oder Touren suchen', names: ['Süden', 'Norden', 'Osten', 'Hochland'] },
   ar: { explore: 'اكتشف سريلانكا', regions: 'استكشف حسب المنطقة', tools: 'أدوات السفر', search: 'ابحث عن أماكن أو جولات', names: ['الجنوب', 'الشمال', 'الشرق', 'المرتفعات'] },
+  zh: { explore: '探索斯里兰卡', regions: '按地区探索', tools: '旅行工具', search: '搜索景点或线路', names: ['南部海岸', '北部', '东部海岸', '中部高地'] },
+  pl: { explore: 'Odkryj Sri Lankę', regions: 'Odkrywaj według regionu', tools: 'Narzędzia podróży', search: 'Szukaj miejsc lub wycieczek', names: ['Południe', 'Północ', 'Wschód', 'Wyżyny'] },
+  hi: { explore: 'श्रीलंका की खोज करें', regions: 'क्षेत्र के अनुसार देखें', tools: 'यात्रा उपकरण', search: 'स्थान या टूर खोजें', names: ['दक्षिणी', 'उत्तरी', 'पूर्वी', 'पहाड़ी क्षेत्र'] },
+  ja: { explore: 'スリランカを旅する', regions: 'エリアから探す', tools: 'トラベルツール', search: 'スポットやツアーを検索', names: ['南部', '北部', '東部', '高地'] },
+  ru: { explore: 'Откройте Шри-Ланку', regions: 'Исследовать по регионам', tools: 'Инструменты путешествий', search: 'Поиск мест и туров', names: ['Юг', 'Север', 'Восток', 'Горы'] },
+  ko: { explore: '스리랑카 탐험하기', regions: '지역별 탐험', tools: '여행 도구', search: '장소 또는 투어 검색', names: ['남부', '북부', '동부', '고원 지대'] },
 };
 
 type Screen = 'home' | 'destinations' | 'hotels' | 'packages' | 'vehicles' | 'pois' | 'itinerary' | 'feed' | 'map' | 'ai' | 'profile' | 'antiscam';

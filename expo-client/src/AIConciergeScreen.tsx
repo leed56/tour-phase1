@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MobileLanguage } from './mobileI18n';
 import { getAICopy } from './mobileScreenCopy';
+import { getExtraCopy } from './extraI18n';
 import { buildSavedPlanFromReply, parseAssistantSections } from './conciergeUtils';
 import { FREE_TIER_DAILY_LIMIT, getConciergeUsageCount, incrementConciergeUsageCount } from './freeTierLimits';
 import { ConciergeChatMessage, sendConciergeChatMessage } from './tourismApi';
@@ -372,10 +373,10 @@ export function AIConciergeScreen({
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.foodRow}>
           {([
-            { id: 'any', label: 'Any Food' },
-            { id: 'halal', label: 'Halal' },
-            { id: 'vegetarian', label: 'Vegetarian' },
-            { id: 'seafood', label: 'Seafood' },
+            { id: 'any', label: getExtraCopy(language).foodAny },
+            { id: 'halal', label: getExtraCopy(language).foodHalal },
+            { id: 'vegetarian', label: getExtraCopy(language).foodVegetarian },
+            { id: 'seafood', label: getExtraCopy(language).foodSeafood },
           ] as const).map((opt) => (
             <Pressable
               key={opt.id}

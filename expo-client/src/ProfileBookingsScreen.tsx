@@ -6,6 +6,7 @@ import { MobileSkeletonProfile } from './MobileSkeleton';
 import { RoyalAvatar } from './components/RoyalAvatar';
 import { clearMobileUser, loadMobileUser, saveMobileUser, type MobileUser } from './AuthStorage';
 import { hasMobileFirebaseConfig, mobileSignInWithGoogle, mobileSignOut } from './mobileFirebaseAuth';
+import { getExtraCopy } from './extraI18n';
 import { BookingRequest, loadBookingRequests } from './BookingStorage';
 import { RoyalInquirySheet } from './components/RoyalInquirySheet';
 import { MobileFavorite } from './favorites';
@@ -281,7 +282,7 @@ export function ProfileBookingsScreen() {
         <View style={styles.googleCard}>
           <Pressable disabled={googleBusy} onPress={() => void handleGoogleSignIn()} style={[styles.googleBtn, googleBusy && { opacity: 0.6 }]}>
             <Ionicons name="logo-google" size={18} color="#071512" />
-            <Text style={styles.googleBtnText}>{googleBusy ? 'Signing in with Google...' : 'Continue with Google'}</Text>
+            <Text style={styles.googleBtnText}>{googleBusy ? getExtraCopy(language).signingInGoogle : getExtraCopy(language).continueWithGoogle}</Text>
           </Pressable>
           {googleError ? <Text style={styles.googleErrorText}>{googleError}</Text> : null}
         </View>

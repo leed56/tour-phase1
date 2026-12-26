@@ -40,6 +40,7 @@ import { createTourismBookingInquiry, GeneratedItinerary, generateTourismItinera
 import { loadMobileUser } from './AuthStorage';
 import { saveBookingRequest } from './BookingStorage';
 import { REGIONAL_FILTER_OPTIONS, getHotelsForRegion, getRegionalTourByKey, type RegionalTourKey } from './regionalToursData';
+import { getExtraCopy, getLocalizedRegionOptions } from './extraI18n';
 import { hotels as allHotels, pois as allPois } from './PoiHotelVehicleData';
 import { RoyalButton } from './components/RoyalButton';
 import { RoyalCard } from './components/RoyalCard';
@@ -365,9 +366,9 @@ export function ItineraryGeneratorPreview({
         </View>
       )}
 
-      <Text style={[screenStyles.sectionTitle, { textAlign }]}>Choose Sri Lanka Region</Text>
+      <Text style={[screenStyles.sectionTitle, { textAlign }]}>{getExtraCopy(language).chooseRegion}</Text>
       <View style={[screenStyles.chips, { flexDirection: rowDirection }]}>
-        {REGIONAL_FILTER_OPTIONS.map((option) => (
+        {getLocalizedRegionOptions(language).map((option) => (
           <Pressable
             key={option.key}
             onPress={() => {
