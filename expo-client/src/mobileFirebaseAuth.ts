@@ -14,6 +14,7 @@ import {
 } from 'firebase/auth';
 import { saveMobileUser } from './AuthStorage';
 import { getMobileFirebaseApp, hasMobileFirebaseConfig } from './mobileFirebaseApp';
+import { syncSubscriptionUser } from './SubscriptionState';
 
 export { hasMobileFirebaseConfig } from './mobileFirebaseApp';
 
@@ -39,6 +40,7 @@ async function persistFirebaseUserProfile(user: User) {
     phone: user.phoneNumber || undefined,
     memberTier: 'Premium',
   }).catch(() => undefined);
+  void syncSubscriptionUser(user.uid);
 }
 
 function toMobileUser(user: User): MobileAuthUser {
@@ -127,6 +129,7 @@ export async function mobileSignUp(email: string, password: string) {
 
 export async function mobileSignOut() {
   await AsyncStorage.removeItem(PREVIEW_USER_KEY);
+  void syncSubscriptionUser(null);
   if (hasMobileFirebaseConfig()) await signOut(getFirebaseAuth());
 }
 
