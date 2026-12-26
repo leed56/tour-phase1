@@ -72,16 +72,14 @@ export function RoyalInquirySheet({
   const openWhatsApp = async () => {
     await persistInquiry('inquiry-sheet-whatsapp');
     const message = `Ceylon Royal Travels quote request\n${title}\n${summary}`;
-    const url = settings?.whatsappNumber
-      ? buildMobileWhatsAppUrl(settings.whatsappNumber, message)
-      : `https://wa.me/?text=${encodeURIComponent(message)}`;
+    const url = buildMobileWhatsAppUrl(settings?.whatsappNumber || '94714938118', message);
     Linking.openURL(url).catch(() => undefined);
     onClose();
   };
 
   const openEmail = async () => {
     await persistInquiry('inquiry-sheet-email');
-    const recipient = settings?.contactEmail || 'concierge@ceylonroyaltravels.com';
+    const recipient = settings?.contactEmail || 'inquiry@disruptive.lk';
     const subject = encodeURIComponent(`Quote request: ${title}`);
     const body = encodeURIComponent(`${summary}\n\nPlease share a quote-ready Sri Lanka plan.`);
     Linking.openURL(`mailto:${recipient}?subject=${subject}&body=${body}`).catch(() => undefined);

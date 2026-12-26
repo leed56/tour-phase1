@@ -222,14 +222,14 @@ export function AIConciergeScreen({
   };
 
   const handleSendWhatsApp = () => {
-    if (!bookingSettings) return;
-    const url = buildMobileWhatsAppUrl(bookingSettings.whatsappNumber, buildContactMessage());
+    const number = bookingSettings?.whatsappNumber || '94714938118';
+    const url = buildMobileWhatsAppUrl(number, buildContactMessage());
     Linking.openURL(url).catch(() => undefined);
     setShowContactPanel(false);
   };
 
   const handleSendEmail = () => {
-    const email = bookingSettings?.contactEmail || 'concierge@ceylonroyaltravels.com';
+    const email = bookingSettings?.contactEmail || 'inquiry@disruptive.lk';
     const subject = encodeURIComponent('Ceylon Royal Travels — concierge quote request');
     const body = encodeURIComponent(buildContactMessage());
     Linking.openURL(`mailto:${email}?subject=${subject}&body=${body}`).catch(() => undefined);

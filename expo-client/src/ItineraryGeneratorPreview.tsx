@@ -322,13 +322,12 @@ export function ItineraryGeneratorPreview({
     `Ceylon Royal Travels quote request\n${proposalTitle}\n${tripDays} days · ${travelers} travelers · ${budgetLabel(t, budgetLevel)}\nStart: ${startLocation}\nTravel: ${travelMonthLabel(t, travelMonth)}\nHotels: ${selectedHotels.join(', ')}`;
 
   const openWhatsApp = () => {
-    const number = bookingSettings?.whatsappNumber || '';
-    if (!number) { setQuoteSent(true); return; }
+    const number = bookingSettings?.whatsappNumber || '94714938118';
     Linking.openURL(buildMobileWhatsAppUrl(number, buildQuoteMessage())).catch(() => setQuoteSent(true));
   };
 
   const openEmail = () => {
-    const email = bookingSettings?.contactEmail || 'concierge@ceylonroyaltravels.com';
+    const email = bookingSettings?.contactEmail || 'inquiry@disruptive.lk';
     const subject = encodeURIComponent(`Quote request: ${proposalTitle}`);
     const body = encodeURIComponent(buildQuoteMessage());
     Linking.openURL(`mailto:${email}?subject=${subject}&body=${body}`).catch(() => setQuoteSent(true));

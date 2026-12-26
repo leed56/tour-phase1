@@ -9,8 +9,8 @@ export type MobileBookingSettings = {
 };
 
 export const defaultMobileBookingSettings: MobileBookingSettings = {
-  whatsappNumber: '94770000000',
-  contactEmail: 'concierge@ceylonroyaltravels.com',
+  whatsappNumber: '94714938118',
+  contactEmail: 'inquiry@disruptive.lk',
   inquiryIntro: 'Tell us your preferred date, travelers, pickup city, and any special requests.',
   depositRules: 'A refundable deposit may be requested after availability is confirmed by the concierge team.',
   autoReply: 'Thank you. Your booking inquiry has been received. A Ceylon Royal concierge will contact you shortly.',
