@@ -253,24 +253,28 @@ export function AIConciergeScreen({
     );
   }
 
+  const hasConversation = messages.length > 1;
+
   return (
     <View style={styles.panel}>
-      <RoyalCard variant="emerald" style={styles.heroCard} contentStyle={styles.heroContent}>
-        <View style={[styles.heroTop, { flexDirection: rowDirection }]}> 
-          <View style={styles.iconCircle}><Ionicons name="sparkles" size={30} color={royalTheme.colors.gold} /></View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.kicker, { textAlign }]}>{conciergeKicker(tConcierge, replyMode)}</Text>
-            <Text style={[styles.title, { textAlign }]}>{copy.title}</Text>
+      {!hasConversation ? (
+        <RoyalCard variant="emerald" style={styles.heroCard} contentStyle={styles.heroContent}>
+          <View style={[styles.heroTop, { flexDirection: rowDirection }]}> 
+            <View style={styles.iconCircle}><Ionicons name="sparkles" size={24} color={royalTheme.colors.gold} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.kicker, { textAlign }]}>{conciergeKicker(tConcierge, replyMode)}</Text>
+              <Text style={[styles.title, { textAlign }]}>{copy.title}</Text>
+            </View>
           </View>
-        </View>
-        <Text style={[styles.text, { textAlign }]}>{copy.text}</Text>
-        <View style={[styles.intelRow, { flexDirection: rowDirection }]}> 
-          <IntelPill icon="map-outline" label={tConcierge('concierge.intel.route')} />
-          <IntelPill icon="bed-outline" label={tConcierge('concierge.intel.hotels')} />
-          <IntelPill icon="car-sport-outline" label={tConcierge('concierge.intel.vehicle')} />
-          <IntelPill icon="shield-checkmark-outline" label={tConcierge('concierge.intel.safety')} />
-        </View>
-      </RoyalCard>
+          <Text style={[styles.text, { textAlign }]}>{copy.text}</Text>
+          <View style={[styles.intelRow, { flexDirection: rowDirection }]}> 
+            <IntelPill icon="map-outline" label={tConcierge('concierge.intel.route')} />
+            <IntelPill icon="bed-outline" label={tConcierge('concierge.intel.hotels')} />
+            <IntelPill icon="car-sport-outline" label={tConcierge('concierge.intel.vehicle')} />
+            <IntelPill icon="shield-checkmark-outline" label={tConcierge('concierge.intel.safety')} />
+          </View>
+        </RoyalCard>
+      ) : null}
 
       {subStatus === 'free' && (
         <View style={[styles.gatingBanner, { flexDirection: rowDirection }]}>
@@ -284,17 +288,21 @@ export function AIConciergeScreen({
         </View>
       )}
 
-      <Text style={[styles.sectionLabel, { textAlign }]}>{tConcierge('concierge.quickStarts')}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.quickWrap, { flexDirection: rowDirection }]}> 
-        {suggested.map((prompt) => (
-          <Pressable key={prompt} style={styles.quickChip} onPress={() => sendPrompt(prompt)} disabled={isSending}>
-            <Ionicons name="flash" size={13} color={royalTheme.colors.gold} />
-            <Text style={[styles.quickText, { textAlign }]}>{prompt}</Text>
-          </Pressable>
-        ))}
-      </ScrollView>
+      {!hasConversation ? (
+        <View style={styles.quickSection}>
+          <Text style={[styles.sectionLabel, { textAlign }]}>{tConcierge('concierge.quickStarts')}</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.quickWrap, { flexDirection: rowDirection }]}> 
+            {suggested.map((prompt) => (
+              <Pressable key={prompt} style={styles.quickChip} onPress={() => sendPrompt(prompt)} disabled={isSending}>
+                <Ionicons name="flash" size={13} color={royalTheme.colors.gold} />
+                <Text style={[styles.quickText, { textAlign }]} numberOfLines={2}>{prompt}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
 
-      <ScrollView ref={chatScrollRef} style={styles.chatScroll} contentContainerStyle={styles.chatBox} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={chatScrollRef} style={styles.chatScroll} contentContainerStyle={styles.chatBox} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {messages.map((message) => {
           const userAlign = isRTL ? 'flex-start' : 'flex-end';
           const assistantAlign = isRTL ? 'flex-end' : 'flex-start';
@@ -329,49 +337,52 @@ export function AIConciergeScreen({
         )}
       </ScrollView>
 
-      <View style={[styles.inputRow, { flexDirection: rowDirection }]}> 
-        <TextInput
-          value={input}
-          onChangeText={setInput}
-          placeholder={tConcierge('concierge.inputPlaceholder')}
-          placeholderTextColor="rgba(255,255,255,0.35)"
-          style={[styles.input, { textAlign }]}
-          multiline
-        />
-        <Pressable onPress={() => sendPrompt(input)} disabled={!canSend} style={[styles.sendButton, !canSend && styles.sendButtonDisabled]}>
-          {isSending ? <ActivityIndicator size="small" color="#080705" /> : <Ionicons name="send" size={18} color="#080705" />}
-        </Pressable>
-      </View>
-
-      <View style={[styles.actionRow, { flexDirection: rowDirection }]}>
-        <RoyalButton label={tConcierge('concierge.requestQuote')} icon="diamond-outline" variant="outline" onPress={handleRequestQuote} disabled={!latestAssistantReply} style={styles.actionButton} />
-        <RoyalButton label={tConcierge('concierge.saveLatest')} icon="bookmark-outline" variant="gold" onPress={saveLatestPlan} disabled={!latestAssistantReply || isSaving} style={styles.actionButton} />
-      </View>
-
-      {showContactPanel ? (
-        <View style={styles.contactPanel}>
-          <View style={[styles.contactPanelHeader, { flexDirection: rowDirection }]}>
-            <Ionicons name="paper-plane-outline" size={18} color={royalTheme.colors.gold} />
-            <Text style={[styles.contactPanelTitle, { textAlign }]}>{tConcierge('concierge.contactPanelTitle')}</Text>
+      <View style={styles.composerDock}>
+        {latestAssistantReply ? (
+          <View style={[styles.actionRow, { flexDirection: rowDirection }]}>
+            <RoyalButton label={tConcierge('concierge.requestQuote')} icon="diamond-outline" variant="outline" onPress={handleRequestQuote} style={styles.actionButton} />
+            <RoyalButton label={tConcierge('concierge.saveLatest')} icon="bookmark-outline" variant="gold" onPress={saveLatestPlan} disabled={isSaving} style={styles.actionButton} />
           </View>
-          <Text style={[styles.contactPanelText, { textAlign }]}>{tConcierge('concierge.contactPanelText')}</Text>
-          <View style={[styles.contactActions, { flexDirection: rowDirection }]}>
-            <Pressable onPress={handleSendWhatsApp} style={styles.whatsappButton}>
-              <Ionicons name="logo-whatsapp" color="#07140f" size={18} />
-              <Text style={styles.whatsappText}>{tConcierge('concierge.sendWhatsApp')}</Text>
-            </Pressable>
-            <Pressable onPress={handleSendEmail} style={styles.emailButton}>
-              <Ionicons name="mail" color="#ffd275" size={18} />
-              <Text style={styles.emailText}>{tConcierge('concierge.sendEmail')}</Text>
+        ) : null}
+
+        {showContactPanel ? (
+          <View style={styles.contactPanel}>
+            <View style={[styles.contactPanelHeader, { flexDirection: rowDirection }]}>
+              <Ionicons name="paper-plane-outline" size={18} color={royalTheme.colors.gold} />
+              <Text style={[styles.contactPanelTitle, { textAlign }]}>{tConcierge('concierge.contactPanelTitle')}</Text>
+            </View>
+            <Text style={[styles.contactPanelText, { textAlign }]}>{tConcierge('concierge.contactPanelText')}</Text>
+            <View style={[styles.contactActions, { flexDirection: rowDirection }]}>
+              <Pressable onPress={handleSendWhatsApp} style={styles.whatsappButton}>
+                <Ionicons name="logo-whatsapp" color="#07140f" size={18} />
+                <Text style={styles.whatsappText}>{tConcierge('concierge.sendWhatsApp')}</Text>
+              </Pressable>
+              <Pressable onPress={handleSendEmail} style={styles.emailButton}>
+                <Ionicons name="mail" color="#ffd275" size={18} />
+                <Text style={styles.emailText}>{tConcierge('concierge.sendEmail')}</Text>
+              </Pressable>
+            </View>
+            <Pressable onPress={() => setShowContactPanel(false)}>
+              <Text style={styles.contactPanelClose}>{tConcierge('concierge.contactPanelClose')}</Text>
             </Pressable>
           </View>
-          <Pressable onPress={() => setShowContactPanel(false)}>
-            <Text style={styles.contactPanelClose}>{tConcierge('concierge.contactPanelClose')}</Text>
+        ) : null}
+
+        <View style={[styles.inputRow, { flexDirection: rowDirection }]}> 
+          <TextInput
+            value={input}
+            onChangeText={setInput}
+            placeholder={tConcierge('concierge.inputPlaceholder')}
+            placeholderTextColor="rgba(255,255,255,0.42)"
+            style={[styles.input, { textAlign }]}
+            multiline
+            onSubmitEditing={() => { if (canSend) void sendPrompt(input); }}
+          />
+          <Pressable onPress={() => sendPrompt(input)} disabled={!canSend} style={[styles.sendButton, !canSend && styles.sendButtonDisabled]}>
+            {isSending ? <ActivityIndicator size="small" color="#080705" /> : <Ionicons name="send" size={18} color="#080705" />}
           </Pressable>
         </View>
-      ) : null}
-
-      <Text style={[styles.note, { textAlign }]}>{tConcierge('concierge.note')}</Text>
+      </View>
     </View>
   );
 }
@@ -381,23 +392,31 @@ function IntelPill({ icon, label }: { icon: keyof typeof Ionicons.glyphMap; labe
 }
 
 const styles = StyleSheet.create({
-  panel: { gap: 14 },
-  heroCard: { borderRadius: 30 },
-  heroContent: { padding: 18 },
-  heroTop: { alignItems: 'center', gap: 14 },
-  iconCircle: { width: 62, height: 62, borderRadius: 31, borderWidth: 1, borderColor: 'rgba(212,175,55,0.34)', backgroundColor: 'rgba(212,175,55,0.10)', alignItems: 'center', justifyContent: 'center' },
+  panel: { flex: 1, minHeight: 0, paddingHorizontal: 14, paddingBottom: 14, gap: 10 },
+  heroCard: { borderRadius: 24 },
+  heroContent: { padding: 14 },
+  heroTop: { alignItems: 'center', gap: 12 },
+  iconCircle: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(212,175,55,0.34)', backgroundColor: 'rgba(212,175,55,0.10)', alignItems: 'center', justifyContent: 'center' },
   kicker: { color: royalTheme.colors.gold, fontSize: 10, fontFamily: royalFonts.uiBlack, textTransform: 'uppercase', letterSpacing: 1.4 },
-  title: { color: '#fff', fontSize: 28, fontFamily: royalFonts.display, marginTop: 4 },
-  text: { color: 'rgba(255,255,255,0.66)', fontSize: 14, lineHeight: 22, marginTop: 12, fontFamily: royalFonts.ui },
-  intelRow: { flexWrap: 'wrap', gap: 8, marginTop: 16 },
-  intelPill: { borderRadius: 999, borderWidth: 1, borderColor: 'rgba(244,183,68,0.18)', backgroundColor: 'rgba(244,183,68,0.08)', paddingHorizontal: 10, paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 5 },
-  intelText: { color: royalTheme.colors.goldSoft, fontSize: 11, fontFamily: royalFonts.uiBlack },
-  sectionLabel: { color: '#fff', fontSize: 15, fontFamily: royalFonts.uiBlack, marginTop: 4 },
+  title: { color: '#fff', fontSize: 22, fontFamily: royalFonts.display, marginTop: 2 },
+  text: { color: 'rgba(255,255,255,0.66)', fontSize: 13, lineHeight: 19, marginTop: 8, fontFamily: royalFonts.ui },
+  intelRow: { flexWrap: 'wrap', gap: 6, marginTop: 10 },
+  intelPill: { borderRadius: 999, borderWidth: 1, borderColor: 'rgba(244,183,68,0.18)', backgroundColor: 'rgba(244,183,68,0.08)', paddingHorizontal: 9, paddingVertical: 5, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  intelText: { color: royalTheme.colors.goldSoft, fontSize: 10, fontFamily: royalFonts.uiBlack },
+  quickSection: { gap: 6 },
+  sectionLabel: { color: '#fff', fontSize: 14, fontFamily: royalFonts.uiBlack },
   quickWrap: { gap: 8, paddingRight: 8 },
-  quickChip: { maxWidth: 250, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(212,175,55,0.22)', backgroundColor: 'rgba(212,175,55,0.08)', paddingHorizontal: 12, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  quickChip: { maxWidth: 235, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(212,175,55,0.22)', backgroundColor: 'rgba(212,175,55,0.08)', paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 6 },
   quickText: { color: '#d4af37', fontSize: 11, fontFamily: royalFonts.uiBlack, flexShrink: 1 },
-  chatScroll: { maxHeight: 380, marginTop: 2 },
-  chatBox: { gap: 10, paddingBottom: 6 },
+  chatScroll: { flex: 1, minHeight: 0 },
+  chatBox: { gap: 10, paddingVertical: 4, paddingBottom: 12 },
+  composerDock: {
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.08)',
+    paddingTop: 10,
+    gap: 8,
+    backgroundColor: royalTheme.colors.background,
+  },
   message: { borderRadius: 22, padding: 14 },
   userMessage: { backgroundColor: '#d4af37', maxWidth: '86%' },
   assistantMessage: { backgroundColor: 'rgba(255,255,255,0.075)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)', maxWidth: '94%' },

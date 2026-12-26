@@ -186,31 +186,39 @@ export function PremiumHomeDashboard({ setScreen, onSearch, onOpenPoi }: Props) 
           </Pressable>
         </View>}
         <View style={styles.sectionHead}><Text style={styles.heading}>{tHome('home.editorial.title')}</Text></View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
-          {picks.map(pick => <Pressable key={pick.id} accessibilityRole="button" accessibilityLabel={pick.title} style={styles.pickCard}
-            onPress={() => pick.poiId ? openPoi(pick.poiId) : setScreen(pick.screen)}>
-            <PhotoCard source={pick.image} fallbackIcon="image-outline">
-              <Text style={styles.regionName}>{pick.title}</Text>
-              <Text style={styles.regionPlace}>{pick.tag}</Text>
-            </PhotoCard>
-          </Pressable>)}
-        </ScrollView>
+        <View style={styles.regionGrid}>
+          {picks.map(pick => (
+            <Pressable key={pick.id} accessibilityRole="button" accessibilityLabel={pick.title}
+              style={({ pressed }) => [styles.pickGridCard, pressed && styles.pressed]}
+              onPress={() => pick.poiId ? openPoi(pick.poiId) : setScreen(pick.screen)}>
+              <PhotoCard source={pick.image} fallbackIcon="image-outline">
+                <Text style={styles.regionName} numberOfLines={2}>{pick.title}</Text>
+                <Text style={styles.regionPlace} numberOfLines={1}>{pick.tag}</Text>
+              </PhotoCard>
+            </Pressable>
+          ))}
+        </View>
         <View style={styles.sectionHead}>
           <Text style={styles.heading}>{tMain('home.popularDestinations')}</Text>
           <Pressable onPress={() => setScreen('destinations')}><Text style={styles.link}>{tMain('home.viewAll')} ›</Text></Pressable>
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
+        <View style={styles.regionGrid}>
           {[
             { name: 'Sigiriya', id: 'sigiriya-rock', area: tHome('home.dest.central'), image: alternatePhoto('sigiriya-rock', 1, sigiriya) },
             { name: 'Mirissa', id: 'mirissa-beach', area: tHome('home.dest.southern'), image: alternatePhoto('mirissa-beach', 1, mirissa) },
             { name: 'Galle', id: 'galle-fort', area: tHome('home.dest.southern'), image: alternatePhoto('galle-fort', 1, galle) },
             { name: 'Ella', id: 'ella-nine-arch', area: tHome('home.dest.uva'), image: alternatePhoto('ella-nine-arch', 1, ella) },
-          ].map(place => <Pressable key={place.id} accessibilityRole="button" accessibilityLabel={place.name} style={styles.placeCard} onPress={() => openPoi(place.id)}>
-            <PhotoCard source={place.image} fallbackIcon="image-outline">
-              <Text style={styles.regionName}>{place.name}</Text><Text style={styles.regionPlace}>{place.area}</Text>
-            </PhotoCard>
-          </Pressable>)}
-        </ScrollView>
+          ].map(place => (
+            <Pressable key={place.id} accessibilityRole="button" accessibilityLabel={place.name}
+              style={({ pressed }) => [styles.regionCard, pressed && styles.pressed]}
+              onPress={() => openPoi(place.id)}>
+              <PhotoCard source={place.image} fallbackIcon="image-outline">
+                <Text style={styles.regionName}>{place.name}</Text>
+                <Text style={styles.regionPlace}>{place.area}</Text>
+              </PhotoCard>
+            </Pressable>
+          ))}
+        </View>
         <View style={styles.sectionHead}><Text style={styles.heading}>{words.tools}</Text></View>
         <View style={styles.tools}>
           {tools.map(tool => (
@@ -248,9 +256,12 @@ function IconAction({ icon, label, onPress, compact }: { icon: DashboardIconName
 
 function TourCarousel({ t, onOpen }: { t: HomeTranslator; onOpen: (tour: RegionalTour) => void }) {
   const railRef = useRef<ScrollView>(null);
+  const { width } = useWindowDimensions();
   const [railWidth, setRailWidth] = useState(0);
   const [index, setIndex] = useState(0);
-  const interval = TOUR_CARD_WIDTH + TOUR_CARD_GAP;
+  const effectiveContainer = railWidth || Math.min(430, Math.max(300, width - 36));
+  const cardWidth = Math.max(260, effectiveContainer - 24);
+  const interval = cardWidth + TOUR_CARD_GAP;
   const goTo = (next: number) => {
     const bounded = Math.max(0, Math.min(REGIONAL_TOURS.length - 1, next));
     setIndex(bounded);
@@ -259,41 +270,30 @@ function TourCarousel({ t, onOpen }: { t: HomeTranslator; onOpen: (tour: Regiona
   return <View>
     <ScrollView ref={railRef} horizontal showsHorizontalScrollIndicator={false}
       onLayout={event => setRailWidth(event.nativeEvent.layout.width)}
-      contentContainerStyle={[styles.rail, { paddingRight: Math.max(4, railWidth - TOUR_CARD_WIDTH) }]}
+      contentContainerStyle={[styles.rail, { paddingRight: Math.max(12, effectiveContainer - cardWidth) }]}
       snapToInterval={interval} decelerationRate="fast" scrollEventThrottle={16}
       onScroll={event => {
         const next = Math.max(0, Math.min(REGIONAL_TOURS.length - 1, Math.round(Math.abs(event.nativeEvent.contentOffset.x) / interval)));
         setIndex(previous => previous === next ? previous : next);
       }}>
-      {REGIONAL_TOURS.map(tour => <TourCard key={tour.id} tour={tour} onPress={() => onOpen(tour)} />)}
+      {REGIONAL_TOURS.map(tour => <TourCard key={tour.id} tour={tour} width={cardWidth} onPress={() => onOpen(tour)} />)}
     </ScrollView>
-    <View style={styles.carouselControls}>
-      <Text style={styles.carouselHint}>{t('home.tours.browse')}</Text>
-      <Text style={styles.carouselCount} accessibilityLabel={t('home.tours.position', { current: index + 1, total: REGIONAL_TOURS.length })}>
-        {String(index + 1).padStart(2, '0')} / {String(REGIONAL_TOURS.length).padStart(2, '0')}
-      </Text>
-      <View style={styles.carouselButtons}>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('home.tours.previous')} disabled={index === 0}
-          accessibilityState={{ disabled: index === 0 }} hitSlop={4} onPress={() => goTo(index - 1)}
-          style={[styles.carouselButton, index === 0 && styles.carouselButtonDisabled]}>
-          <View style={styles.reverseIcon}><DashboardIcon name="chevron-forward-outline" color={homePalette.brass} size={16} /></View>
+    <View style={styles.dotsRow}>
+      {REGIONAL_TOURS.map((tour, dotIndex) => (
+        <Pressable key={tour.id} onPress={() => goTo(dotIndex)} hitSlop={6} accessibilityLabel={t('home.tours.position', { current: dotIndex + 1, total: REGIONAL_TOURS.length })}>
+          <View style={[styles.carouselDot, dotIndex === index && styles.carouselDotActive]} />
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('home.tours.next')} disabled={index === REGIONAL_TOURS.length - 1}
-          accessibilityState={{ disabled: index === REGIONAL_TOURS.length - 1 }} hitSlop={4} onPress={() => goTo(index + 1)}
-          style={[styles.carouselButton, index === REGIONAL_TOURS.length - 1 && styles.carouselButtonDisabled]}>
-          <DashboardIcon name="chevron-forward-outline" color={homePalette.brass} size={16} />
-        </Pressable>
-      </View>
+      ))}
     </View>
   </View>;
 }
 
-function TourCard({ tour, onPress }: { tour: RegionalTour; onPress: () => void }) {
+function TourCard({ tour, width, onPress }: { tour: RegionalTour; width: number; onPress: () => void }) {
   const photos = getVerifiedPoiImages(tourPhotoIds[tour.region]);
   const [photoIndex, setPhotoIndex] = useState(0);
   const source = photos[photoIndex]?.source;
   return <Pressable accessibilityRole="button" accessibilityLabel={`${tour.title}, ${tour.duration}`}
-    onPress={onPress} style={({ pressed }) => [styles.tourCard, pressed && styles.pressed]}>
+    onPress={onPress} style={({ pressed }) => [styles.tourCard, { width }, pressed && styles.pressed]}>
     <View style={styles.tourPhoto}>
       {source ? <Image source={source} style={styles.photoImage} resizeMode="cover" onError={() => setPhotoIndex(index => index + 1)} /> :
         <View style={styles.photoFallback}><DashboardIcon name="compass-outline" color={homePalette.brass} size={32} /></View>}
@@ -328,7 +328,7 @@ function PhotoCard({ source, fallbackIcon, showIcon, children }: { source: Image
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: homePalette.paper },
-  content: { paddingHorizontal: 18, paddingTop: 13, paddingBottom: 28 },
+  content: { paddingHorizontal: 18, paddingTop: 13, paddingBottom: 112 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 17 },
   brandLockup: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   compactBrandLockup: { gap: 6 },
@@ -405,6 +405,10 @@ const styles = StyleSheet.create({
   memberCopy: { flex: 1, gap: 3 },
   memberTitle: { ...mediumText, color: '#FFFFFF', fontSize: 16 },
   memberDescription: { color: homePalette.muted, fontFamily: royalFonts.ui, fontSize: 12, lineHeight: 17 },
+  pickGridCard: { flexBasis: '47%', flexGrow: 1, height: 152, borderRadius: 17, overflow: 'hidden' },
+  dotsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, marginTop: 12 },
+  carouselDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.24)' },
+  carouselDotActive: { width: 20, backgroundColor: homePalette.brass },
   pickCard: { width: 220, height: 160 },
   placeCard: { width: 176, height: 156 },
 });

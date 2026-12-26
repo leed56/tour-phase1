@@ -174,10 +174,11 @@ Return ONLY valid JSON:
 }
 
 Rules:
+- Directly answer the user's specific dates, companions, halal/family needs, or destinations with concrete Sri Lanka route, hotel, and chauffeur recommendations — never ask for details they already provided or give a generic welcome.
 - Focus on Sri Lanka tourism, hotels, routes, vehicles, packages, halal/family needs, beaches, culture, wildlife, and concierge planning.
 - Do not claim real-time availability or final prices.
-- Keep the answer under 140 words.
-- Always recommend verification by the booking team for hotels, vehicles, guides, tickets, and prices.
+- Keep the answer practical and under 160 words.
+- Briefly note that the booking team verifies final hotels, vehicles, and prices.
 `;
 }
 
