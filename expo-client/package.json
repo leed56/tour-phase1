@@ -9,6 +9,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "web:lan": "expo start --web --lan",
+    "export:web": "expo export --platform web --output-dir dist",
     "clear": "expo start --clear --tunnel",
     "typecheck": "tsc --noEmit",
     "qa:smoke": "node ../scripts/qa-smoke.mjs",

@@ -16,6 +16,9 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Install root Admin CMS dependencies
+        run: npm install --include=optional
+
       - name: Install Expo web dependencies
         working-directory: expo-client
         run: |
@@ -26,6 +29,9 @@ jobs:
       - name: Build Expo web app
         working-directory: expo-client
         run: npx expo export --platform web --output-dir dist
+
+      - name: Build Admin CMS into /admin
+        run: npm run build:admin
 
       - name: Deploy to Firebase Hosting
         uses: FirebaseExtended/action-hosting-deploy@v0

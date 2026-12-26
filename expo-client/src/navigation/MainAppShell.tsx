@@ -96,8 +96,14 @@ export function MainAppShell() {
     );
   };
 
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      document.documentElement.dir = isRTL ? 'rtl' : 'ltr';
+    }
+  }, [isRTL]);
+
   return (
-    <View style={[styles.app, isRTL && styles.rtlRoot]}>
+    <View style={[styles.app, Platform.OS !== 'web' && isRTL ? { direction: 'rtl' } : undefined]}>
       <View style={styles.contentArea}>{renderRootContent()}</View>
 
       {overlay ? (
@@ -149,7 +155,6 @@ export function MainAppShell() {
 
 const styles = StyleSheet.create({
   app: { flex: 1, backgroundColor: royalTheme.colors.background },
-  rtlRoot: { direction: 'rtl' as const },
   contentArea: { flex: 1 },
   scrollArea: { flex: 1 },
   content: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 120 },

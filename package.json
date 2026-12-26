@@ -6,6 +6,9 @@
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
+    "build:admin": "vite build --outDir expo-client/dist/admin --emptyOutDir",
+    "build:web": "npm --prefix expo-client run export:web && npm run build:admin",
+    "preview:web": "node scripts/serve-unified-web.mjs",
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",

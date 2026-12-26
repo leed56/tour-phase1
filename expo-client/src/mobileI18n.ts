@@ -18,7 +18,7 @@ export const MOBILE_LANGUAGE_KEY = 'ceylon_royal_travels_language_v1';
 
 export const mobileLanguages: { code: MobileLanguage; englishName: string; nativeName: string; direction: 'ltr' | 'rtl' }[] = [
   { code: 'en', englishName: 'English', nativeName: 'English', direction: 'ltr' },
-  { code: 'fr', englishName: 'French', nativeName: 'Francais', direction: 'ltr' },
+  { code: 'fr', englishName: 'French', nativeName: 'Français', direction: 'ltr' },
   { code: 'de', englishName: 'German', nativeName: 'Deutsch', direction: 'ltr' },
   { code: 'ru', englishName: 'Russian', nativeName: 'Русский', direction: 'ltr' },
   { code: 'ar', englishName: 'Arabic', nativeName: 'العربية', direction: 'rtl' },

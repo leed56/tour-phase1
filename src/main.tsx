@@ -1,14 +1,10 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import AppIntegrated from './AppIntegrated.tsx';
 import AdminDashboardScreen from './components/AdminDashboardScreen.tsx';
 import AdminLoginScreen from './components/AdminLoginScreen.tsx';
-import AppContentBridge from './components/AppContentBridge.tsx';
 import { getFirebaseAuth } from './services/firebase';
 import { getIdTokenResult, onAuthStateChanged } from 'firebase/auth';
 import './index.css';
-
-const isAdminRoute = window.location.pathname.startsWith('/admin');
 
 // Mirrors the admin allowlist enforced server-side in firestore.rules / storage.rules.
 const ADMIN_EMAILS = ['admin@ceylonroyaltravels.com', 'qa-admin@ceylonroyaltravels.com'];
@@ -60,12 +56,6 @@ function AdminAuthRouter() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {isAdminRoute ? (
-      <AdminAuthRouter />
-    ) : (
-      <AppContentBridge>
-        <AppIntegrated />
-      </AppContentBridge>
-    )}
+    <AdminAuthRouter />
   </StrictMode>,
 );
