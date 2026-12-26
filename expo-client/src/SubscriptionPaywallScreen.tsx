@@ -261,6 +261,6 @@ const styles = StyleSheet.create({
     fontFamily: royalFonts.uiSemiBold,
   },
   bottomSpacer: {
-    height: 60,
+    height: 150,
   },
 });

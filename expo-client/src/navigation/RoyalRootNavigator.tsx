@@ -23,6 +23,7 @@ import { saveMobileLanguage } from '../mobileI18n';
 import { pickCatalogueScreenForSearch } from '../searchRouting';
 
 import type { SubStatus } from '../SubscriptionState';
+import type { RegionalTourKey } from '../regionalToursData';
 
 import { royalTheme } from '../theme/royalTheme';
 
@@ -105,6 +106,8 @@ export function RoyalRootNavigator(props: RoyalRootNavigatorProps) {
   const navigation = useAppNavigation(props.screen);
 
   const [favorites, setFavorites] = useState<MobileFavorite[]>([]);
+  const [selectedRegion, setSelectedRegion] = useState<'all' | RegionalTourKey>('all');
+  const [pendingTourId, setPendingTourId] = useState<string | null>(null);
 
   const tMain = useMemo(() => createMainAppTranslator(props.language), [props.language]);
 
@@ -194,6 +197,20 @@ export function RoyalRootNavigator(props: RoyalRootNavigatorProps) {
 
     props.setPoiDeepLink(false);
 
+  }, [props]);
+
+  const openRegionalTour = useCallback((tourId: string) => {
+    setPendingTourId(tourId);
+    navigation.navigateTo('packages');
+    navigationRef.navigate('Main');
+  }, [navigation]);
+
+  const handleTourOpened = useCallback(() => {
+    setPendingTourId(null);
+  }, []);
+
+  const openPaywall = useCallback(() => {
+    props.onInterceptPremium('profile');
   }, [props]);
 
 
@@ -391,7 +408,12 @@ export function RoyalRootNavigator(props: RoyalRootNavigatorProps) {
       registerChildBackHandler: navigation.registerChildBackHandler,
 
       catalogueSearchQuery: props.catalogueSearchQuery,
-
+      selectedRegion,
+      setSelectedRegion,
+      pendingTourId,
+      openRegionalTour,
+      handleTourOpened,
+      openPaywall,
       pendingPoiId: props.pendingPoiId,
 
       poiDeepLink: props.poiDeepLink,

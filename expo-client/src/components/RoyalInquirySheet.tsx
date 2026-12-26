@@ -1,5 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useEffect, useState } from 'react';
 import { Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { loadMobileUser } from '../AuthStorage';
+import { saveBookingRequest } from '../BookingStorage';
+import { buildMobileWhatsAppUrl, loadMobileBookingSettings, type MobileBookingSettings } from '../mobileBookingSettings';
+import { createTourismBookingInquiry } from '../tourismApi';
 import { RoyalButton } from './RoyalButton';
 import { royalFonts } from '../theme/royalFonts';
 import { royalTheme } from '../theme/royalTheme';
@@ -8,21 +13,83 @@ type RoyalInquirySheetProps = {
   visible: boolean;
   title: string;
   summary: string;
+  itemId?: string;
+  category?: 'destination' | 'hotel' | 'package' | 'vehicle' | 'itinerary';
   onClose: () => void;
 };
 
-export function RoyalInquirySheet({ visible, title, summary, onClose }: RoyalInquirySheetProps) {
-  const openWhatsApp = () => {
-    const text = encodeURIComponent(`Ceylon Royal Travels quote request\n${title}\n${summary}`);
-    Linking.openURL(`https://wa.me/?text=${text}`).catch(() => undefined);
+export function RoyalInquirySheet({
+  visible,
+  title,
+  summary,
+  itemId = 'inquiry-sheet',
+  category = 'package',
+  onClose,
+}: RoyalInquirySheetProps) {
+  const [settings, setSettings] = useState<MobileBookingSettings | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [savedMessage, setSavedMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    setSavedMessage(null);
+    loadMobileBookingSettings().then(setSettings).catch(() => undefined);
+  }, [visible]);
+
+  const persistInquiry = async (source: string) => {
+    setSubmitting(true);
+    try {
+      const user = await loadMobileUser().catch(() => null);
+      await saveBookingRequest({
+        itemId,
+        itemTitle: title,
+        category,
+        price: 'Quote on request',
+        name: user?.name || 'Guest Traveler',
+        date: 'Flexible',
+        travelers: '2',
+        phone: user?.phone || '',
+        note: summary,
+      }).catch(() => undefined);
+
+      await createTourismBookingInquiry({
+        customerName: user?.name || 'Guest Traveler',
+        phone: '',
+        message: summary,
+        source,
+        itemId,
+        itemTitle: title,
+        userId: user?.id || '',
+        userEmail: user?.contact || '',
+        authMode: user?.memberTier === 'Premium' ? 'firebase' : 'guest',
+      }).catch(() => undefined);
+      setSavedMessage('Inquiry saved to your Bookings & sent to our Royal Concierge team.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const openWhatsApp = async () => {
+    await persistInquiry('inquiry-sheet-whatsapp');
+    const message = `Ceylon Royal Travels quote request\n${title}\n${summary}`;
+    const url = settings?.whatsappNumber
+      ? buildMobileWhatsAppUrl(settings.whatsappNumber, message)
+      : `https://wa.me/?text=${encodeURIComponent(message)}`;
+    Linking.openURL(url).catch(() => undefined);
     onClose();
   };
 
-  const openEmail = () => {
+  const openEmail = async () => {
+    await persistInquiry('inquiry-sheet-email');
+    const recipient = settings?.contactEmail || 'concierge@ceylonroyaltravels.com';
     const subject = encodeURIComponent(`Quote request: ${title}`);
-    const body = encodeURIComponent(`${summary}\n\nPlease share a quote-ready Sri Lanka plan. No confirmed booking yet.`);
-    Linking.openURL(`mailto:?subject=${subject}&body=${body}`).catch(() => undefined);
+    const body = encodeURIComponent(`${summary}\n\nPlease share a quote-ready Sri Lanka plan.`);
+    Linking.openURL(`mailto:${recipient}?subject=${subject}&body=${body}`).catch(() => undefined);
     onClose();
+  };
+
+  const submitDirectQuote = async () => {
+    await persistInquiry('inquiry-sheet-direct');
   };
 
   return (
@@ -30,22 +97,31 @@ export function RoyalInquirySheet({ visible, title, summary, onClose }: RoyalInq
       <Pressable style={styles.overlay} onPress={onClose}>
         <Pressable style={styles.sheet} onPress={(event) => event.stopPropagation()}>
           <View style={styles.handle} />
-          <Text style={styles.kicker}>INQUIRY-READY ONLY</Text>
+          <Text style={styles.kicker}>ROYAL CONCIERGE QUOTE</Text>
           <Text style={styles.title}>Request Royal quote details</Text>
           <Text style={styles.text}>
-            Share your plan with our concierge team. This is not in-app booking or payment — we prepare a quote-ready route for you.
+            Send this route to our concierge team. We will verify hotels, private chauffeur availability, and prepare a tailored quote.
           </Text>
           <View style={styles.summaryBox}>
             <Text style={styles.summaryTitle}>{title}</Text>
             <Text style={styles.summaryText}>{summary}</Text>
           </View>
-          <RoyalButton label="WhatsApp concierge" icon="logo-whatsapp" onPress={openWhatsApp} />
+          {savedMessage ? <Text style={styles.savedNote}>{savedMessage}</Text> : null}
+          <RoyalButton
+            label={submitting ? 'Sending inquiry...' : 'Send Quote Request'}
+            icon="paper-plane-outline"
+            onPress={submitDirectQuote}
+          />
+          <Pressable onPress={openWhatsApp} style={styles.emailBtn}>
+            <Ionicons name="logo-whatsapp" size={18} color={royalTheme.colors.gold} />
+            <Text style={styles.emailText}>WhatsApp concierge</Text>
+          </Pressable>
           <Pressable onPress={openEmail} style={styles.emailBtn}>
             <Ionicons name="mail-outline" size={18} color={royalTheme.colors.gold} />
             <Text style={styles.emailText}>Email quote request</Text>
           </Pressable>
           <Pressable onPress={onClose} style={styles.closeBtn}>
-            <Text style={styles.closeText}>Not now</Text>
+            <Text style={styles.closeText}>{savedMessage ? 'Done' : 'Not now'}</Text>
           </Pressable>
         </Pressable>
       </Pressable>
@@ -64,7 +140,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 28,
-    gap: 12,
+    gap: 10,
   },
   handle: {
     alignSelf: 'center',
@@ -87,8 +163,15 @@ const styles = StyleSheet.create({
   },
   summaryTitle: { color: royalTheme.colors.text, fontFamily: royalFonts.uiExtraBold, fontSize: 14 },
   summaryText: { color: royalTheme.colors.textMuted, fontFamily: royalFonts.ui, fontSize: 12, lineHeight: 17 },
+  savedNote: {
+    color: '#20efe3',
+    fontFamily: royalFonts.uiBold,
+    fontSize: 12,
+    textAlign: 'center',
+    paddingVertical: 4,
+  },
   emailBtn: {
-    minHeight: 48,
+    minHeight: 46,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: royalTheme.colors.border,

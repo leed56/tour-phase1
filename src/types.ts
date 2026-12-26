@@ -88,6 +88,7 @@ export interface TourPackage {
   id: string;
   title: string;
   category: string;
+  region?: 'southern' | 'eastern' | 'northern' | 'cultural' | 'hill-country' | 'wildlife' | 'island-wide';
   image: string;
   days: string;
   priceFrom: number;

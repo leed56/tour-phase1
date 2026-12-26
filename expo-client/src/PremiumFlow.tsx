@@ -14,12 +14,22 @@ import { RoyalButton } from './components/RoyalButton';
 import { RoyalCard } from './components/RoyalCard';
 import { RoyalEmptyState } from './components/RoyalEmptyState';
 import { RoyalStickyBar } from './components/RoyalStickyBar';
+import { RoyalInquirySheet } from './components/RoyalInquirySheet';
 import { RoyalVerifiedBadge } from './components/RoyalVerifiedBadge';
 import { RoyalFilterChips } from './components/RoyalFilterChips';
 import { RoyalIconButton } from './components/RoyalIconButton';
 import { RoyalScreenHeader } from './components/RoyalScreenHeader';
 import { RoyalSearchBar } from './components/RoyalSearchBar';
 import { canUsePremiumHotelAi, findCheapestHotelsNearPoi, hotels, pois, vehicles, type VehicleRecord } from './PoiHotelVehicleData';
+import {
+  REGIONAL_FILTER_OPTIONS,
+  REGIONAL_TOURS,
+  getHotelsForRegion,
+  getRegionForPoi,
+  poiMatchesRegion,
+  type RegionalTour,
+  type RegionalTourKey,
+} from './regionalToursData';
 import { getSubscriptionStatus, purchaseRoyalSubscription, restoreRoyalSubscription, type SubStatus } from './SubscriptionState';
 import { SubscriptionPaywallScreen } from './SubscriptionPaywallScreen';
 import { royalFonts } from './theme/royalFonts';
@@ -62,6 +72,9 @@ type DestFilter = 'all' | 'popular' | 'beaches' | 'culture' | 'nature';
 type Item = {
   id: string;
   poiId?: string;
+  poiCategory?: string;
+  region?: RegionalTourKey;
+  regionalTour?: RegionalTour;
   vehicleType?: string;
   vehicleSeats?: number;
   vehicleSeatsMax?: number;
@@ -81,20 +94,32 @@ type Item = {
   isSecret?: boolean;
 };
 
-const currentPlanId = 'explorer';
 const img = {
   pendingPoi: require('../assets/home/ai-itinerary.png'),
   hero: require('../assets/home/hero-sigiriya.png'),
   car: require('../assets/home/vehicle-rentals.png'),
   package: require('../assets/home/ai-itinerary.png'),
+  mirissa: require('../assets/home/mirissa.png'),
+  galle: require('../assets/home/galle.png'),
+  sigiriya: require('../assets/home/sigiriya.png'),
+  ella: require('../assets/home/ella.png'),
+  yala: require('../assets/pois/yala-national-park/cover.jpg'),
+  dambulla: require('../assets/pois/dambulla-cave-temple/cover.jpg'),
+};
+const regionalCoverImage: Record<RegionalTour['coverKey'], any> = {
+  mirissa: img.mirissa,
+  galle: img.galle,
+  sigiriya: img.sigiriya,
+  ella: img.ella,
+  yala: img.yala,
+  dambulla: img.dambulla,
 };
 function matchesDestFilter(item: Item, filter: DestFilter) {
   if (filter === 'all') return true;
-  const blob = `${item.title} ${item.sub} ${item.tags.join(' ')}`.toLowerCase();
   if (filter === 'popular') return Number(item.rating) >= 4.7;
-  if (filter === 'beaches') return /beach|coast|mirissa|galle|weligama|bentota/.test(blob);
-  if (filter === 'culture') return /temple|heritage|fort|unesco|culture|sigiriya|dambulla|kandy/.test(blob);
-  if (filter === 'nature') return /park|wild|hike|tea|nature|yala|safari|ella|waterfall/.test(blob);
+  if (filter === 'beaches') return item.poiCategory === 'beach';
+  if (filter === 'culture') return item.poiCategory === 'culture' || item.poiCategory === 'religious';
+  if (filter === 'nature') return item.poiCategory === 'nature' || item.poiCategory === 'wildlife' || item.poiCategory === 'adventure';
   return true;
 }
 
@@ -103,6 +128,8 @@ const destinationItems: Item[] = pois.map((poi, index) => {
   return {
     id: poi.id,
     poiId: poi.id,
+    poiCategory: poi.category,
+    region: getRegionForPoi(poi),
     cat: 'destinations',
     title: poi.name,
     sub: `${poi.area}, ${poi.province} Province`,
@@ -129,13 +156,25 @@ const hotelItems: Item[] = hotels.map((hotel, index) => ({
   tags: ['Luxury stay', hotel.area, 'Concierge quote', ...(index % 3 === 0 ? ['Near landmarks'] : [])],
 }));
 
+const regionalPackageItems: Item[] = REGIONAL_TOURS.map((tour, index) => ({
+  id: tour.id,
+  cat: 'packages',
+  region: tour.region,
+  regionalTour: tour,
+  title: tour.title,
+  sub: `${tour.duration} · ${tour.bestSeason}`,
+  price: 'Quote on request',
+  rating: (4.9 - (index % 2) * 0.1).toFixed(1),
+  image: regionalCoverImage[tour.coverKey],
+  imageVerified: true,
+  desc: tour.subtitle,
+  tags: [tour.shortName, tour.bestSeason, `${tour.poiIds.length} Stops`, 'Private Chauffeur'],
+}));
+
 const packageItems: Item[] = [
-  { id: 'six-days', cat: 'packages', title: '6D Best of Sri Lanka', sub: '6 Days / 5 Nights', price: 'Quote on request', rating: '4.9', image: img.package, desc: 'Curated cultural triangle, hill country and beach route with private vehicle.', tags: ['Hotels', 'Breakfast', 'Private Vehicle', 'Activities'] },
-  { id: 'beach-escape', cat: 'packages', title: '4D Beach Escape', sub: '4 Days / 3 Nights', price: 'Quote on request', rating: '4.8', image: img.package, desc: 'Short premium south-coast escape with boutique stay and private transfers.', tags: ['Beach Resort', 'Transfers', 'Sunset Cruise', 'Seafood'] },
-  { id: 'heritage-luxe', cat: 'packages', title: '5D Heritage Luxe', sub: '5 Days / 4 Nights', price: 'Quote on request', rating: '4.9', image: img.hero, desc: 'Sigiriya, Dambulla, Kandy and tea country with boutique hotels and private guiding.', tags: ['UNESCO', 'Private Guide', 'Tea Country', 'Chauffeur'] },
-  { id: 'wildlife-coast', cat: 'packages', title: '7D Wildlife & Coast', sub: '7 Days / 6 Nights', price: 'Quote on request', rating: '4.8', image: img.hero, desc: 'Yala safari, south coast beaches and Galle Fort with flexible luxury pacing.', tags: ['Safari', 'Beach', 'Family', 'Private Vehicle'] },
-  { id: 'honeymoon-royal', cat: 'packages', title: '8D Royal Honeymoon', sub: '8 Days / 7 Nights', price: 'Quote on request', rating: '5.0', image: img.hero, desc: 'Honeymoon route with villa stays, sunset dining, spa time and chauffeur transfers.', tags: ['Honeymoon', 'Villa', 'Spa', 'Sunset'] },
-  { id: 'family-discovery', cat: 'packages', title: '6D Family Discovery', sub: '6 Days / 5 Nights', price: 'Quote on request', rating: '4.7', image: img.package, desc: 'Family-friendly pacing with van transfers, gentle activities and halal-friendly options.', tags: ['Family', 'Van', 'Halal friendly', 'Easy pace'] },
+  ...regionalPackageItems,
+  { id: 'six-days', cat: 'packages', title: '6D Best of Sri Lanka', sub: '6 Days / 5 Nights · Island-wide', price: 'Quote on request', rating: '4.9', image: img.sigiriya, desc: 'Curated cultural triangle, hill country and beach route with private vehicle.', tags: ['Hotels', 'Breakfast', 'Private Vehicle', 'Activities'] },
+  { id: 'honeymoon-royal', cat: 'packages', title: '8D Royal Honeymoon', sub: '8 Days / 7 Nights · Island-wide', price: 'Quote on request', rating: '5.0', image: img.mirissa, desc: 'Honeymoon route with villa stays, sunset dining, spa time and chauffeur transfers.', tags: ['Honeymoon', 'Villa', 'Spa', 'Sunset'] },
 ];
 
 // There's no licensed photography or live inventory for 20 individual named
@@ -213,7 +252,7 @@ export function PremiumFlow({
   onViewOnMap?: (poiId: string) => void;
   onAskConcierge?: (context?: ConciergeContext) => void;
 }) {
-  const { registerChildBackHandler } = useAppSession();
+  const { registerChildBackHandler, pendingTourId, handleTourOpened, openPoiGuide } = useAppSession();
   const [selected, setSelected] = useState<Item | null>(null);
   const items = DATA.filter((x) => x.cat === screen);
 
@@ -268,6 +307,15 @@ export function PremiumFlow({
     onPoiOpened?.();
   }, [selected, initialPoiId, screen, onPoiOpened]);
 
+  useEffect(() => {
+    if (!pendingTourId || screen !== 'packages') return;
+    const match = DATA.find((item) => item.cat === 'packages' && item.id === pendingTourId);
+    if (match) {
+      setSelected(match);
+      handleTourOpened();
+    }
+  }, [pendingTourId, screen, handleTourOpened]);
+
   if (selected) {
     return (
       <MobileHeroEntrance key={selected.id}>
@@ -302,6 +350,7 @@ export function PremiumFlow({
             }
           }}
           onViewOnMap={onViewOnMap}
+          onOpenPoi={openPoiGuide}
         />
       </MobileHeroEntrance>
     );
@@ -327,22 +376,17 @@ export function PremiumFlow({
 }
 
 function Catalogue({ cat, items, setScreen, onBack, onOpen, initialSearchQuery = '', bypassSecretPaywall = false }: { cat: Cat; items: Item[]; setScreen: (screen: Screen) => void; onBack: () => void; onOpen: (item: Item) => void; initialSearchQuery?: string; bypassSecretPaywall?: boolean }) {
-  const { language, tMain } = useAppSession();
+  const { language, tMain, selectedRegion, setSelectedRegion } = useAppSession();
   const tCat = createCatalogueTranslator(language);
   const destFilters = destinationFilterOptions(tCat);
   const [destFilter, setDestFilter] = useState<DestFilter>('all');
   const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
   const [subStatus, setSubStatus] = useState<SubStatus>('free');
   const [showPaywall, setShowPaywall] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => { getSubscriptionStatus().then(setSubStatus); }, []);
   useEffect(() => { setSearchQuery(initialSearchQuery); }, [initialSearchQuery]);
-  useEffect(() => {
-    setLoading(true);
-    const timer = setTimeout(() => setLoading(false), 380);
-    return () => clearTimeout(timer);
-  }, [cat]);
 
   const title = cat === 'destinations'
     ? tMain('catalogue.destinations')
@@ -354,7 +398,14 @@ function Catalogue({ cat, items, setScreen, onBack, onOpen, initialSearchQuery =
 
   let visibleItems = items;
   if (cat === 'destinations') {
-    visibleItems = items.filter((item) => matchesDestFilter(item, destFilter));
+    visibleItems = items.filter((item) => {
+      if (!matchesDestFilter(item, destFilter)) return false;
+      if (selectedRegion === 'all') return true;
+      const poi = pois.find((p) => p.id === item.poiId);
+      return poi ? poiMatchesRegion(poi, selectedRegion) : item.region === selectedRegion;
+    });
+  } else if (cat === 'packages' && selectedRegion !== 'all') {
+    visibleItems = items.filter((item) => item.region === selectedRegion);
   }
 
   const filteredItems = visibleItems.filter((item) => {
@@ -402,6 +453,7 @@ function Catalogue({ cat, items, setScreen, onBack, onOpen, initialSearchQuery =
               <Text style={s.aiText}>{tCat('catalogue.destNote', { count: filteredItems.length, verified: verifiedCount })}</Text>
             </View>
             <RoyalFilterChips options={destFilters} active={destFilter} onChange={setDestFilter} />
+            <RoyalFilterChips options={REGIONAL_FILTER_OPTIONS} active={selectedRegion} onChange={setSelectedRegion} />
             {!loading && editorialPick ? (
               <MobilePressableScale onPress={() => onOpen(editorialPick)} style={s.editorialPress}>
                 <ImageBackground source={editorialPick.image} style={s.editorialHero} imageStyle={s.editorialHeroRadius}>
@@ -448,10 +500,13 @@ function Catalogue({ cat, items, setScreen, onBack, onOpen, initialSearchQuery =
         ) : null}
 
         {cat === 'packages' ? (
-          <View style={s.catalogueNote}>
-            <Ionicons name="map-outline" size={18} color={royalTheme.colors.gold} />
-            <Text style={s.aiText}>{tCat('catalogue.packageNote', { count: filteredItems.length })}</Text>
-          </View>
+          <>
+            <View style={s.catalogueNote}>
+              <Ionicons name="map-outline" size={18} color={royalTheme.colors.gold} />
+              <Text style={s.aiText}>{tCat('catalogue.packageNote', { count: filteredItems.length })}</Text>
+            </View>
+            <RoyalFilterChips options={REGIONAL_FILTER_OPTIONS} active={selectedRegion} onChange={setSelectedRegion} />
+          </>
         ) : null}
 
         {loading ? (
@@ -524,8 +579,9 @@ function deepLinkPathForItem(item: Item) {
   return `${item.cat}/${item.id}`;
 }
 
-function Detail({ item, onBack, onAskConcierge, onViewOnMap }: { item: Item; onBack: () => void; onAskConcierge: () => void; onViewOnMap?: (poiId: string) => void }) {
-  const { isFavorite, toggleFavorite, shareItem, language, tMain, textAlign } = useAppSession();
+function Detail({ item, onBack, onAskConcierge, onViewOnMap, onOpenPoi }: { item: Item; onBack: () => void; onAskConcierge: () => void; onViewOnMap?: (poiId: string) => void; onOpenPoi?: (poiId: string) => void }) {
+  const { isFavorite, toggleFavorite, shareItem, language, subStatus, tMain, textAlign } = useAppSession();
+  const [inquiryOpen, setInquiryOpen] = useState(false);
   const tCat = createCatalogueTranslator(language);
   const scrollY = useRef(new Animated.Value(0)).current;
   const saved = isFavorite(item.id);
@@ -547,8 +603,11 @@ function Detail({ item, onBack, onAskConcierge, onViewOnMap }: { item: Item; onB
   };
   const verifiedPoiImages = item.poiId ? getVerifiedPoiImages(item.poiId) : [];
   const vehicleImages = item.cat === 'vehicles' && item.vehicleType ? getCategoryGalleryImages(item.vehicleType as VehicleRecord['type']) : [];
-  const hasPremiumHotelAi = canUsePremiumHotelAi(currentPlanId);
+  const hasPremiumHotelAi = canUsePremiumHotelAi(subStatus === 'royal' ? 'royal' : 'explorer');
   const nearbyHotels = item.poiId ? findCheapestHotelsNearPoi(item.poiId, hasPremiumHotelAi ? 5 : 3, hasPremiumHotelAi) : [];
+  const regionalTour = item.regionalTour;
+  const regionalStops = regionalTour ? pois.filter((p) => regionalTour.poiIds.includes(p.id)) : [];
+  const regionalHotels = regionalTour ? getHotelsForRegion(regionalTour.region, hotels, pois).slice(0, 4) : [];
   const conciergeCta =
     item.cat === 'vehicles'
       ? tMain('detail.concierge.vehicle')
@@ -675,9 +734,79 @@ function Detail({ item, onBack, onAskConcierge, onViewOnMap }: { item: Item; onB
           </View>
         ) : null}
 
+        {regionalTour ? (
+          <View style={s.regionalSection}>
+            <View style={s.intelGrid}>
+              <Intel icon="sunny-outline" title="Best Season" text={regionalTour.bestSeason} />
+              <Intel icon="time-outline" title="Duration" text={regionalTour.duration} />
+              <Intel icon="git-branch-outline" title="Route" text={regionalTour.routeSummary} />
+              <Intel icon="car-sport-outline" title="Recommended Vehicle" text={regionalTour.recommendedVehicle} />
+            </View>
+
+            <Text style={[s.h2, { textAlign }]}>Day-by-Day Route</Text>
+            {regionalTour.dayByDay.map((day) => (
+              <View key={day.day} style={s.tourDayCard}>
+                <View style={s.tourDayHeader}>
+                  <Text style={s.tourDayBadge}>DAY {day.day}</Text>
+                  <Text style={s.tourDayStay}>{day.stayArea}</Text>
+                </View>
+                <Text style={s.tourDayTitle}>{day.title}</Text>
+                <Text style={s.tourDayLine}><Text style={s.tourDayLabel}>Morning: </Text>{day.morning}</Text>
+                <Text style={s.tourDayLine}><Text style={s.tourDayLabel}>Afternoon: </Text>{day.afternoon}</Text>
+                <Text style={s.tourDayLine}><Text style={s.tourDayLabel}>Evening: </Text>{day.evening}</Text>
+              </View>
+            ))}
+
+            {regionalStops.length ? (
+              <View>
+                <Text style={[s.h2, { textAlign }]}>Signature Stops in This Region</Text>
+                <View style={s.tags}>
+                  {regionalStops.map((stop) => (
+                    <Pressable
+                      key={stop.id}
+                      onPress={() => (onOpenPoi ? onOpenPoi(stop.id) : onViewOnMap?.(stop.id))}
+                      style={s.tag}
+                    >
+                      <Ionicons name="location-outline" size={14} color={royalTheme.colors.gold} />
+                      <Text style={s.tagText}>{stop.name}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            {regionalHotels.length ? (
+              <View>
+                <Text style={[s.h2, { textAlign }]}>Curated Stays Along This Route</Text>
+                {regionalHotels.map((hotel) => (
+                  <View key={hotel.id} style={s.hotelCard}>
+                    <View style={s.hotelIcon}><Ionicons name="bed-outline" size={22} color={royalTheme.colors.gold} /></View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.rowTitle}>{hotel.name}</Text>
+                      <Text style={s.rowSub}>{hotel.area} · ★ {hotel.rating}</Text>
+                      <Text style={s.price}>{tMain('detail.priceFrom').replace('{price}', String(hotel.nightlyPriceUsd))}</Text>
+                    </View>
+                    <RoyalButton label={tMain('detail.open')} icon="open-outline" variant="outline" onPress={() => Linking.openURL(hotel.bookingUrl)} style={s.hotelButton} />
+                  </View>
+                ))}
+              </View>
+            ) : null}
+
+            <Text style={[s.h2, { textAlign }]}>Tour Inclusions</Text>
+            <View style={s.tags}>
+              {regionalTour.inclusions.map((inc) => (
+                <View key={inc} style={s.tag}>
+                  <Ionicons name="checkmark-circle-outline" size={14} color={royalTheme.colors.gold} />
+                  <Text style={s.tagText}>{inc}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
         <Text style={[s.h2, { textAlign }]}>{tMain('detail.highlights')}</Text>
         <View style={s.tags}>
-          {item.tags.map((tag) => (
+          {(regionalTour ? regionalTour.highlights : item.tags).map((tag) => (
             <View key={tag} style={s.tag}>
               <Ionicons name="checkmark" size={14} color={royalTheme.colors.gold} />
               <Text style={s.tagText}>{tag}</Text>
@@ -685,14 +814,24 @@ function Detail({ item, onBack, onAskConcierge, onViewOnMap }: { item: Item; onB
           ))}
         </View>
 
+        <View style={s.detailActionDock}>
+          <Text style={s.detailActionHint}>
+            {item.cat === 'vehicles' ? tMain('detail.sticky.vehicleHint') : tMain('detail.sticky.defaultHint')}
+          </Text>
+          <RoyalButton label="Request Royal Quote" icon="paper-plane-outline" onPress={() => setInquiryOpen(true)} />
+          <RoyalButton label={conciergeCta} icon="sparkles" variant="outline" onPress={onAskConcierge} />
+        </View>
+
         <View style={s.detailSpacer} />
       </View>
       </Animated.ScrollView>
-      <RoyalStickyBar
-        label={conciergeCta}
-        icon="sparkles"
-        onPress={onAskConcierge}
-        hint={item.cat === 'vehicles' ? tMain('detail.sticky.vehicleHint') : tMain('detail.sticky.defaultHint')}
+      <RoyalInquirySheet
+        visible={inquiryOpen}
+        title={item.title}
+        summary={regionalTour ? `${regionalTour.routeSummary} · ${regionalTour.duration}` : `${item.sub} · ${item.desc}`}
+        itemId={item.id}
+        category={item.cat === 'destinations' ? 'destination' : item.cat === 'hotels' ? 'hotel' : item.cat === 'vehicles' ? 'vehicle' : 'package'}
+        onClose={() => setInquiryOpen(false)}
       />
     </View>
   );
@@ -777,7 +916,39 @@ const s = StyleSheet.create({
   catalogueScroll: { paddingBottom: 130 },
   detailRoot: { flex: 1 },
   detailScroll: { paddingBottom: 130 },
-  detailSpacer: { height: 24 },
+  detailSpacer: { height: 40 },
+  detailActionDock: {
+    marginTop: 22,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: royalTheme.colors.borderStrong,
+    backgroundColor: royalTheme.colors.surface,
+    padding: 16,
+    gap: 10,
+  },
+  detailActionHint: {
+    color: royalTheme.colors.textFaint,
+    fontSize: 11,
+    textAlign: 'center',
+    fontFamily: royalFonts.ui,
+    lineHeight: 16,
+  },
+  regionalSection: { marginTop: 8, gap: 6 },
+  tourDayCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: royalTheme.colors.border,
+    backgroundColor: royalTheme.colors.surface,
+    padding: 14,
+    marginTop: 10,
+    gap: 5,
+  },
+  tourDayHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  tourDayBadge: { color: royalTheme.colors.goldSoft, fontSize: 10, fontFamily: royalFonts.uiBlack, letterSpacing: 1.4 },
+  tourDayStay: { color: royalTheme.colors.textFaint, fontSize: 11, fontFamily: royalFonts.uiBold },
+  tourDayTitle: { color: royalTheme.colors.text, fontSize: 14, fontFamily: royalFonts.uiExtraBold, marginTop: 2 },
+  tourDayLine: { color: royalTheme.colors.textMuted, fontSize: 12, lineHeight: 17, fontFamily: royalFonts.ui },
+  tourDayLabel: { color: royalTheme.colors.gold, fontFamily: royalFonts.uiBold },
   rowPressable: { marginBottom: 10 },
   rowCard: { borderRadius: 18 },
   editorialPress: { marginBottom: 12 },

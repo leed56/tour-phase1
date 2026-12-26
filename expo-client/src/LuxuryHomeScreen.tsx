@@ -1,7 +1,8 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, ImageBackground, ImageSourcePropType, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Image, ImageBackground, ImageSourcePropType, NativeScrollEvent, NativeSyntheticEvent, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { REGIONAL_TOURS, type RegionalTour } from './regionalToursData';
 import { loadMobileUser } from './AuthStorage';
 import { royalHaptics } from './royalHaptics';
 import { RoyalEditorialRail } from './components/RoyalEditorialRail';
@@ -42,12 +43,23 @@ const sigiriya = require('../assets/home/sigiriya.png');
 const mirissa = require('../assets/home/mirissa.png');
 const galle = require('../assets/home/galle.png');
 const ella = require('../assets/home/ella.png');
+const yala = require('../assets/pois/yala-national-park/cover.jpg');
+const dambulla = require('../assets/pois/dambulla-cave-temple/cover.jpg');
+
+const regionalCoverMap: Record<RegionalTour['coverKey'], ImageSourcePropType> = {
+  mirissa,
+  galle,
+  sigiriya,
+  ella,
+  yala,
+  dambulla,
+};
 
 const heroImages: ImageSourcePropType[] = [heroSigiriya, sigiriya, mirissa, aiItinerary];
 const heroScreens: Screen[] = ['packages', 'destinations', 'destinations', 'ai'];
 
 export function LuxuryHomeScreen({ setScreen, onSearch, onOpenPoi }: Props) {
-  const { favorites, openProfileView, language, tMain, textAlign } = useAppSession();
+  const { favorites, openProfileView, openRegionalTour, openPaywall, setSelectedRegion, language, tMain, textAlign } = useAppSession();
   const tHome = useMemo(() => createHomeTranslator(language), [language]);
   const heroSlides = useMemo(
     () => getHeroSlides(tHome).map((slide, index) => ({ ...slide, image: heroImages[index], screen: heroScreens[index] })),
@@ -73,7 +85,7 @@ export function LuxuryHomeScreen({ setScreen, onSearch, onOpenPoi }: Props) {
     getSubscriptionStatus().then(setSubStatus);
     loadSavedItineraries().then((trips) => setLatestTrip(trips[0] ?? null));
   }, []);
-  const pageWidth = Math.max(320, width);
+  const pageWidth = Platform.OS === 'web' ? Math.min(446, Math.max(320, width)) : Math.max(320, width);
   const compact = height < 760;
   const horizontal = 16;
   const categoryGap = 8;
@@ -121,7 +133,7 @@ export function LuxuryHomeScreen({ setScreen, onSearch, onOpenPoi }: Props) {
               <Badge name="heart-outline" count={favorites.length ? String(favorites.length) : undefined} />
             </Pressable>
             <Pressable onPress={() => openProfileView('notifications')}>
-              <Badge name="notifications-outline" count="2" />
+              <Badge name="notifications-outline" />
             </Pressable>
             <Pressable onPress={() => setScreen('profile')}>
               <RoyalAvatar name={userName} size={44} />
@@ -133,7 +145,7 @@ export function LuxuryHomeScreen({ setScreen, onSearch, onOpenPoi }: Props) {
           variant={subStatus === 'royal' ? 'gold' : 'emerald'}
           style={styles.memberCard}
           contentStyle={styles.memberContent}
-          onPress={() => setScreen(subStatus === 'royal' ? 'profile' : 'profile')}
+          onPress={() => (subStatus === 'royal' ? setScreen('profile') : openPaywall())}
         >
           <View style={styles.memberCopy}>
             <Text style={styles.memberEyebrow}>{memberCopy.eyebrow}</Text>
@@ -200,6 +212,48 @@ export function LuxuryHomeScreen({ setScreen, onSearch, onOpenPoi }: Props) {
           <Category width={categoryWidth} icon="robot-excited-outline" label={tMain('home.category.ai')} colors={['#35402b', '#151f15']} onPress={() => setScreen('ai')} />
           <Category width={categoryWidth} icon="map-marker-outline" label={tMain('home.category.map')} colors={['#d56a12', '#873507']} onPress={() => setScreen('map')} />
         </View>
+
+        <View style={styles.section}>
+          <View>
+            <Text style={styles.regionalKicker}>SRI LANKA CIRCUITS</Text>
+            <Text style={styles.sectionTitle}>Regional Tours</Text>
+          </View>
+          <Pressable
+            onPress={() => {
+              setSelectedRegion('all');
+              setScreen('packages');
+            }}
+            style={styles.viewAll}
+          >
+            <Text style={styles.viewAllText}>{tMain('home.viewAll')}</Text>
+            <Ionicons name="chevron-forward" color={royalTheme.colors.gold} size={17} />
+          </Pressable>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.regionalList}>
+          {REGIONAL_TOURS.map((tour) => (
+            <MobilePressableScale
+              key={tour.id}
+              onPress={() => {
+                royalHaptics.light();
+                setSelectedRegion(tour.region);
+                openRegionalTour(tour.id);
+              }}
+              style={styles.regionalCard}
+            >
+              <ImageBackground source={regionalCoverMap[tour.coverKey]} style={styles.regionalBg} imageStyle={styles.regionalImg}>
+                <LinearGradient colors={['rgba(0,12,10,0.18)', 'rgba(0,18,15,0.88)']} style={StyleSheet.absoluteFill} />
+                <View style={styles.regionalBadge}>
+                  <Text style={styles.regionalBadgeText}>{tour.badge}</Text>
+                </View>
+                <View style={styles.regionalCopy}>
+                  <Text style={styles.regionalTitle}>{tour.shortName}</Text>
+                  <Text numberOfLines={2} style={styles.regionalRoute}>{tour.routeSummary}</Text>
+                  <Text style={styles.regionalMeta}>{tour.duration} · {tour.poiIds.length} stops</Text>
+                </View>
+              </ImageBackground>
+            </MobilePressableScale>
+          ))}
+        </ScrollView>
 
         <View style={[styles.grid, { gap: featureGap }]}> 
           <Feature width={featureWidth} title={tMain('home.feature.itinerary')} text={tHome('home.feature.itinerary.text')} image={aiItinerary} onPress={() => setScreen('itinerary')} />
@@ -464,4 +518,15 @@ const styles = StyleSheet.create({
   destCopy: { position: 'absolute', left: 12, right: 10, bottom: 13 },
   destTitle: { color: '#fff', fontSize: 18, fontFamily: royalFonts.uiExtraBold },
   destLoc: { color: '#fff', fontSize: 12, marginTop: 5 },
+  regionalKicker: { color: royalTheme.colors.goldSoft, fontSize: 10, fontFamily: royalFonts.uiBlack, letterSpacing: 1.6, marginBottom: 2 },
+  regionalList: { gap: 12, paddingRight: 20, marginBottom: 20 },
+  regionalCard: { width: 232, height: 192, borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: royalTheme.colors.borderStrong },
+  regionalBg: { flex: 1 },
+  regionalImg: { width: '100%', height: '100%', borderRadius: 20 },
+  regionalBadge: { position: 'absolute', top: 12, left: 12, backgroundColor: 'rgba(0,18,15,0.84)', borderRadius: 999, borderWidth: 1, borderColor: royalTheme.colors.borderStrong, paddingHorizontal: 10, paddingVertical: 4 },
+  regionalBadgeText: { color: royalTheme.colors.goldSoft, fontSize: 9, fontFamily: royalFonts.uiBlack, letterSpacing: 1 },
+  regionalCopy: { position: 'absolute', left: 14, right: 14, bottom: 14 },
+  regionalTitle: { color: '#fff', fontSize: 20, fontFamily: royalFonts.display },
+  regionalRoute: { color: 'rgba(255,255,255,0.82)', fontSize: 11, lineHeight: 15, marginTop: 4, fontFamily: royalFonts.ui },
+  regionalMeta: { color: royalTheme.colors.gold, fontSize: 11, fontFamily: royalFonts.uiExtraBold, marginTop: 6 },
 });

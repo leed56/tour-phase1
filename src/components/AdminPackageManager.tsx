@@ -10,6 +10,7 @@ export default function AdminPackageManager() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('Luxury');
+  const [region, setRegion] = useState<NonNullable<TourPackage['region']>>('southern');
   const [days, setDays] = useState('5 Days / 4 Nights');
   const [price, setPrice] = useState('');
   const [image, setImage] = useState('');
@@ -54,6 +55,7 @@ export default function AdminPackageManager() {
     setEditingId(null);
     setTitle('');
     setCategory('Luxury');
+    setRegion('southern');
     setDays('5 Days / 4 Nights');
     setPrice('');
     setImage('');
@@ -76,17 +78,18 @@ export default function AdminPackageManager() {
       id: editingId || `package-${Date.now()}`,
       title,
       category,
-      image: image || 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?q=80&w=900&auto=format&fit=crop',
+      region,
+      image: image || existing?.image || 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?q=80&w=900&auto=format&fit=crop',
       days,
-      priceFrom: Number(price) || 790,
-      rating: 4.9,
-      tag: 'Admin Featured',
-      itinerary: ['Day 1: Arrival and welcome', 'Day 2: Private guided tour', 'Day 3: Luxury hotel and local experience'],
-      inclusions: ['Private chauffeur', 'Hotel stay', 'Breakfast', 'Travel support'],
-      exclusions: ['Flights', 'Entrance tickets', 'Personal expenses'],
-      hotelClass: '4-star / 5-star',
-      vehicleType: 'Private chauffeur vehicle',
-      mealPlan: 'Breakfast included',
+      priceFrom: Number(price) || existing?.priceFrom || 790,
+      rating: existing?.rating ?? 4.9,
+      tag: existing?.tag || 'Admin Featured',
+      itinerary: existing?.itinerary?.length ? existing.itinerary : ['Day 1: Arrival and welcome', 'Day 2: Private guided tour', 'Day 3: Luxury hotel and local experience'],
+      inclusions: existing?.inclusions?.length ? existing.inclusions : ['Private chauffeur', 'Hotel stay', 'Breakfast', 'Travel support'],
+      exclusions: existing?.exclusions?.length ? existing.exclusions : ['Flights', 'Entrance tickets', 'Personal expenses'],
+      hotelClass: existing?.hotelClass || '4-star / 5-star',
+      vehicleType: existing?.vehicleType || 'Private chauffeur vehicle',
+      mealPlan: existing?.mealPlan || 'Breakfast included',
       status: existing?.status || 'draft',
       featured: existing?.featured || false,
     };
@@ -103,6 +106,7 @@ export default function AdminPackageManager() {
     setEditingId(item.id);
     setTitle(item.title);
     setCategory(item.category);
+    setRegion(item.region || 'island-wide');
     setDays(item.days);
     setPrice(String(item.priceFrom));
     setImage(item.image);
@@ -135,6 +139,19 @@ export default function AdminPackageManager() {
       <div className="mt-5 grid gap-3 md:grid-cols-2">
         <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Package title" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white font-sans" />
         <input value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Category" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white font-sans" />
+        <select
+          value={region}
+          onChange={(e) => setRegion(e.target.value as NonNullable<TourPackage['region']>)}
+          className="rounded-2xl border border-white/10 bg-[#071512] px-4 py-3 text-sm text-white font-sans"
+        >
+          <option value="southern">Southern Coast & Heritage</option>
+          <option value="eastern">Eastern Coast & Bays</option>
+          <option value="northern">Northern Heritage & Islands</option>
+          <option value="cultural">Cultural Triangle</option>
+          <option value="hill-country">Hill Country & Tea Trails</option>
+          <option value="wildlife">Wildlife Safari & Rainforest</option>
+          <option value="island-wide">Island-wide</option>
+        </select>
         <input value={days} onChange={(e) => setDays(e.target.value)} placeholder="Days / Nights" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white font-sans" />
         <input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Price from" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white font-sans" />
       </div>

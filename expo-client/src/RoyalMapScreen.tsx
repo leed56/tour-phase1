@@ -10,6 +10,7 @@ import { RoyalMapCanvas, type MapPoiPin } from './components/RoyalMapCanvas';
 import { RoyalScreenHeader } from './components/RoyalScreenHeader';
 import { RoyalVerifiedBadge } from './components/RoyalVerifiedBadge';
 import { pois } from './PoiHotelVehicleData';
+import { REGIONAL_FILTER_OPTIONS, poiMatchesRegion } from './regionalToursData';
 import { getSubscriptionStatus, purchaseRoyalSubscription, restoreRoyalSubscription, type SubStatus } from './SubscriptionState';
 import { SubscriptionPaywallScreen } from './SubscriptionPaywallScreen';
 import { royalFonts } from './theme/royalFonts';
@@ -35,27 +36,22 @@ type RoyalMapScreenProps = {
 };
 
 export function RoyalMapScreen({ onOpenPoi, highlightPoiId }: RoyalMapScreenProps) {
-  const { language } = useAppSession();
+  const { language, selectedRegion, setSelectedRegion } = useAppSession();
   const tMap = createMapTranslator(language);
   const filters = mapFilterOptions(tMap);
   const [filter, setFilter] = useState<MapFilter>('all');
   const [activeId, setActiveId] = useState<string | null>(highlightPoiId ?? null);
   const [subStatus, setSubStatus] = useState<SubStatus>('free');
   const [showPaywall, setShowPaywall] = useState(false);
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => { getSubscriptionStatus().then(setSubStatus); }, []);
-  useEffect(() => {
-    const timer = setTimeout(() => setLoading(false), 360);
-    return () => clearTimeout(timer);
-  }, []);
   useEffect(() => {
     if (highlightPoiId) setActiveId(highlightPoiId);
   }, [highlightPoiId]);
 
   const pins = useMemo<MapPoiPin[]>(() => {
     return pois
-      .filter((poi) => matchesMapFilter(poi.category, filter))
+      .filter((poi) => matchesMapFilter(poi.category, filter) && poiMatchesRegion(poi, selectedRegion))
       .map((poi) => {
         const verified = Boolean(getVerifiedPoiCoverImage(poi.id));
         const locked = Boolean(poi.isSecret && subStatus === 'free');
@@ -69,10 +65,11 @@ export function RoyalMapScreen({ onOpenPoi, highlightPoiId }: RoyalMapScreenProp
           locked,
         };
       });
-  }, [filter, subStatus]);
+  }, [filter, selectedRegion, subStatus]);
 
   const activePoi = useMemo(() => {
-    const match = pois.find((poi) => poi.id === activeId);
+    const visibleIds = new Set(pins.map((p) => p.id));
+    const match = activeId && visibleIds.has(activeId) ? pois.find((poi) => poi.id === activeId) : null;
     if (!match) return pins[0] ? pois.find((poi) => poi.id === pins[0].id) ?? null : null;
     return match;
   }, [activeId, pins]);
@@ -105,17 +102,14 @@ export function RoyalMapScreen({ onOpenPoi, highlightPoiId }: RoyalMapScreenProp
       <RoyalScreenHeader title={tMap('map.title')} subtitle={tMap('map.subtitle')} />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         <RoyalFilterChips options={filters} active={filter} onChange={setFilter} />
+        <RoyalFilterChips options={REGIONAL_FILTER_OPTIONS} active={selectedRegion} onChange={setSelectedRegion} />
 
         <View style={styles.statsRow}>
           <Text style={styles.statsText}>{tMap('map.stats', { count: pins.length, verified: verifiedCount })}</Text>
           <RoyalVerifiedBadge compact label={tMap('map.exactCoords')} />
         </View>
 
-        {loading ? (
-          <MobileSkeletonPanel />
-        ) : (
-          <RoyalMapCanvas pois={pins} activeId={activeId} onSelect={handlePinSelect} />
-        )}
+        <RoyalMapCanvas pois={pins} activeId={activePoi?.id ?? null} onSelect={handlePinSelect} />
 
         {activePoi ? (
           <MobilePressableScale onPress={() => (activeLocked ? setShowPaywall(true) : onOpenPoi(activePoi.id))}>

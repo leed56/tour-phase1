@@ -260,12 +260,12 @@ export const hotels: HotelRecord[] = [
   // MIRISSA AREA (5)
   {
     id: 'hotel-16',
-    name: 'Hotel & Villas Paradise Road',
+    name: 'Cape Weligama',
     area: 'Mirissa',
     nearestPoiIds: ['mirissa-beach'],
-    nightlyPriceUsd: 260,
-    rating: 4.7,
-    bookingUrl: bookingAffiliateUrl('Paradise Road Tintagel Colombo Sri Lanka'),
+    nightlyPriceUsd: 380,
+    rating: 4.9,
+    bookingUrl: bookingAffiliateUrl('Cape Weligama Mirissa Sri Lanka'),
     images: ['hotel-16-1', 'hotel-16-2', 'hotel-16-3']
   },
   {
@@ -504,12 +504,12 @@ export const hotels: HotelRecord[] = [
   },
   {
     id: 'hotel-40',
-    name: 'Uga Jungle Beach',
+    name: 'Cinnamon Wild Yala',
     area: 'Yala',
     nearestPoiIds: ['yala-national-park'],
     nightlyPriceUsd: 220,
-    rating: 4.8,
-    bookingUrl: bookingAffiliateUrl('Jungle Beach by Uga Escapes Trincomalee Sri Lanka'),
+    rating: 4.7,
+    bookingUrl: bookingAffiliateUrl('Cinnamon Wild Yala Sri Lanka'),
     images: ['hotel-40-1', 'hotel-40-2', 'hotel-40-3']
   },
   // TRINCOMALEE AREA (5)
@@ -555,12 +555,12 @@ export const hotels: HotelRecord[] = [
   },
   {
     id: 'hotel-45',
-    name: 'Marble Beach',
+    name: 'Marble Beach Air Force Resort',
     area: 'Trincomalee',
     nearestPoiIds: ['trincomalee-beach'],
     nightlyPriceUsd: 75,
     rating: 4.3,
-    bookingUrl: bookingAffiliateUrl('Marble Beach Mirissa Sri Lanka'),
+    bookingUrl: bookingAffiliateUrl('Marble Beach Resort Trincomalee Sri Lanka'),
     images: ['hotel-45-1', 'hotel-45-2', 'hotel-45-3']
   },
   // JAFFNA AREA (5)

@@ -36,7 +36,11 @@ import { saveGeneratedItinerary } from './savedItineraries';
 import { getSubscriptionStatus, purchaseRoyalSubscription, restoreRoyalSubscription, type SubStatus } from './SubscriptionState';
 import { SubscriptionPaywallScreen } from './SubscriptionPaywallScreen';
 import { buildLuxuryRouteSuggestions } from './TravelRecommendation';
-import { GeneratedItinerary, generateTourismItinerary } from './tourismApi';
+import { createTourismBookingInquiry, GeneratedItinerary, generateTourismItinerary } from './tourismApi';
+import { loadMobileUser } from './AuthStorage';
+import { saveBookingRequest } from './BookingStorage';
+import { REGIONAL_FILTER_OPTIONS, getHotelsForRegion, getRegionalTourByKey, type RegionalTourKey } from './regionalToursData';
+import { hotels as allHotels, pois as allPois } from './PoiHotelVehicleData';
 import { RoyalButton } from './components/RoyalButton';
 import { RoyalCard } from './components/RoyalCard';
 import { useAppSession } from './navigation/AppSessionContext';
@@ -75,7 +79,33 @@ function localItineraryFromStyle(
   days: string[][],
   savedBoost: string,
   tDay: ReturnType<typeof createDayContentTranslator>,
+  regionKey: 'all' | RegionalTourKey,
+  tripDays: number,
+  hotelsForPlan: string[],
 ): GeneratedItinerary {
+  const regionalTour = regionKey !== 'all' ? getRegionalTourByKey(regionKey) : undefined;
+  if (regionalTour) {
+    const regionalDays: GeneratedItineraryDay[] = Array.from({ length: tripDays }, (_, index) => {
+      const template = regionalTour.dayByDay[index % regionalTour.dayByDay.length];
+      return {
+        day: index + 1,
+        title: index < regionalTour.dayByDay.length ? template.title : `${regionalTour.shortName} Leisure & Extension`,
+        morning: template.morning,
+        afternoon: template.afternoon,
+        evening: template.evening,
+        hotelSuggestion: hotelsForPlan[index % hotelsForPlan.length] || template.stayArea,
+        chauffeurNote: regionalTour.recommendedVehicle,
+      };
+    });
+    return {
+      title: `${regionalTour.title} (${tripDays} Days)`,
+      summary: `${regionalTour.subtitle} ${savedBoost}`,
+      days: regionalDays,
+      suggestedPois: regionalTour.poiIds,
+      estimatedStyle: `${regionalTour.shortName} · ${style}`,
+      disclaimer: itineraryDisclaimer(tDay),
+    };
+  }
   return {
     title: `${style} Route`,
     summary: savedBoost,
@@ -84,8 +114,8 @@ function localItineraryFromStyle(
       title,
       morning: morningNote(tDay),
       afternoon: text,
-      evening: '',
-      hotelSuggestion: hotelNote(tDay),
+      evening: eveningNote(tDay),
+      hotelSuggestion: hotelNote(tDay, hotelsForPlan[index % hotelsForPlan.length] || hotelsForPlan[0]),
       chauffeurNote: chauffeurNote(tDay),
     })),
     suggestedPois: [],
@@ -110,9 +140,10 @@ export function ItineraryGeneratorPreview({
   onOpenPoi?: (poiId: string) => void;
 }) {
   const copy = getItineraryCopy(language);
-  const { tMain, textAlign, rowDirection } = useAppSession();
+  const { tMain, textAlign, rowDirection, selectedRegion, setSelectedRegion } = useAppSession();
   const t = useMemo(() => createItineraryTranslator(language), [language]);
   const tDay = useMemo(() => createDayContentTranslator(language), [language]);
+  const [regionKey, setRegionKey] = useState<'all' | RegionalTourKey>(selectedRegion);
   const [style, setStyle] = useState<TravelStyle>('Royal Heritage');
   const [tripDays, setTripDays] = useState(5);
   const [travelers, setTravelers] = useState(2);
@@ -156,9 +187,23 @@ export function ItineraryGeneratorPreview({
   const savedBoost = favorites.length > 0
     ? t('itinerary.savedBoost', { count: favorites.length })
     : t('itinerary.noSavedBoost');
-  const proposalTitle = apiItinerary?.title || `${travelStyleLabel(t, style)}${routeTitleSuffix(tDay)}`;
-  const proposalSummary = apiItinerary?.summary || savedBoost;
-  const selectedHotels = hotelPlan[style];
+  const activeRegionalTour = regionKey !== 'all' ? getRegionalTourByKey(regionKey) : undefined;
+  const proposalTitle = apiItinerary?.title || (activeRegionalTour ? `${activeRegionalTour.title} (${tripDays}D)` : `${travelStyleLabel(t, style)}${routeTitleSuffix(tDay)}`);
+  const proposalSummary = apiItinerary?.summary || (activeRegionalTour ? activeRegionalTour.subtitle : savedBoost);
+  const selectedHotels = useMemo(() => {
+    if (activeRegionalTour) {
+      const regionHotels = getHotelsForRegion(activeRegionalTour.region, allHotels, allPois).slice(0, 4).map((h) => h.name);
+      if (regionHotels.length) return regionHotels;
+    }
+    return hotelPlan[style];
+  }, [activeRegionalTour, style]);
+  const routeOverviewText = activeRegionalTour
+    ? activeRegionalTour.routeSummary
+    : style === 'Coast & Safari'
+      ? `${startLocation} → Galle Fort → Mirissa → Yala National Park`
+      : style === 'Tea Country'
+        ? `${startLocation} → Kandy → Nuwara Eliya → Scenic Train → Ella`
+        : `${startLocation} → Sigiriya → Kandy → South Coast`;
   const proposalLabel = isRealGeminiResult(apiItinerary, apiStatus) ? t('itinerary.liveProposal') : t('itinerary.fallbackProposal');
   const itineraryDays: GeneratedItineraryDay[] = useMemo(() => {
     if (apiItinerary?.days?.length) return apiItinerary.days.slice(0, tripDays);
@@ -192,12 +237,15 @@ export function ItineraryGeneratorPreview({
     let status: 'idle' | 'live' | 'fallback' = 'fallback';
 
     if (!liveAiBlocked) {
+      const regionInterests = activeRegionalTour
+        ? [`${activeRegionalTour.title}`, `Sri Lanka ${activeRegionalTour.region} region`, activeRegionalTour.routeSummary]
+        : [];
       result = await generateTourismItinerary({
         language,
         days: tripDays,
         travelers,
         budgetLevel,
-        interests: [...interestsForStyle(style), halalFriendly ? 'halal friendly' : '', familyFriendly ? 'family friendly' : ''].filter(Boolean),
+        interests: [...regionInterests, ...interestsForStyle(style), halalFriendly ? 'halal friendly' : '', familyFriendly ? 'family friendly' : ''].filter(Boolean),
         startLocation,
         halalFriendly,
         familyFriendly,
@@ -208,12 +256,12 @@ export function ItineraryGeneratorPreview({
     }
 
     if (!result) {
-      result = localItineraryFromStyle(style, days, savedBoost, tDay);
+      result = localItineraryFromStyle(style, days, savedBoost, tDay, regionKey, tripDays, selectedHotels);
       status = 'fallback';
       setUsedLocalFallback(true);
     }
 
-    if (subStatus === 'free') {
+    if (subStatus === 'free' && status === 'live') {
       const newCount = await incrementItineraryUsageCount();
       setGenerationCount(newCount);
     }
@@ -227,7 +275,7 @@ export function ItineraryGeneratorPreview({
   const runSave = async () => {
     if (!generated || isSaving) return;
     setIsSaving(true);
-    const itinerary = apiItinerary || localItineraryFromStyle(style, days, savedBoost, tDay);
+    const itinerary = apiItinerary || localItineraryFromStyle(style, days, savedBoost, tDay, regionKey, tripDays, selectedHotels);
     const saved = await saveGeneratedItinerary({ itinerary, language, style: `${travelStyleLabel(t, style)} · ${tripDays} days · ${budgetLabel(t, budgetLevel)} · ${startLocation}`, source: isRealGeminiResult(apiItinerary, apiStatus) ? 'gemini' : 'fallback' });
     setSaveStatus(saved ? 'saved' : 'failed');
     setIsSaving(false);
@@ -241,7 +289,32 @@ export function ItineraryGeneratorPreview({
     setQuoteOpen(true);
   };
 
-  const sendQuote = () => {
+  const sendQuote = async () => {
+    const user = await loadMobileUser().catch(() => null);
+    const summaryMsg = buildQuoteMessage();
+    await saveBookingRequest({
+      itemId: activeRegionalTour?.id || `itinerary-${style.toLowerCase().replace(/\s+/g, '-')}`,
+      itemTitle: proposalTitle,
+      category: 'itinerary',
+      price: totalRange[budgetLevel],
+      name: user?.name || 'Guest Traveler',
+      date: travelMonthLabel(t, travelMonth),
+      travelers: String(travelers),
+      phone: user?.phone || '',
+      note: summaryMsg,
+    }).catch(() => undefined);
+    await createTourismBookingInquiry({
+      customerName: user?.name || 'Guest Traveler',
+      phone: '',
+      preferredDate: travelMonthLabel(t, travelMonth),
+      message: summaryMsg,
+      source: 'mobile-itinerary-quote',
+      itemId: activeRegionalTour?.id || 'ai-itinerary',
+      itemTitle: proposalTitle,
+      userId: user?.id || '',
+      userEmail: user?.contact || '',
+      authMode: user?.memberTier === 'Premium' ? 'firebase' : 'guest',
+    }).catch(() => undefined);
     setQuoteSent(true);
   };
 
@@ -293,6 +366,25 @@ export function ItineraryGeneratorPreview({
         </View>
       )}
 
+      <Text style={[screenStyles.sectionTitle, { textAlign }]}>Choose Sri Lanka Region</Text>
+      <View style={[screenStyles.chips, { flexDirection: rowDirection }]}>
+        {REGIONAL_FILTER_OPTIONS.map((option) => (
+          <Pressable
+            key={option.key}
+            onPress={() => {
+              setRegionKey(option.key);
+              setSelectedRegion(option.key);
+              resetOutput();
+            }}
+            style={[screenStyles.chip, regionKey === option.key && screenStyles.chipActive]}
+          >
+            <Text style={[screenStyles.chipText, regionKey === option.key && screenStyles.chipTextActive, { textAlign }]}>
+              {option.label}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+
       <Text style={[screenStyles.sectionTitle, { textAlign }]}>{t('itinerary.chooseStyle')}</Text>
       <View style={[screenStyles.chips, { flexDirection: rowDirection }]}>{stylesList.map((item) => <Pressable key={item} onPress={() => { setStyle(item); resetOutput(); }} style={[screenStyles.chip, style === item && screenStyles.chipActive]}><Text style={[screenStyles.chipText, style === item && screenStyles.chipTextActive, { textAlign }]}>{travelStyleLabel(t, item)}</Text></Pressable>)}</View>
 
@@ -338,9 +430,9 @@ export function ItineraryGeneratorPreview({
             t={t}
             hotels={selectedHotels}
             total={totalRange[budgetLevel]}
-            route={`${startLocation} → Sigiriya → Kandy → South Coast`}
+            route={routeOverviewText}
           />
-          <Text style={[screenStyles.sectionTitleSmall, { textAlign, marginTop: 8 }]}>{t('itinerary.dayByDay')}</Text>
+          <Text style={[screenStyles.sectionTitleSmall, { textAlign, marginTop: 8, color: '#0b241f' }]}>{t('itinerary.dayByDay')}</Text>
           {itineraryDays.map((day) => (
             <DayCard
               key={`day-${day.day}`}

@@ -5,6 +5,7 @@ import { hotels, tourPackages } from '../data/premiumContent';
 import { premiumPOIs } from '../data/poiData';
 import { getDashboardHealthLabel, getAdminDashboardSummary, type AdminDashboardSummary } from '../services/adminDashboardStats';
 import { ADMIN_STORE_CHANGED_EVENT, adminStoreKeys, readAdminData } from '../services/adminStore';
+import { adminRepository } from '../services/adminRepository';
 import { getBookingInquiryStats } from '../services/bookingInquiryService';
 import { syncInventoryToFirebase } from '../services/firebaseAdminSync';
 import { hasFirebaseConfig, getFirebaseAuth } from '../services/firebase';
@@ -18,6 +19,22 @@ import AdminBookingSettings from './AdminBookingSettings';
 
 interface Props {
   onBack: () => void;
+}
+
+async function loadInventoryCollections() {
+  const [adminHotels, adminPackages, adminPois, adminVehicles] = await Promise.all([
+    adminRepository.getHotels(),
+    adminRepository.getPackages(),
+    adminRepository.getPOIs(),
+    adminRepository.getVehicles(),
+  ]);
+
+  return {
+    Hotels: adminHotels,
+    Packages: adminPackages,
+    POIs: adminPois,
+    Vehicles: adminVehicles,
+  };
 }
 
 function getInventoryCollections() {
@@ -48,9 +65,15 @@ function getInventoryStats() {
 }
 
 async function getAdminStats() {
-  const inquiries = await getBookingInquiryStats();
+  const [collections, inquiries] = await Promise.all([loadInventoryCollections(), getBookingInquiryStats()]);
   return {
-    ...getInventoryStats(),
+    hotels: collections.Hotels.length,
+    packages: collections.Packages.length,
+    pois: collections.POIs.length,
+    vehicles: collections.Vehicles.length,
+    affiliates: readAdminData(adminStoreKeys.affiliates, affiliateLinks).length,
+    whatsapp: 1,
+    cms: getAdminDashboardSummary(collections),
     inquiries: inquiries.total,
     newInquiries: inquiries.new,
     confirmedInquiries: inquiries.confirmed,
@@ -105,7 +128,7 @@ export default function AdminDashboardScreen({ onBack }: Props) {
     setIsSyncing(true);
     setSyncMessage('Syncing inventory to Firebase...');
     try {
-      const collections = getInventoryCollections();
+      const collections = await loadInventoryCollections();
       await Promise.all([
         syncInventoryToFirebase('hotels', collections.Hotels),
         syncInventoryToFirebase('packages', collections.Packages),

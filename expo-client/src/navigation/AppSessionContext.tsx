@@ -4,6 +4,7 @@ import type { MobileLanguage } from '../mobileI18n';
 import type { MainAppTranslationKey } from '../mainAppI18n';
 import type { ConciergeContext } from '../PremiumFlow';
 import type { SubStatus } from '../SubscriptionState';
+import type { RegionalTourKey } from '../regionalToursData';
 import type { ProfileView, TabScreen } from './types';
 import type { OverlayScreen } from './useAppNavigation';
 
@@ -27,6 +28,12 @@ type AppSessionValue = {
   canGoBack: boolean;
   registerChildBackHandler: (handler: (() => boolean) | null) => void;
   catalogueSearchQuery: string;
+  selectedRegion: 'all' | RegionalTourKey;
+  setSelectedRegion: (region: 'all' | RegionalTourKey) => void;
+  pendingTourId: string | null;
+  openRegionalTour: (tourId: string) => void;
+  handleTourOpened: () => void;
+  openPaywall: () => void;
   pendingPoiId: string | null;
   poiDeepLink: boolean;
   openPoiGuide: (poiId: string) => void;

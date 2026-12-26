@@ -161,13 +161,13 @@ export function AIConciergeScreen({
     setMessages(nextMessages);
 
     try {
-      const apiHistory: ConciergeChatMessage[] = nextMessages
+      const apiHistory: ConciergeChatMessage[] = messages
         .filter((message) => message.role === 'user' || message.role === 'assistant')
         .map((message) => ({ role: message.role, text: message.text }));
 
       const reply = await sendConciergeChatMessage({ language, message: buildConciergeRequest(prompt), history: apiHistory });
 
-      if (subStatus === 'free') {
+      if (subStatus === 'free' && reply) {
         const newCount = await incrementConciergeUsageCount();
         setMessageCount(newCount);
       }

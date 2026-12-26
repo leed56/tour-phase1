@@ -57,7 +57,12 @@ function cleanNumber(value: unknown, fallback = 1) {
 // (e.g. http://192.168.1.12:8081) never gets blocked by CORS. Native (non-web) mobile
 // requests don't send an Origin header at all, so they're unaffected either way.
 const DEV_ORIGIN_PATTERNS: Array<string | RegExp> = [
+  "https://torism-8b895.web.app",
+  "https://torism-8b895.firebaseapp.com",
+  "https://tour-one-sigma.vercel.app",
   "http://localhost:3000",
+  "http://localhost:3005",
+  "http://127.0.0.1:3005",
   "http://localhost:5173",
   "http://localhost:8081",
   "http://localhost:19006",

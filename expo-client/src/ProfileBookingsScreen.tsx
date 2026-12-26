@@ -4,8 +4,9 @@ import { useEffect, useState } from 'react';
 import { Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MobileSkeletonProfile } from './MobileSkeleton';
 import { RoyalAvatar } from './components/RoyalAvatar';
-import { clearMobileUser, loadMobileUser, type MobileUser } from './AuthStorage';
+import { clearMobileUser, loadMobileUser, saveMobileUser, type MobileUser } from './AuthStorage';
 import { BookingRequest, loadBookingRequests } from './BookingStorage';
+import { RoyalInquirySheet } from './components/RoyalInquirySheet';
 import { MobileFavorite } from './favorites';
 import { getAppSupportedLanguages, type MobileLanguage } from './mobileI18n';
 import type { MainAppTranslationKey } from './mainAppI18n';
@@ -28,6 +29,7 @@ export function ProfileBookingsScreen() {
   const [selectedTrip, setSelectedTrip] = useState<SavedItinerary | null>(null);
   const [subStatus, setSubStatus] = useState<SubStatus>('free');
   const [showPaywall, setShowPaywall] = useState(false);
+  const [tripInquiryOpen, setTripInquiryOpen] = useState(false);
   const [editName, setEditName] = useState('');
   const [editContact, setEditContact] = useState('');
   const [supportMsg, setSupportMsg] = useState('');
@@ -50,9 +52,16 @@ export function ProfileBookingsScreen() {
   useEffect(() => { void loadData(); }, []);
 
   const handleSaveSettings = async () => {
-    if (user) {
-      setUser({ ...user, name: editName.trim() || user.name, contact: editContact.trim() || user.contact });
-    }
+    const nextUser: MobileUser = user
+      ? { ...user, name: editName.trim() || user.name, contact: editContact.trim() || user.contact }
+      : {
+          id: `guest-${Date.now()}`,
+          name: editName.trim() || 'Royal Traveler',
+          contact: editContact.trim(),
+          memberTier: 'Guest',
+        };
+    await saveMobileUser(nextUser).catch(() => undefined);
+    setUser(nextUser);
     setView('main');
   };
 
@@ -135,10 +144,21 @@ export function ProfileBookingsScreen() {
           {days.length ? days.map((day, index) => <TripDay key={`${selectedTrip.id}-${index}`} index={index} day={day} tMain={tMain} textAlign={textAlign} />) : <EmptyState icon="calendar-outline" title={tMain('profile.tripDetail.timelineEmptyTitle')} text={tMain('profile.tripDetail.timelineEmptyText')} textAlign={textAlign} />}
 
           <View style={styles.tripActions}>
-            <Pressable style={[styles.goldAction, { flexDirection: rowDirection }]}><Ionicons name="mail" size={18} color="#071512" /><Text style={styles.goldActionText}>{tMain('profile.tripDetail.requestQuote')}</Text></Pressable>
+            <Pressable onPress={() => setTripInquiryOpen(true)} style={[styles.goldAction, { flexDirection: rowDirection }]}><Ionicons name="mail" size={18} color="#071512" /><Text style={styles.goldActionText}>{tMain('profile.tripDetail.requestQuote')}</Text></Pressable>
             <Pressable onPress={() => handleDeleteTrip(selectedTrip.id)} style={[styles.deleteAction, { flexDirection: rowDirection }]}><Ionicons name="trash-outline" size={18} color="#ff8a8a" /><Text style={styles.deleteActionText}>{tMain('profile.tripDetail.deleteTrip')}</Text></Pressable>
           </View>
         </ScrollView>
+        <RoyalInquirySheet
+          visible={tripInquiryOpen}
+          title={selectedTrip.title || tMain('profile.tripDetail.defaultTitle')}
+          summary={`${selectedTrip.style || 'Luxury'} · ${days.length || 1} days · ${selectedTrip.summary || ''}`}
+          itemId={selectedTrip.id}
+          category="itinerary"
+          onClose={() => {
+            setTripInquiryOpen(false);
+            void loadBookingRequests().then(setBookings);
+          }}
+        />
       </View>
     );
   }
