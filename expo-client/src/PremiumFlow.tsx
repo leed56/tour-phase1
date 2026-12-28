@@ -26,6 +26,7 @@ import {
   REGIONAL_TOURS,
   getHotelsForRegion,
   getRegionForPoi,
+  localizeRegionalTour,
   poiMatchesRegion,
   type RegionalTour,
   type RegionalTourKey,
@@ -434,7 +435,20 @@ function Catalogue({ cat, items, setScreen, onBack, onOpen, initialSearchQuery =
 
   return (
     <View style={s.page}>
-      <RoyalScreenHeader title={title} subtitle={catalogueSubtitle(tCat, cat)} onBack={onBack} />
+      <RoyalScreenHeader
+        title={title}
+        subtitle={catalogueSubtitle(tCat, cat)}
+        onBack={onBack}
+        rightSlot={
+          cat === 'destinations' || cat === 'packages' ? (
+            <RoyalIconButton
+              icon="map-outline"
+              accessibilityLabel={tMain('nav.map')}
+              onPress={() => setScreen('map')}
+            />
+          ) : undefined
+        }
+      />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.catalogueScroll}>
         {cat === 'destinations' || cat === 'hotels' || cat === 'packages' ? (
           <RoyalExploreChips
@@ -606,7 +620,8 @@ function Detail({ item, onBack, onAskConcierge, onViewOnMap, onOpenPoi }: { item
   const vehicleImages = item.cat === 'vehicles' && item.vehicleType ? getCategoryGalleryImages(item.vehicleType as VehicleRecord['type']) : [];
   const hasPremiumHotelAi = canUsePremiumHotelAi(subStatus === 'royal' ? 'royal' : 'explorer');
   const nearbyHotels = item.poiId ? findCheapestHotelsNearPoi(item.poiId, hasPremiumHotelAi ? 5 : 3, hasPremiumHotelAi) : [];
-  const regionalTour = item.regionalTour;
+  const regionalTour = item.regionalTour ? localizeRegionalTour(item.regionalTour, language) : undefined;
+  const isFr = language === 'fr';
   const regionalStops = regionalTour ? pois.filter((p) => regionalTour.poiIds.includes(p.id)) : [];
   const regionalHotels = regionalTour ? getHotelsForRegion(regionalTour.region, hotels, pois).slice(0, 4) : [];
   const conciergeCta =
@@ -738,29 +753,29 @@ function Detail({ item, onBack, onAskConcierge, onViewOnMap, onOpenPoi }: { item
         {regionalTour ? (
           <View style={s.regionalSection}>
             <View style={s.intelGrid}>
-              <Intel icon="sunny-outline" title="Best Season" text={regionalTour.bestSeason} />
-              <Intel icon="time-outline" title="Duration" text={regionalTour.duration} />
-              <Intel icon="git-branch-outline" title="Route" text={regionalTour.routeSummary} />
-              <Intel icon="car-sport-outline" title="Recommended Vehicle" text={regionalTour.recommendedVehicle} />
+              <Intel icon="sunny-outline" title={isFr ? 'Meilleure saison' : 'Best Season'} text={regionalTour.bestSeason} />
+              <Intel icon="time-outline" title={isFr ? 'Durée' : 'Duration'} text={regionalTour.duration} />
+              <Intel icon="git-branch-outline" title={isFr ? 'Itinéraire' : 'Route'} text={regionalTour.routeSummary} />
+              <Intel icon="car-sport-outline" title={isFr ? 'Véhicule recommandé' : 'Recommended Vehicle'} text={regionalTour.recommendedVehicle} />
             </View>
 
-            <Text style={[s.h2, { textAlign }]}>Day-by-Day Route</Text>
+            <Text style={[s.h2, { textAlign }]}>{isFr ? 'Itinéraire jour par jour' : 'Day-by-Day Route'}</Text>
             {regionalTour.dayByDay.map((day) => (
               <View key={day.day} style={s.tourDayCard}>
                 <View style={s.tourDayHeader}>
-                  <Text style={s.tourDayBadge}>DAY {day.day}</Text>
+                  <Text style={s.tourDayBadge}>{isFr ? `JOUR ${day.day}` : `DAY ${day.day}`}</Text>
                   <Text style={s.tourDayStay}>{day.stayArea}</Text>
                 </View>
                 <Text style={s.tourDayTitle}>{day.title}</Text>
-                <Text style={s.tourDayLine}><Text style={s.tourDayLabel}>Morning: </Text>{day.morning}</Text>
-                <Text style={s.tourDayLine}><Text style={s.tourDayLabel}>Afternoon: </Text>{day.afternoon}</Text>
-                <Text style={s.tourDayLine}><Text style={s.tourDayLabel}>Evening: </Text>{day.evening}</Text>
+                <Text style={s.tourDayLine}><Text style={s.tourDayLabel}>{isFr ? 'Matin : ' : 'Morning: '}</Text>{day.morning}</Text>
+                <Text style={s.tourDayLine}><Text style={s.tourDayLabel}>{isFr ? 'Après-midi : ' : 'Afternoon: '}</Text>{day.afternoon}</Text>
+                <Text style={s.tourDayLine}><Text style={s.tourDayLabel}>{isFr ? 'Soirée : ' : 'Evening: '}</Text>{day.evening}</Text>
               </View>
             ))}
 
             {regionalStops.length ? (
               <View>
-                <Text style={[s.h2, { textAlign }]}>Signature Stops in This Region</Text>
+                <Text style={[s.h2, { textAlign }]}>{isFr ? 'Étapes emblématiques de la région' : 'Signature Stops in This Region'}</Text>
                 <View style={s.tags}>
                   {regionalStops.map((stop) => (
                     <Pressable
@@ -778,7 +793,7 @@ function Detail({ item, onBack, onAskConcierge, onViewOnMap, onOpenPoi }: { item
 
             {regionalHotels.length ? (
               <View>
-                <Text style={[s.h2, { textAlign }]}>Curated Stays Along This Route</Text>
+                <Text style={[s.h2, { textAlign }]}>{isFr ? 'Séjours sélectionnés sur ce parcours' : 'Curated Stays Along This Route'}</Text>
                 {regionalHotels.map((hotel) => (
                   <View key={hotel.id} style={s.hotelCard}>
                     <View style={s.hotelIcon}><Ionicons name="bed-outline" size={22} color={royalTheme.colors.gold} /></View>
@@ -793,7 +808,7 @@ function Detail({ item, onBack, onAskConcierge, onViewOnMap, onOpenPoi }: { item
               </View>
             ) : null}
 
-            <Text style={[s.h2, { textAlign }]}>Tour Inclusions</Text>
+            <Text style={[s.h2, { textAlign }]}>{isFr ? 'Inclus dans le circuit' : 'Tour Inclusions'}</Text>
             <View style={s.tags}>
               {regionalTour.inclusions.map((inc) => (
                 <View key={inc} style={s.tag}>
@@ -916,7 +931,7 @@ const s = StyleSheet.create({
   page: { flex: 1, paddingHorizontal: 18, paddingTop: 12 },
   catalogueScroll: { paddingBottom: 130 },
   detailRoot: { flex: 1 },
-  detailScroll: { paddingBottom: 130 },
+  detailScroll: { paddingBottom: 36 },
   detailSpacer: { height: 40 },
   detailActionDock: {
     marginTop: 22,
@@ -953,7 +968,7 @@ const s = StyleSheet.create({
   rowPressable: { marginBottom: 10 },
   rowCard: { borderRadius: 18 },
   editorialPress: { marginBottom: 12 },
-  editorialHero: { height: 168, borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: royalTheme.colors.borderStrong },
+  editorialHero: { height: 208, borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: royalTheme.colors.borderStrong },
   editorialHeroRadius: { borderRadius: 20 },
   editorialBadge: { position: 'absolute', top: 12, left: 12 },
   editorialCopy: { position: 'absolute', left: 16, right: 16, bottom: 16 },

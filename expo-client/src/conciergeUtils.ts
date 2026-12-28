@@ -46,9 +46,23 @@ const SECTION_ICONS: Record<string, ConciergeSection['icon']> = {
   'day-by-day outline': 'calendar-outline',
   'hotel style': 'bed-outline',
   'chauffeur/vehicle': 'car-sport-outline',
+  'dining & travel notes': 'restaurant-outline',
   'halal/family notes': 'restaurant-outline',
   'safety/weather notes': 'shield-checkmark-outline',
   'quote summary': 'receipt-outline',
+  'meilleur itinéraire': 'map-outline',
+  'meilleur itineraire': 'map-outline',
+  'programme jour par jour': 'calendar-outline',
+  'itinéraire jour par jour': 'calendar-outline',
+  'style d’hôtels': 'bed-outline',
+  "style d'hôtels": 'bed-outline',
+  'style d hotels': 'bed-outline',
+  'chauffeur / véhicule': 'car-sport-outline',
+  'chauffeur/véhicule': 'car-sport-outline',
+  'notes gastronomie et voyage': 'restaurant-outline',
+  'notes sécurité et météo': 'shield-checkmark-outline',
+  'résumé du devis': 'receipt-outline',
+  'resume devis': 'receipt-outline',
   'أفضل مسار': 'map-outline',
   'خطة الأيام': 'calendar-outline',
   'الفنادق': 'bed-outline',
@@ -58,38 +72,83 @@ const SECTION_ICONS: Record<string, ConciergeSection['icon']> = {
   'ملخص طلب السعر': 'receipt-outline',
 };
 
+const KNOWN_HEADING_SPLIT_PATTERN =
+  /(?<!\n)\s+(?=(?:\*\*|###\s*)?(?:Best route|Day-by-day outline|Hotel style|Chauffeur\/vehicle|Dining & travel notes|Halal\/family notes|Safety\/weather notes|Quote summary|Meilleur itin[ée]raire|Programme jour par jour|Itin[ée]raire jour par jour|Style d['’ ]h[ôo]tels|Chauffeur\s*\/\s*v[ée]hicule|Notes gastronomie et voyage|Notes s[ée]curit[ée] et m[ée]t[ée]o|R[ée]sum[ée] du devis)\s*\*{0,2}\s*:)/gi;
+
+const DAY_INLINE_SPLIT_PATTERN = /(?<![\n•])\s+(?=(?:•\s*)?(?:Day|Jour)\s+\d+\s*[:—-])/gi;
+const DAY_LINE_PATTERN = /^(?:•\s*)?(?:Day|Jour)\s+\d+\s*[:—-]/i;
+
+function cleanMarkdown(value: string) {
+  return value
+    .replace(/\*\*/g, '')
+    .replace(/__/g, '')
+    .replace(/^#{1,4}\s*/g, '')
+    .trim();
+}
+
 export function parseAssistantSections(text: string, t?: ConciergeTranslator): ConciergeSection[] {
-  const lines = text.split('\n').map((line) => line.trim()).filter(Boolean);
+  // Normalize inline headings and inline "Day 1: ... Day 2: ..." into separate lines
+  const preSplit = text
+    .replace(/\r\n/g, '\n')
+    .replace(KNOWN_HEADING_SPLIT_PATTERN, '\n')
+    .replace(DAY_INLINE_SPLIT_PATTERN, '\n');
+
+  const lines = preSplit
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && line !== '•' && line !== '-' && line !== '*');
   const sections: ConciergeSection[] = [];
 
-  for (const line of lines) {
-    const colonIndex = line.indexOf(':');
-    if (colonIndex <= 0 || colonIndex > 40) {
+  for (const rawLine of lines) {
+    const cleanedLine = cleanMarkdown(rawLine).replace(/^[-*]\s+/, '');
+    if (!cleanedLine) continue;
+
+    // Keep "Day 1: ..." / "Jour 1: ..." inside the current section on its own clean bullet line
+    if (DAY_LINE_PATTERN.test(cleanedLine) && sections.length > 0) {
+      const bulletLine = cleanedLine.startsWith('•') ? cleanedLine : `• ${cleanedLine}`;
+      sections[sections.length - 1].body = sections[sections.length - 1].body
+        ? `${sections[sections.length - 1].body}\n${bulletLine}`
+        : bulletLine;
+      continue;
+    }
+
+    const colonIndex = cleanedLine.indexOf(':');
+    const candidateHeading = colonIndex > 0 ? cleanedLine.slice(0, colonIndex).replace(/^\d+\.\s*/, '').trim() : '';
+    const isLikelyHeading =
+      colonIndex > 0 &&
+      colonIndex <= 48 &&
+      !candidateHeading.includes('.') &&
+      candidateHeading.split(/\s+/).length <= 6;
+
+    if (!isLikelyHeading) {
       if (sections.length) {
-        sections[sections.length - 1].body = `${sections[sections.length - 1].body} ${line}`.trim();
+        const sep = cleanedLine.startsWith('•') ? '\n' : ' ';
+        sections[sections.length - 1].body = sections[sections.length - 1].body
+          ? `${sections[sections.length - 1].body}${sep}${cleanedLine}`
+          : cleanedLine;
       } else {
         sections.push({
           key: 'note',
           title: t ? t('concierge.section.note') : 'Royal note',
-          body: line,
+          body: cleanedLine,
           icon: 'receipt-outline',
         });
       }
       continue;
     }
 
-    const heading = line.slice(0, colonIndex).trim();
-    const body = line.slice(colonIndex + 1).trim();
+    const heading = candidateHeading;
+    const body = cleanedLine.slice(colonIndex + 1).trim();
     const normalized = heading.toLowerCase();
     sections.push({
-      key: normalized,
+      key: `${normalized}-${sections.length}`,
       title: (t && conciergeSectionTitle(t, normalized)) || (t && conciergeSectionTitle(t, heading)) || heading,
       body,
       icon: SECTION_ICONS[normalized] || SECTION_ICONS[heading] || 'receipt-outline',
     });
   }
 
-  return sections;
+  return sections.filter((section) => section.body.length > 0 || section.title.length > 0);
 }
 
 export function buildSavedPlanFromReply(reply: string, language: MobileLanguage): GeneratedItinerary {

@@ -21,7 +21,6 @@ export function RoyalCard({ children, onPress, style, contentStyle, variant = 'g
   const inner = (
     <>
       <LinearGradient colors={colors as [string, string]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-      <View style={styles.glow} />
       <View style={[styles.content, contentStyle]}>{children}</View>
     </>
   );

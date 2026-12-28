@@ -81,11 +81,23 @@ service cloud.firestore {
       allow read, update, delete: if isAdmin();
     }
 
+    function isValidAuthorId(value) {
+      return value is string && value.matches('^[A-Za-z0-9_-]{3,128}$');
+    }
+
+    function parentPostPublished(postId) {
+      return exists(/databases/$(database)/documents/crowd_posts/$(postId))
+        && get(/databases/$(database)/documents/crowd_posts/$(postId)).data.status == 'published';
+    }
+
     function isValidCrowdPost() {
       let data = request.resource.data;
       return data.keys().hasAll(['username', 'location', 'title', 'tags', 'status', 'createdAt'])
         && data.status == 'published'
+        && data.createdAt == request.time
+        && (!('updatedAt' in data) || data.updatedAt == request.time)
         && data.username is string && data.username.size() > 0 && data.username.size() <= 60
+        && (!('authorId' in data) || isValidAuthorId(data.authorId))
         && data.location is string && data.location.size() <= 120
         && data.title is string && data.title.size() > 0 && data.title.size() <= 500
         && data.tags is string && data.tags.size() <= 200
@@ -100,6 +112,55 @@ service cloud.firestore {
       allow read: if resource.data.status == 'published' || isAdmin();
       allow create: if isAdmin() || isValidCrowdPost();
       allow update, delete: if isAdmin();
+
+      // Likes: restricted to existing published parent posts; no public UID listing.
+      // Authenticated users can only get/create/delete their own like doc with server timestamp.
+      match /likes/{userId} {
+        allow get: if (signedIn() && request.auth.uid == userId && parentPostPublished(postId)) || isAdmin();
+        allow list: if isAdmin();
+        allow create: if signedIn()
+          && request.auth.uid == userId
+          && parentPostPublished(postId)
+          && request.resource.data.keys().hasOnly(['createdAt'])
+          && request.resource.data.createdAt == request.time;
+        allow delete: if (signedIn() && request.auth.uid == userId && parentPostPublished(postId)) || isAdmin();
+        allow update: if false;
+      }
+
+      // Comments: restricted to existing published parent posts; stores SHA-256 authorHash
+      // instead of raw Firebase UID to prevent public UID exposure.
+      match /comments/{commentId} {
+        allow read: if parentPostPublished(postId) || isAdmin();
+        allow create: if signedIn()
+          && parentPostPublished(postId)
+          && request.resource.data.keys().hasOnly(['authorHash', 'user', 'text', 'createdAt'])
+          && request.resource.data.authorHash == hashing.sha256(request.auth.uid.toUtf8()).toHexString().lower()
+          && request.resource.data.user is string
+          && request.resource.data.user.size() > 0
+          && request.resource.data.user.size() <= 60
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 500
+          && request.resource.data.createdAt == request.time;
+        allow delete: if isAdmin()
+          || (signedIn()
+            && parentPostPublished(postId)
+            && resource.data.authorHash == hashing.sha256(request.auth.uid.toUtf8()).toHexString().lower());
+        allow update: if false;
+      }
+    }
+
+    // Follows: keyed strictly by stable targetUid (never mutable usernames), owner-only access.
+    match /crowd_follows/{userId}/following/{targetUid} {
+      allow read, delete: if signedIn() && request.auth.uid == userId;
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && isValidAuthorId(targetUid)
+        && targetUid != userId
+        && request.resource.data.keys().hasOnly(['targetUid', 'createdAt'])
+        && request.resource.data.targetUid == targetUid
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
     }
 
     match /{document=**} {

@@ -132,11 +132,53 @@ const localized: Partial<Record<MobileLanguage, Partial<Record<ConciergeTranslat
     'concierge.plan.summaryTitle': 'ملخص المساعد',
   },
   fr: {
-    'concierge.quickStarts': 'Demarrages rapides',
-    'concierge.inputPlaceholder': 'Ex: arrivee 14 juin, couple, halal...',
-    'concierge.note': 'Plans pour devis uniquement — pas de reservation confirmee.',
-    'concierge.section.route': 'Meilleur itineraire',
-    'concierge.section.quote': 'Resume devis',
+    'concierge.kicker.live': 'CONCIERGE EN DIRECT',
+    'concierge.kicker.fallback': 'PROPOSITION PRÊTE POUR DEVIS',
+    'concierge.kicker.default': 'CONCIERGE IA ROYAL',
+    'concierge.badge.live': 'CONSEILLER ROYAL EN DIRECT',
+    'concierge.badge.fallback': 'CONSEILLER ROYAL SÉLECTIONNÉ',
+    'concierge.badge.default': 'CONSEILLER ROYAL',
+    'concierge.welcome': 'Bienvenue auprès de votre Concierge Royal. Indiquez-moi votre date d’arrivée, la région, le nombre de voyageurs, vos préférences culinaires et votre budget — je préparerai un programme Sri Lanka prêt pour devis.',
+    'concierge.quickStarts': 'Démarrages rapides',
+    'concierge.prompt.1': 'Circuit de 3 jours sur la côte Est avec plages et fruits de mer',
+    'concierge.prompt.2': 'Planifier un séjour familial de luxe de 7 jours avec chauffeur',
+    'concierge.prompt.3': 'Itinéraire de 4 jours dans le Nord : Jaffna et ses îles',
+    'concierge.prompt.4': 'Voyage de noces de luxe prêt pour devis',
+    'concierge.intel.route': 'Itinéraire',
+    'concierge.intel.hotels': 'Hôtels',
+    'concierge.intel.vehicle': 'Véhicule',
+    'concierge.intel.safety': 'Sécurité',
+    'concierge.inputPlaceholder': 'Ex. : circuit Est 3 jours, couple, fruits de mer...',
+    'concierge.typing': 'Le Concierge Royal prépare votre proposition...',
+    'concierge.saveInline': 'Enregistrer dans Mes voyages',
+    'concierge.requestQuote': 'Demander un devis',
+    'concierge.saveLatest': 'Enregistrer dans Mes voyages',
+    'concierge.note': 'Plans pour devis uniquement — sans réservation ni paiement confirmé.',
+    'concierge.upgrade': 'Passer à Royal',
+    'concierge.saveSuccessTitle': 'Programme enregistré',
+    'concierge.saveSuccessText': 'Le programme du concierge a été ajouté à Mes voyages.',
+    'concierge.saveFailTitle': 'Échec de l’enregistrement',
+    'concierge.saveFailText': 'Veuillez réessayer dans un instant.',
+    'concierge.contactPanelTitle': 'Envoyer à notre équipe de conciergerie',
+    'concierge.contactPanelText': 'Cette discussion sert uniquement à préparer votre devis — rien n’est réservé automatiquement. Envoyez votre programme ci-dessous pour recevoir disponibilités et tarifs.',
+    'concierge.sendWhatsApp': 'Envoyer via WhatsApp',
+    'concierge.sendEmail': 'Envoyer par e-mail',
+    'concierge.contactPanelClose': 'Fermer',
+    'concierge.contactPanelEmpty': 'Échangez d’abord avec le concierge afin d’avoir un programme à envoyer.',
+    'concierge.section.route': 'Meilleur itinéraire',
+    'concierge.section.days': 'Programme jour par jour',
+    'concierge.section.hotels': 'Style d’hôtels',
+    'concierge.section.vehicle': 'Chauffeur / véhicule',
+    'concierge.section.halal': 'Notes gastronomie et voyage',
+    'concierge.section.safety': 'Notes sécurité et météo',
+    'concierge.section.quote': 'Résumé du devis',
+    'concierge.section.note': 'Note royale',
+    'concierge.plan.title': 'Programme Concierge Royal',
+    'concierge.plan.style': 'Demande de conciergerie luxe',
+    'concierge.plan.disclaimer': 'Programme indicatif pour devis, non confirmé.',
+    'concierge.plan.summaryTitle': 'Résumé du concierge',
+    'concierge.plan.refineAfternoon': 'Affiner l’itinéraire, le style d’hôtel et les préférences.',
+    'concierge.plan.quoteEvening': 'Préparer les détails du devis lorsque vous êtes prêt.',
   },
   zh: {
     'concierge.quickStarts': '快速开始',
@@ -263,6 +305,59 @@ export function buildConciergeLocalReply(prompt: string, language: MobileLanguag
     });
   }
 
+  if (language === 'fr') {
+    const frFood = lower.includes('seafood') || lower.includes('fruits de mer') || lower.includes('poisson')
+      ? 'Sélection de tables de fruits de mer frais de l’océan Indien : crabe de lagune, gambas grillées et pêche du jour en bord de plage.'
+      : lower.includes('vegetarian') || lower.includes('végétarien') || lower.includes('vegan')
+        ? 'Sélection de currys végétariens sri-lankais authentiques, cuisines bio de la ferme à la table et menus végétaux en resort.'
+        : lower.includes('halal')
+          ? 'Priorité aux restaurants certifiés halal, resorts adaptés aux familles et arrêts flexibles pour la prière et le repos.'
+          : 'Sélection des meilleures tables locales et internationales le long du parcours avec un rythme confortable et sans précipitation.';
+
+    if (lower.includes('east') || lower.includes('est') || lower.includes('trincomalee') || lower.includes('pasikuda') || lower.includes('nilaveli') || lower.includes('arugam')) {
+      return joinSections(t, {
+        route: 'Trincomalee et plage de Nilaveli → Parc marin de Pigeon Island → Baie de Pasikuda (ou extension Arugam Bay).',
+        days: 'Jour 1 : Arrivée sur la côte Est (Nilaveli / Pasikuda) et détente face au coucher du soleil. Jour 2 : Snorkeling matinal à Pigeon Island et panoramas du port de Trincomalee. Jour 3 : Baignade dans le lagon calme de Pasikuda puis retour panoramique.',
+        hotels: 'Uga Jungle Beach Trincomalee, Karpaha Sands ou Uga Bay Pasikuda, et villas de plage de luxe.',
+        vehicle: 'SUV exécutif ou van de luxe avec chauffeur privé dédié pour des transferts fluides.',
+        halal: frFood,
+        safety: 'Meilleure saison de mai à septembre : mer calme et limpide sur la côte Est pour la baignade et le snorkeling.',
+        quote: 'Partagez vos dates, le nombre de voyageurs et votre préférence entre Nilaveli, Pasikuda ou Arugam Bay pour finaliser votre devis.',
+      });
+    }
+    if (lower.includes('north') || lower.includes('nord') || lower.includes('jaffna') || lower.includes('delft') || lower.includes('mannar')) {
+      return joinSections(t, {
+        route: 'Fort et bibliothèque de Jaffna → Temple Nallur Kandaswamy → Île de Delft → Île de Mannar.',
+        days: 'Jour 1 : Arrivée à Jaffna, visite du fort et des chaussées lagunaires. Jour 2 : Temple de Nallur, marchés du Nord et côte de Point Pedro. Jour 3 : Traversée matinale vers l’île de Delft (poneys sauvages et murs de corail), retour via Mannar.',
+        hotels: 'Jetwing Jaffna, Fox Jaffna ou suites boutique The Thinnai.',
+        vehicle: 'SUV exécutif privé ou van de luxe (vol intérieur vers Jaffna disponible en option).',
+        halal: frFood,
+        safety: 'Meilleure période de février à septembre ; partez tôt pour les temples et traversées afin d’éviter la chaleur de midi.',
+        quote: 'Indiquez vos dates, le nombre de voyageurs et la catégorie d’hôtel souhaitée pour préparer votre devis Nord.',
+      });
+    }
+    if (lower.includes('hill') || lower.includes('ella') || lower.includes('thé') || lower.includes('tea') || lower.includes('nuwara') || lower.includes('hautes')) {
+      return joinSections(t, {
+        route: 'Kandy (Temple de la Dent) → Plantations de thé de Nuwara Eliya → Train panoramique → Ella (Pont aux Neuf Arches).',
+        days: 'Jour 1 : Culture à Kandy et jardins botaniques. Jour 2 : Plantations de thé et bungalows coloniaux à Nuwara Eliya. Jour 3 : Train panoramique vers Ella, Pont aux Neuf Arches et coucher de soleil à Little Adam’s Peak.',
+        hotels: 'Ceylon Tea Trails, 98 Acres Resort Ella et sanctuaires boutique sur les collines de Kandy.',
+        vehicle: 'SUV exécutif adapté aux routes de montagne avec chauffeur expérimenté (transfert des bagages pendant le trajet en train).',
+        halal: frFood,
+        safety: 'Prévoyez une veste légère pour les soirées fraîches en altitude et des temps de trajet confortables.',
+        quote: 'Confirmez vos dates, le nombre de voyageurs et si vous souhaitez des billets de train panoramique en 1re classe.',
+      });
+    }
+    return joinSections(t, {
+      route: 'Arrivée VIP à Colombo → Patrimoine de Sigiriya → Culture à Kandy → Pays du thé à Ella → Fort de Galle et côte Sud.',
+      days: 'Récupération à l’arrivée, triangle culturel, paysages des hautes terres, puis détente balnéaire haut de gamme.',
+      hotels: 'Hôtel de luxe en ville, lodge nature, bungalow de thé et hôtel boutique en bord de mer.',
+      vehicle: 'Berline ou van privé avec chauffeur, arrêts panoramiques et horaires flexibles.',
+      halal: frFood,
+      safety: 'Évitez les transferts trop chargés, adaptez safaris et plages à la météo et gardez une marge avant le vol retour.',
+      quote: 'Partagez vos dates, le nombre de voyageurs, la catégorie d’hôtel et le rythme souhaité pour recevoir un devis personnalisé.',
+    });
+  }
+
   const foodNote = lower.includes('seafood')
     ? 'Curate fresh Indian Ocean seafood dining — lagoon crab, grilled prawns, and beachfront catch-of-the-day restaurants.'
     : lower.includes('vegetarian') || lower.includes('vegan')
@@ -354,6 +449,7 @@ export function conciergeSectionTitle(t: ConciergeTranslator, normalizedHeading:
     'day-by-day outline': 'concierge.section.days',
     'hotel style': 'concierge.section.hotels',
     'chauffeur/vehicle': 'concierge.section.vehicle',
+    'dining & travel notes': 'concierge.section.halal',
     'halal/family notes': 'concierge.section.halal',
     'safety/weather notes': 'concierge.section.safety',
     'quote summary': 'concierge.section.quote',
@@ -364,6 +460,19 @@ export function conciergeSectionTitle(t: ConciergeTranslator, normalizedHeading:
     'ملاحظات حلال': 'concierge.section.halal',
     'ملاحظات الأمان': 'concierge.section.safety',
     'ملخص طلب السعر': 'concierge.section.quote',
+    'meilleur itinéraire': 'concierge.section.route',
+    'meilleur itineraire': 'concierge.section.route',
+    'programme jour par jour': 'concierge.section.days',
+    'itinéraire jour par jour': 'concierge.section.days',
+    'style d’hôtels': 'concierge.section.hotels',
+    "style d'hôtels": 'concierge.section.hotels',
+    'style d hotels': 'concierge.section.hotels',
+    'chauffeur / véhicule': 'concierge.section.vehicle',
+    'chauffeur/véhicule': 'concierge.section.vehicle',
+    'notes gastronomie et voyage': 'concierge.section.halal',
+    'notes sécurité et météo': 'concierge.section.safety',
+    'résumé du devis': 'concierge.section.quote',
+    'resume devis': 'concierge.section.quote',
   };
   const key = aliases[normalizedHeading];
   return key ? t(key) : undefined;

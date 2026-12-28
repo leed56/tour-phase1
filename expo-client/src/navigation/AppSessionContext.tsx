@@ -38,6 +38,9 @@ type AppSessionValue = {
   poiDeepLink: boolean;
   openPoiGuide: (poiId: string) => void;
   handlePoiOpened: () => void;
+  pendingPostId: string | null;
+  openCrowdPost: (postId: string) => void;
+  handlePostOpened: () => void;
   handleViewOnMap: (poiId: string) => void;
   handleHomeSearch: (query: string) => void;
   setPendingConciergePrompt: (prompt: string | null) => void;

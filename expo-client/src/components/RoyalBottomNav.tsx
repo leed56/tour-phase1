@@ -109,119 +109,62 @@ export function RoyalBottomNav({ active, setScreen }: Props) {
 
 
 const styles = StyleSheet.create({
-
   safe: {
-
-    position: 'absolute',
-
-    left: 0,
-
-    right: 0,
-
-    bottom: 0,
-
-    backgroundColor: 'transparent',
-
-    zIndex: 20,
-
+    backgroundColor: royalTheme.colors.background,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.06)',
+    paddingTop: 6,
   },
-
   bar: {
-
     marginHorizontal: 14,
-
     marginBottom: 8,
-
-    minHeight: 82,
-
-    borderRadius: 30,
-
+    minHeight: 68,
+    borderRadius: 27,
     borderWidth: 1,
-
-    borderColor: 'rgba(244,183,68,0.24)',
-
-    backgroundColor: royalTheme.colors.navBackground,
-
+    borderColor: '#594B2D',
+    backgroundColor: '#08221B',
     flexDirection: 'row',
-
     justifyContent: 'space-around',
-
     alignItems: 'center',
-
-    paddingHorizontal: 8,
-
-    paddingVertical: 10,
-
+    paddingHorizontal: 6,
+    paddingVertical: 8,
     shadowColor: '#000',
-
-    shadowOffset: { width: 0, height: 18 },
-
-    shadowOpacity: 0.36,
-
-    shadowRadius: 28,
-
-    elevation: 12,
-
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.28,
+    shadowRadius: 18,
+    elevation: 10,
   },
-
   item: {
-
+    flex: 1,
     alignItems: 'center',
-
-    gap: 4,
-
-    minWidth: 58,
-
-    paddingVertical: 4,
-
-    borderRadius: 22,
-
-  },
-
-  itemActive: {
-
-    backgroundColor: 'rgba(244,183,68,0.08)',
-
-  },
-
-  iconWrap: {
-
-    width: 42,
-
-    height: 34,
-
-    borderRadius: 18,
-
-    alignItems: 'center',
-
     justifyContent: 'center',
-
+    gap: 3,
+    minHeight: 49,
+    paddingVertical: 4,
+    borderRadius: 20,
   },
-
+  itemActive: {
+    backgroundColor: 'rgba(244,183,68,0.08)',
+  },
+  iconWrap: {
+    width: 42,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   iconWrapActive: {
-
     backgroundColor: royalTheme.colors.gold,
-
   },
-
   label: {
-
-    color: 'rgba(255,255,255,0.72)',
-
-    fontSize: 12,
-
-    fontFamily: royalFonts.uiBold,
-
+    color: '#B8C8C1',
+    fontSize: 11,
+    fontFamily: royalFonts.ui,
   },
-
   labelActive: {
-
     color: royalTheme.colors.goldSoft,
-
-    fontFamily: royalFonts.uiBlack,
-
+    fontFamily: royalFonts.uiSemiBold,
   },
-
 });
 
 

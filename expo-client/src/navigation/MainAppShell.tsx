@@ -10,13 +10,10 @@ import { RoyalCrowdFeedScreen } from '../RoyalCrowdFeedScreen';
 import { RoyalMapScreen } from '../RoyalMapScreen';
 import { RoyalBottomNav } from '../components/RoyalBottomNav';
 import { PremiumHomeNav } from '../components/PremiumHomeNav';
-import { RoyalMapFab } from '../components/RoyalMapFab';
 import { RoyalScreenHeader } from '../components/RoyalScreenHeader';
 import { royalTheme } from '../theme/royalTheme';
 import { useAppSession } from './AppSessionContext';
 import { navTabHighlightFor } from './useAppNavigation';
-
-const mapFabScreens = new Set(['home', 'destinations', 'hotels', 'packages', 'vehicles', 'feed', 'profile']);
 
 export function MainAppShell() {
   const {
@@ -32,6 +29,8 @@ export function MainAppShell() {
     poiDeepLink,
     openPoiGuide,
     handlePoiOpened,
+    pendingPostId,
+    handlePostOpened,
     handleViewOnMap,
     handleHomeSearch,
     setPendingConciergePrompt,
@@ -43,7 +42,6 @@ export function MainAppShell() {
   const navActive = navTabHighlightFor(screen);
   const slideAnim = useRef(new Animated.Value(40)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
-  const showMapFab = !overlay && mapFabScreens.has(screen) && screen !== 'map' && screen !== 'home';
 
   useEffect(() => {
     if (!overlay) {
@@ -86,7 +84,13 @@ export function MainAppShell() {
     }
 
     if (screen === 'feed') {
-      return <RoyalCrowdFeedScreen onOpenPoi={openPoiGuide} />;
+      return (
+        <RoyalCrowdFeedScreen
+          onOpenPoi={openPoiGuide}
+          highlightPostId={pendingPostId}
+          onHighlightHandled={handlePostOpened}
+        />
+      );
     }
 
     return (
@@ -148,7 +152,6 @@ export function MainAppShell() {
         </Animated.View>
       ) : null}
 
-      {showMapFab ? <RoyalMapFab onPress={() => setScreen('map')} /> : null}
       {!overlay ? (screen === 'home' ? <PremiumHomeNav setScreen={setScreen} /> : <RoyalBottomNav active={navActive} setScreen={setScreen} />) : null}
     </View>
   );
@@ -158,8 +161,8 @@ const styles = StyleSheet.create({
   app: { flex: 1, backgroundColor: royalTheme.colors.background },
   contentArea: { flex: 1 },
   scrollArea: { flex: 1 },
-  content: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 120 },
-  bottomSpacer: { height: Platform.OS === 'web' ? 24 : 8 },
+  content: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 32 },
+  bottomSpacer: { height: 12 },
   overlayLayer: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: royalTheme.colors.background,

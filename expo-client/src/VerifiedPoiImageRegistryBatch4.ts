@@ -52,9 +52,8 @@ export const verifiedPoiImageRegistryBatch4: Record<string, VerifiedPoiImageAsse
     { key: 'unawatuna-beach-gallery-2', label: 'Tropical shoreline', source: { uri: 'https://images.unsplash.com/photo-1734279135089-a3cb47fa52bf?w=800&q=80' } as any },
   ],
   'hikkaduwa-beach': [
-    { key: 'hikkaduwa-beach-cover', label: 'Hikkaduwa Beach', source: { uri: 'https://plus.unsplash.com/premium_photo-1678693021752-032389ea27cd?w=800&q=80' } as any },
-    { key: 'hikkaduwa-beach-gallery-1', label: 'Calm waters', source: { uri: 'https://images.unsplash.com/photo-1682368593766-1f788256c116?w=800&q=80' } as any },
-    { key: 'hikkaduwa-beach-gallery-2', label: 'Beach sunset', source: { uri: 'https://images.unsplash.com/photo-1585863721866-36d8f9c0ff77?w=800&q=80' } as any },
+    { key: 'hikkaduwa-beach-cover', label: 'Hikkaduwa Beach shoreline', source: { uri: 'https://images.unsplash.com/photo-1682368593766-1f788256c116?w=800&q=80' } as any },
+    { key: 'hikkaduwa-beach-gallery-1', label: 'Hikkaduwa coral coast sunset', source: { uri: 'https://images.unsplash.com/photo-1585863721866-36d8f9c0ff77?w=800&q=80' } as any },
   ],
   'bentota-beach': [
     { key: 'bentota-beach-cover', label: 'Bentota Beach', source: { uri: 'https://images.unsplash.com/photo-1708868065091-a6f0ac265dfa?w=800&q=80' } as any },
@@ -123,9 +122,8 @@ export const verifiedPoiImageRegistryBatch4: Record<string, VerifiedPoiImageAsse
 
   // --- Western Province (Colombo) ---
   'colombo-galle-face': [
-    { key: 'colombo-galle-face-cover', label: 'Galle Face Green street food', source: { uri: 'https://images.unsplash.com/photo-1687688207382-ef9c031f30ea?w=800&q=80' } as any },
-    { key: 'colombo-galle-face-gallery-1', label: 'Galle Face Wade stalls', source: { uri: 'https://images.unsplash.com/photo-1687688203593-569726f743d3?w=800&q=80' } as any },
-    { key: 'colombo-galle-face-gallery-2', label: 'Galle Face food street', source: { uri: 'https://images.unsplash.com/photo-1687688207156-6759c76bb589?w=800&q=80' } as any },
+    { key: 'colombo-galle-face-cover', label: 'Colombo oceanfront promenade', source: { uri: 'https://images.unsplash.com/photo-1682091052512-18b00e81105c?w=800&q=80' } as any },
+    { key: 'colombo-galle-face-gallery-1', label: 'Galle Face sunset street food', source: { uri: 'https://images.unsplash.com/photo-1687688203593-569726f743d3?w=800&q=80' } as any },
   ],
   'colombo-lotus-tower': [
     { key: 'colombo-lotus-tower-cover', label: 'Colombo Lotus Tower', source: { uri: 'https://images.unsplash.com/photo-1664256608032-3007263ab0d6?w=800&q=80' } as any },
@@ -133,9 +131,8 @@ export const verifiedPoiImageRegistryBatch4: Record<string, VerifiedPoiImageAsse
     { key: 'colombo-lotus-tower-gallery-2', label: 'Lotus Tower view', source: { uri: 'https://images.unsplash.com/photo-1561426802-392f5b6290cf?w=800&q=80' } as any },
   ],
   'pettah-market': [
-    { key: 'pettah-market-cover', label: 'Pettah street market bustle', source: { uri: 'https://images.unsplash.com/photo-1675910098897-2c23e1741fe7?w=800&q=80' } as any },
-    { key: 'pettah-market-gallery-1', label: 'Fresh vegetable stall', source: { uri: 'https://images.unsplash.com/photo-1771013100796-25875bebb0bd?w=800&q=80' } as any },
-    { key: 'pettah-market-gallery-2', label: 'Colombo street market food', source: { uri: 'https://images.unsplash.com/photo-1687688207382-ef9c031f30ea?w=800&q=80' } as any },
+    { key: 'pettah-market-cover', label: 'Pettah fresh market stalls', source: { uri: 'https://images.unsplash.com/photo-1771013100796-25875bebb0bd?w=800&q=80' } as any },
+    { key: 'pettah-market-gallery-1', label: 'Colombo street market spices & food', source: { uri: 'https://images.unsplash.com/photo-1687688207382-ef9c031f30ea?w=800&q=80' } as any },
   ],
   'negombo-beach': [
     { key: 'negombo-beach-cover', label: 'Negombo catamaran beach boat', source: { uri: 'https://images.unsplash.com/photo-1734117426079-62d11be77570?w=800&q=80' } as any },

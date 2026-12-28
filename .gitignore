@@ -10,6 +10,8 @@ coverage/
 # Local Expo / build outputs
 expo-client/.expo/
 expo-client/.npm-cache/
+expo-client/android/
+.firebase/
 functions/lib/
 
 # Accidental root lock files

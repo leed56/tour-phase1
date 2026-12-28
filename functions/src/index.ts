@@ -131,8 +131,29 @@ async function generateWithFallback(prompt: string): Promise<string> {
   throw lastError instanceof Error ? lastError : new Error("All Gemini models failed");
 }
 
+const LANGUAGE_NAMES: Record<string, string> = {
+  en: "English",
+  fr: "French (français)",
+  ar: "Arabic (العربية)",
+  zh: "Simplified Chinese (中文)",
+  de: "German (Deutsch)",
+  pl: "Polish (Polski)",
+  si: "Sinhala (සිංහල)",
+  ta: "Tamil (தமிழ்)",
+  hi: "Hindi (हिन्दी)",
+  ja: "Japanese (日本語)",
+  ru: "Russian (Русский)",
+  ko: "Korean (한국어)",
+};
+
+function resolveLanguageName(code?: string) {
+  const key = (code || "en").toLowerCase().trim();
+  return LANGUAGE_NAMES[key] || key || "English";
+}
+
 function buildItineraryPrompt(request: ItineraryRequest) {
   const interests = request.interests?.join(", ") || "heritage, beaches, wildlife, food, shopping";
+  const langName = resolveLanguageName(request.language);
 
   return `
 You are a luxury Sri Lanka tourism concierge.
@@ -160,7 +181,8 @@ Return ONLY valid JSON in this exact structure:
 }
 
 Rules:
-- Language: ${request.language || "en"}
+- CRITICAL LANGUAGE RULE: Write 100% of all JSON string values (title, summary, day titles, morning, afternoon, evening, hotelSuggestion, chauffeurNote, estimatedStyle, disclaimer) exclusively in ${langName}. Do NOT mix in English words when the requested language is not English (except proper place/hotel names).
+- Language: ${langName} (${request.language || "en"})
 - Days: ${request.days || 5}
 - Travelers: ${request.travelers || 2}
 - Budget: ${request.budgetLevel || "luxury"}
@@ -169,7 +191,7 @@ Rules:
 - Halal friendly: ${request.halalFriendly ? "yes" : "not specified"}
 - Family friendly: ${request.familyFriendly === false ? "not required" : "yes"}
 - Do not confirm real availability or final prices.
-- Mention that booking team must verify hotels, vehicles and tickets.
+- Mention (in ${langName}) that the booking team must verify hotels, vehicles and tickets.
 `;
 }
 
@@ -185,6 +207,7 @@ function buildConciergePrompt(request: ConciergeRequest) {
   }
   const messages = historyLines.length ? historyLines.join("\n") : "user: Plan a Sri Lanka trip";
   const savedPlaces = request.savedPlaces?.length ? request.savedPlaces.join(", ") : "none";
+  const langName = resolveLanguageName(request.language);
 
   return `
 You are Ceylon AI Concierge for a luxury Sri Lanka tourism app.
@@ -192,7 +215,7 @@ You are Ceylon AI Concierge for a luxury Sri Lanka tourism app.
 Answer the traveler in a helpful, premium, practical way.
 
 Context:
-- Language: ${request.language || "en"}
+- Target language: ${langName} (${request.language || "en"})
 - Travel style: ${request.travelStyle || "luxury"}
 - Saved places: ${savedPlaces}
 
@@ -206,12 +229,18 @@ Return ONLY valid JSON:
 }
 
 Rules:
+- CRITICAL LANGUAGE RULE: Write 100% of "message" (including every section heading and body) and every item in "suggestions" exclusively in ${langName}. Never output English headings or English sentences when the target language is not English.
+- CRITICAL FORMATTING RULE: Structure "message" with each section on its own line separated by "\\n" using plain "Heading: content" format with NO Markdown asterisks (**) or hashtags (###). Include these exact 7 sections (translated into ${langName}):
+  1. Best route (concise arrow route like A → B → C)
+  2. Day-by-day outline (put each day on its own newline starting with "• Day 1: ...", "• Day 2: ...", etc., in ${langName})
+  3. Hotel style (2-3 concrete Sri Lanka hotel/resort suggestions)
+  4. Chauffeur/vehicle (recommended vehicle class)
+  5. Dining & travel notes (tailor to the user's requested food preference; only mention halal if requested)
+  6. Safety/weather notes (practical seasonal tip)
+  7. Quote summary (1 concise sentence noting that the booking team verifies final hotels, vehicles, and prices)
 - Directly answer the user's specific dates, companions, dietary/food preferences, or destinations with concrete Sri Lanka route, hotel, and chauffeur recommendations — never ask for details they already provided or give a generic welcome.
-- Only focus on halal, vegetarian, or specific dietary dining when the user explicitly requests it; do not assume halal by default.
-- Focus on Sri Lanka tourism, hotels, routes, vehicles, packages, beaches, culture, wildlife, and concierge planning.
 - Do not claim real-time availability or final prices.
-- Keep the answer practical and under 160 words.
-- Briefly note that the booking team verifies final hotels, vehicles, and prices.
+- Keep the answer practical, scannable, and under 220 words.
 `;
 }
 

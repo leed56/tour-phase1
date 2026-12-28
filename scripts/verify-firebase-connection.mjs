@@ -53,19 +53,35 @@ async function checkFirestorePublicRead() {
 }
 
 async function checkCrowdRulesHint() {
-  const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/crowd_posts?pageSize=1`;
-  const res = await fetch(url);
+  const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents:runQuery`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: 'crowd_posts' }],
+        where: {
+          fieldFilter: {
+            field: { fieldPath: 'status' },
+            op: 'EQUAL',
+            value: { stringValue: 'published' },
+          },
+        },
+        limit: 1,
+      },
+    }),
+  });
   if (res.status === 403) {
     return {
       name: 'Crowd feed rules',
       ok: false,
-      detail: 'Not deployed — run npm run firebase:deploy-rules',
+      detail: 'PERMISSION_DENIED on published crowd_posts query',
     };
   }
   return {
     name: 'Crowd feed rules',
-    ok: true,
-    detail: res.ok ? 'crowd_posts readable (live feed enabled)' : `HTTP ${res.status}`,
+    ok: res.ok,
+    detail: res.ok ? 'Published crowd_posts query readable (live feed enabled)' : `HTTP ${res.status}`,
   };
 }
 

@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useState } from 'react';
@@ -9,17 +10,25 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
+  Share,
   StyleSheet,
   type ViewStyle,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { loadMobileUser } from './AuthStorage';
 import { matchPoiIdFromText } from './conciergeUtils';
 import {
+  addCrowdCommentRemote,
   createCrowdFeedPost,
   fetchCrowdFeedPosts,
+  fetchPostEngagementRemote,
+  fetchUserFollowsRemote,
+  getAuthenticatedCrowdUser,
   mergeSampleAndLive,
+  toggleCrowdLikeRemote,
+  toggleUserFollowRemote,
   type CrowdFeedPost,
 } from './crowdFeedService';
 import { royalHaptics } from './royalHaptics';
@@ -39,62 +48,151 @@ type FeedTab = 'trending' | 'following';
 
 type FeedPost = CrowdFeedPost;
 
+const STABLE_GUEST_ID_KEY = 'ceylon_stable_guest_id_v1';
+const CROWD_COMMENTS_KEY = 'ceylon_crowd_comments_v2';
+const crowdAccountStateKey = (userId: string) => `ceylon_crowd_account_v2_${userId}`;
+
+type CrowdAccountState = {
+  likedPostIds: string[];
+  followedAuthorIds: string[];
+};
+
+type PersistedComment = { id: string; userId: string; user: string; text: string };
+
+async function resolveStableUser(): Promise<{ userId: string; displayName: string; isAuthenticated: boolean }> {
+  const authed = getAuthenticatedCrowdUser();
+  if (authed) {
+    return { userId: authed.uid, displayName: authed.displayName, isAuthenticated: true };
+  }
+  const user = await loadMobileUser().catch(() => null);
+  if (user?.id) {
+    return { userId: user.id, displayName: user.name || 'Royal Traveler', isAuthenticated: false };
+  }
+  const existingGuest = await AsyncStorage.getItem(STABLE_GUEST_ID_KEY).catch(() => null);
+  if (existingGuest) {
+    return { userId: existingGuest, displayName: 'Guest Explorer', isAuthenticated: false };
+  }
+  const generated = `guest_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  await AsyncStorage.setItem(STABLE_GUEST_ID_KEY, generated).catch(() => undefined);
+  return { userId: generated, displayName: 'Guest Explorer', isAuthenticated: false };
+}
+
 const SAMPLE_POSTS: Omit<FeedPost, 'source'>[] = [
   {
     id: 'post-1',
+    authorId: 'curated_travelwithsarah',
     username: 'TravelWithSarah',
     location: 'Mirissa Beach, Southern Province',
-    time: '2h ago',
+    time: 'Curated',
     image: require('../assets/home/mirissa.png'),
     title: 'Watching the sky turn into liquid gold over Mirissa! The coconut trees add the perfect silhouette.',
     tags: '#srilanka #mirissa #sunset #beachlife #paradise',
-    likes: 382,
-    commentsCount: 2,
-    comments: [
-      { user: 'NomadChris', text: 'This is absolutely stunning Sarah! Is Coconut Tree Hill nearby?' },
-      { user: 'ElenaTravels', text: 'Stunning! I am visiting next week, can’t wait!' },
-    ],
+    likes: 0,
+    commentsCount: 0,
+    comments: [],
   },
   {
     id: 'post-2',
+    authorId: 'curated_maxheritage',
     username: 'MaxHeritage',
     location: 'Sigiriya Rock Fortress, Central Province',
-    time: '4h ago',
+    time: 'Curated',
     image: require('../assets/home/sigiriya.png'),
-    title: 'Climbed the 1,200 steps at sunrise. Breathtaking views, ancient frescoes, and 5th-century engineering that blows your mind!',
-    tags: '#sigiriya #unesco #heritage #history #wanderlust',
-    likes: 512,
-    commentsCount: 2,
-    comments: [
-      { user: 'LaraCroft', text: 'Incredible engineering! Did you hire a private guide?' },
-      { user: 'MaxHeritage', text: '@LaraCroft Yes, Ceylon Royal hooked us up with an elite private guide!' },
-    ],
+    title: 'Climbed the 1,200 steps at sunrise. Breathtaking views, ancient frescoes, and 5th-century engineering.',
+    tags: '#sigiriya #unesco #heritage #history #srilanka',
+    likes: 0,
+    commentsCount: 0,
+    comments: [],
   },
   {
     id: 'post-3',
+    authorId: 'curated_ariainmist',
     username: 'AriaInMist',
     location: 'Nine Arch Bridge, Ella',
-    time: '1d ago',
+    time: 'Curated',
     image: require('../assets/home/ella.png'),
-    title: 'Caught the iconic blue train crossing the Nine Arch Bridge! Mist rolled in right as the train blew its whistle.',
+    title: 'Caught the iconic blue train crossing the Nine Arch Bridge as mist rolled across the tea hills.',
     tags: '#ella #ninearchbridge #srilankatrains #mistyhills #nature',
-    likes: 429,
-    commentsCount: 1,
-    comments: [{ user: 'RailFan', text: 'What a perfect shot with the blue train contrast!' }],
+    likes: 0,
+    commentsCount: 0,
+    comments: [],
   },
   {
     id: 'post-4',
+    authorId: 'curated_oliversafaris',
     username: 'OliverSafaris',
     location: 'Yala National Park, Southern Province',
-    time: '2d ago',
+    time: 'Curated',
     image: require('../assets/pois/yala-national-park/cover.jpg'),
-    title: 'Incredible luck today! Spotted a male leopard resting on a tree limb right before sunset.',
-    tags: '#yala #safari #leopard #srilankawildlife #naturephotography',
-    likes: 673,
-    commentsCount: 1,
-    comments: [{ user: 'WildLens', text: 'This is National Geographic quality! What lens was this?' }],
+    title: 'Spotted a male leopard resting on a tree limb right before sunset on an early-evening Yala safari.',
+    tags: '#yala #safari #leopard #srilankawildlife #nature',
+    likes: 0,
+    commentsCount: 0,
+    comments: [],
   },
 ];
+
+const SAMPLE_POSTS_FR: Omit<FeedPost, 'source'>[] = [
+  {
+    id: 'post-1',
+    authorId: 'curated_travelwithsarah',
+    username: 'TravelWithSarah',
+    location: 'Plage de Mirissa, Province du Sud',
+    time: 'Sélection',
+    image: require('../assets/home/mirissa.png'),
+    title: 'Admirer le ciel devenir or liquide au-dessus de Mirissa ! Les cocotiers dessinent une silhouette parfaite.',
+    tags: '#srilanka #mirissa #coucherdesoleil #plage #paradis',
+    likes: 0,
+    commentsCount: 0,
+    comments: [],
+  },
+  {
+    id: 'post-2',
+    authorId: 'curated_maxheritage',
+    username: 'MaxHeritage',
+    location: 'Rocher de Sigiriya, Province du Centre',
+    time: 'Sélection',
+    image: require('../assets/home/sigiriya.png'),
+    title: 'Ascension des 1 200 marches au lever du soleil. Vue époustouflante, fresques anciennes et génie architectural du Ve siècle.',
+    tags: '#sigiriya #unesco #patrimoine #histoire #voyage',
+    likes: 0,
+    commentsCount: 0,
+    comments: [],
+  },
+  {
+    id: 'post-3',
+    authorId: 'curated_ariainmist',
+    username: 'AriaInMist',
+    location: 'Pont aux Neuf Arches, Ella',
+    time: 'Sélection',
+    image: require('../assets/home/ella.png'),
+    title: 'Le mythique train bleu traversant le pont aux Neuf Arches au cœur des collines brumeuses de thé.',
+    tags: '#ella #pontauxneufarches #train #montagnes #nature',
+    likes: 0,
+    commentsCount: 0,
+    comments: [],
+  },
+  {
+    id: 'post-4',
+    authorId: 'curated_oliversafaris',
+    username: 'OliverSafaris',
+    location: 'Parc national de Yala, Province du Sud',
+    time: 'Sélection',
+    image: require('../assets/pois/yala-national-park/cover.jpg'),
+    title: 'Observation d’un léopard mâle sur une branche juste avant le coucher du soleil lors d’un safari à Yala.',
+    tags: '#yala #safari #leopard #faunesrilanka #photo',
+    likes: 0,
+    commentsCount: 0,
+    comments: [],
+  },
+];
+
+function getSamplePosts(language: string) {
+  return (language === 'fr' ? SAMPLE_POSTS_FR : SAMPLE_POSTS).map((post) => ({
+    ...post,
+    source: 'sample' as const,
+  }));
+}
 
 const feedTabOptions = (tMain: (key: import('./mainAppI18n').MainAppTranslationKey) => string): RoyalFilterOption<FeedTab>[] => [
   { id: 'trending', label: tMain('crowd.tab.trending') },
@@ -103,11 +201,14 @@ const feedTabOptions = (tMain: (key: import('./mainAppI18n').MainAppTranslationK
 
 type RoyalCrowdFeedScreenProps = {
   onOpenPoi?: (poiId: string) => void;
+  highlightPostId?: string | null;
+  onHighlightHandled?: () => void;
 };
 
-export function RoyalCrowdFeedScreen({ onOpenPoi }: RoyalCrowdFeedScreenProps) {
-  const { tMain, textAlign, rowDirection } = useAppSession();
-  const [posts, setPosts] = useState<FeedPost[]>(SAMPLE_POSTS.map((post) => ({ ...post, source: 'sample' as const })));
+export function RoyalCrowdFeedScreen({ onOpenPoi, highlightPostId, onHighlightHandled }: RoyalCrowdFeedScreenProps) {
+  const { language, tMain, textAlign, rowDirection } = useAppSession();
+  const [posts, setPosts] = useState<FeedPost[]>(() => getSamplePosts(language));
+  const [focusedPostId, setFocusedPostId] = useState<string | null>(highlightPostId ?? null);
   const [feedMode, setFeedMode] = useState<'live' | 'sample' | 'mixed'>('sample');
   const [feedError, setFeedError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<FeedTab>('trending');
@@ -120,17 +221,155 @@ export function RoyalCrowdFeedScreen({ onOpenPoi }: RoyalCrowdFeedScreenProps) {
   const [newPostLocation, setNewPostLocation] = useState('Colombo');
   const [newPostTags, setNewPostTags] = useState('#srilanka');
   const [newPostImage, setNewPostImage] = useState('');
+  const [activeUserId, setActiveUserId] = useState<string>('guest');
+  const [activeDisplayName, setActiveDisplayName] = useState<string>('Guest Explorer');
+  const [isFirebaseAuthed, setIsFirebaseAuthed] = useState<boolean>(false);
+  const [likedPostIds, setLikedPostIds] = useState<string[]>([]);
+  const [followedAuthorIds, setFollowedAuthorIds] = useState<string[]>([]);
+  const [persistedComments, setPersistedComments] = useState<Record<string, PersistedComment[]>>({});
+  const [shareToast, setShareToast] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
+
+  const persistAccountState = useCallback(async (userId: string, next: CrowdAccountState) => {
+    await AsyncStorage.setItem(crowdAccountStateKey(userId), JSON.stringify(next)).catch(() => undefined);
+  }, []);
+
+  const applyPersistedOverlay = useCallback(
+    (
+      basePosts: FeedPost[],
+      likedIds: string[],
+      commentsMap: Record<string, PersistedComment[]>,
+    ): FeedPost[] => {
+      const likedSet = new Set(likedIds);
+      return basePosts.map((post) => {
+        const extraComments = commentsMap[post.id] || [];
+        const isLiked = likedSet.has(post.id);
+        return {
+          ...post,
+          isLiked,
+          likes: post.likes + (isLiked ? 1 : 0),
+          comments: [...post.comments, ...extraComments],
+          commentsCount: post.commentsCount + extraComments.length,
+        };
+      });
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!highlightPostId) return;
+    setFocusedPostId(highlightPostId);
+    setActiveTab('trending');
+    setExpandedComments((prev) => ({ ...prev, [highlightPostId]: true }));
+    onHighlightHandled?.();
+  }, [highlightPostId, onHighlightHandled]);
+
+  const showSyncError = (msg: string) => {
+    setSyncError(msg);
+    setTimeout(() => setSyncError((cur) => (cur === msg ? null : cur)), 4000);
+  };
+
+  const toggleFollow = async (targetAuthorId: string) => {
+    royalHaptics.light();
+    const isCurrentlyFollowed = followedAuthorIds.includes(targetAuthorId);
+    const prevFollows = followedAuthorIds;
+    const nextFollows = isCurrentlyFollowed
+      ? prevFollows.filter((id) => id !== targetAuthorId)
+      : [...prevFollows, targetAuthorId];
+
+    setFollowedAuthorIds(nextFollows);
+    if (isFirebaseAuthed) {
+      const res = await toggleUserFollowRemote(targetAuthorId, !isCurrentlyFollowed);
+      if (!res.ok) {
+        setFollowedAuthorIds(prevFollows);
+        showSyncError(
+          language === 'fr'
+            ? 'Impossible d’enregistrer cet abonnement. Vérifiez votre connexion.'
+            : 'Could not save follow update. Please check your connection and try again.',
+        );
+        return;
+      }
+    }
+    void persistAccountState(activeUserId, { likedPostIds, followedAuthorIds: nextFollows });
+  };
 
   const loadFeed = useCallback(async () => {
-    const liveResult = await fetchCrowdFeedPosts();
+    const [{ userId, displayName, isAuthenticated }, liveResult, rawComments, remoteFollows] = await Promise.all([
+      resolveStableUser(),
+      fetchCrowdFeedPosts(20, { language }),
+      AsyncStorage.getItem(CROWD_COMMENTS_KEY).catch(() => null),
+      fetchUserFollowsRemote(),
+    ]);
+    setActiveUserId(userId);
+    setActiveDisplayName(displayName);
+    setIsFirebaseAuthed(isAuthenticated);
+
+    let acct: CrowdAccountState = { likedPostIds: [], followedAuthorIds: [] };
+    try {
+      const rawAcct = await AsyncStorage.getItem(crowdAccountStateKey(userId));
+      if (rawAcct) {
+        const parsed = JSON.parse(rawAcct) as Partial<CrowdAccountState>;
+        acct = {
+          likedPostIds: Array.isArray(parsed.likedPostIds) ? parsed.likedPostIds.map(String) : [],
+          followedAuthorIds: Array.isArray(parsed.followedAuthorIds) ? parsed.followedAuthorIds.map(String) : [],
+        };
+      }
+    } catch {
+      /* ignore corrupted cache */
+    }
+
+    // Authoritative Firestore state overwrites stale local cache so cross-device unfollows sync cleanly.
+    const resolvedFollows = isAuthenticated && remoteFollows.ok ? remoteFollows.targetUids : acct.followedAuthorIds;
+    setFollowedAuthorIds(resolvedFollows);
+
+    let commentsMap: Record<string, PersistedComment[]> = {};
+    try {
+      if (rawComments) {
+        const parsed = JSON.parse(rawComments);
+        if (parsed && typeof parsed === 'object') commentsMap = parsed;
+      }
+    } catch {
+      /* ignore corrupted cache */
+    }
+    setPersistedComments(commentsMap);
+
     setFeedError(liveResult.error || null);
-    const merged = mergeSampleAndLive(
-      SAMPLE_POSTS.map((post) => ({ ...post, source: 'sample' as const })),
-      liveResult.posts,
-    );
-    setPosts(merged.posts);
+    const merged = mergeSampleAndLive(getSamplePosts(language), liveResult.posts);
+    const livePostIds = merged.posts.filter((p) => p.source === 'live').map((p) => p.id);
+    const remoteEngagement = await fetchPostEngagementRemote(livePostIds);
+
+    // Authoritative Firestore likes overwrite stale local likes for live posts so cross-device unlikes sync cleanly.
+    const resolvedLikedIds = isAuthenticated && remoteEngagement.ok
+      ? [
+          ...acct.likedPostIds.filter((id) => !livePostIds.includes(id)),
+          ...livePostIds.filter((id) => remoteEngagement.byPost[id]?.userLiked),
+        ]
+      : acct.likedPostIds;
+    setLikedPostIds(resolvedLikedIds);
+
+    if (isAuthenticated && (remoteFollows.ok || remoteEngagement.ok)) {
+      void persistAccountState(userId, { likedPostIds: resolvedLikedIds, followedAuthorIds: resolvedFollows });
+    }
+
+    const enrichedPosts = merged.posts.map((post) => {
+      const remote = remoteEngagement.byPost[post.id];
+      const isLiked = resolvedLikedIds.includes(post.id);
+      const localExtraComments = post.source === 'live' && remoteEngagement.ok
+        ? []
+        : (commentsMap[post.id] || []);
+      const combinedComments = [...post.comments, ...(remote?.comments || []), ...localExtraComments];
+      return {
+        ...post,
+        isLiked,
+        likes: post.likes + (isLiked ? 1 : 0),
+        comments: combinedComments,
+        commentsCount: combinedComments.length,
+      };
+    });
+
+    setPosts(enrichedPosts);
     setFeedMode(merged.mode);
-  }, []);
+  }, [language, persistAccountState]);
 
   useEffect(() => {
     let active = true;
@@ -153,31 +392,101 @@ export function RoyalCrowdFeedScreen({ onOpenPoi }: RoyalCrowdFeedScreenProps) {
     });
   }, [loadFeed, loading, refreshing]);
 
-  const handleLike = (postId: string) => {
+  const handleLike = async (postId: string) => {
     royalHaptics.light();
+    const targetPost = posts.find((p) => p.id === postId);
+    const alreadyLiked = likedPostIds.includes(postId);
+    const prevLikedIds = likedPostIds;
+    const nextLikedIds = alreadyLiked
+      ? prevLikedIds.filter((id) => id !== postId)
+      : [...prevLikedIds, postId];
+
+    setLikedPostIds(nextLikedIds);
     setPosts((prev) =>
       prev.map((post) =>
         post.id === postId
-          ? { ...post, isLiked: !post.isLiked, likes: post.isLiked ? post.likes - 1 : post.likes + 1 }
+          ? { ...post, isLiked: !alreadyLiked, likes: Math.max(0, post.likes + (alreadyLiked ? -1 : 1)) }
           : post,
       ),
     );
+
+    if (isFirebaseAuthed && targetPost?.source === 'live') {
+      const res = await toggleCrowdLikeRemote(postId, !alreadyLiked);
+      if (!res.ok) {
+        // Roll back optimistic state and surface error visibly
+        setLikedPostIds(prevLikedIds);
+        setPosts((prev) =>
+          prev.map((post) =>
+            post.id === postId
+              ? { ...post, isLiked: alreadyLiked, likes: Math.max(0, post.likes + (alreadyLiked ? 1 : -1)) }
+              : post,
+          ),
+        );
+        showSyncError(
+          language === 'fr'
+            ? 'Impossible d’enregistrer le J’aime. Veuillez réessayer.'
+            : 'Could not save like. Please check your connection and try again.',
+        );
+        return;
+      }
+    }
+    void persistAccountState(activeUserId, { likedPostIds: nextLikedIds, followedAuthorIds });
   };
 
   const toggleComments = (postId: string) => {
     setExpandedComments((prev) => ({ ...prev, [postId]: !prev[postId] }));
   };
 
-  const submitComment = (postId: string) => {
+  const submitComment = async (postId: string) => {
     const text = newCommentTexts[postId];
     if (!text?.trim()) return;
+    const targetPost = posts.find((p) => p.id === postId);
+    const entry: PersistedComment = {
+      id: `cmt-${Date.now()}`,
+      userId: activeUserId,
+      user: activeDisplayName || tMain('crowd.you'),
+      text: text.trim(),
+    };
+
+    if (isFirebaseAuthed && targetPost?.source === 'live') {
+      const res = await addCrowdCommentRemote(postId, entry.user, entry.text);
+      if (!res.ok || !res.comment) {
+        showSyncError(
+          language === 'fr'
+            ? 'Impossible de publier le commentaire. Veuillez réessayer.'
+            : 'Could not post comment. Please check your connection and try again.',
+        );
+        return;
+      }
+      setPosts((prev) =>
+        prev.map((post) =>
+          post.id === postId
+            ? {
+                ...post,
+                commentsCount: post.commentsCount + 1,
+                comments: [...post.comments, res.comment!],
+              }
+            : post,
+        ),
+      );
+      setNewCommentTexts((prev) => ({ ...prev, [postId]: '' }));
+      return;
+    }
+
+    const nextMap: Record<string, PersistedComment[]> = {
+      ...persistedComments,
+      [postId]: [...(persistedComments[postId] || []), entry],
+    };
+    setPersistedComments(nextMap);
+    AsyncStorage.setItem(CROWD_COMMENTS_KEY, JSON.stringify(nextMap)).catch(() => undefined);
+
     setPosts((prev) =>
       prev.map((post) =>
         post.id === postId
           ? {
               ...post,
               commentsCount: post.commentsCount + 1,
-              comments: [...post.comments, { user: tMain('crowd.you'), text: text.trim() }],
+              comments: [...post.comments, entry],
             }
           : post,
       ),
@@ -185,14 +494,52 @@ export function RoyalCrowdFeedScreen({ onOpenPoi }: RoyalCrowdFeedScreenProps) {
     setNewCommentTexts((prev) => ({ ...prev, [postId]: '' }));
   };
 
-  const handleShare = (post: FeedPost) => {
-    Alert.alert(
-      tMain('crowd.shareCopiedTitle'),
-      tMain('crowd.shareCopiedMessage')
-        .replace('{title}', post.title)
-        .replace('{location}', post.location)
-        .replace('{tags}', post.tags),
-    );
+  const showToast = (msg: string) => {
+    setShareToast(msg);
+    setTimeout(() => setShareToast((cur) => (cur === msg ? null : cur)), 2800);
+  };
+
+  const handleShare = async (post: FeedPost) => {
+    royalHaptics.light();
+    const baseOrigin =
+      Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://torism-8b895.web.app';
+    const shareUrl = `${baseOrigin}/?post=${encodeURIComponent(post.id)}`;
+    const shareMessage = `${post.title}\n${post.location}\n${post.tags}\n${shareUrl}`;
+    const isFr = language === 'fr';
+
+    if (Platform.OS !== 'web') {
+      try {
+        await Share.share({ title: post.location, message: shareMessage });
+        return;
+      } catch {
+        /* fallback below */
+      }
+    }
+
+    if (typeof navigator !== 'undefined') {
+      const nav = navigator as Navigator & { share?: (data: { title?: string; text?: string; url?: string }) => Promise<void> };
+      if (typeof nav.share === 'function') {
+        try {
+          await nav.share({ title: `Ceylon Royal Travels — ${post.location}`, text: `${post.title} ${post.tags}`, url: shareUrl });
+          return;
+        } catch (err: any) {
+          if (err?.name === 'AbortError') return;
+        }
+      }
+      if (nav.clipboard && typeof nav.clipboard.writeText === 'function') {
+        try {
+          await nav.clipboard.writeText(shareMessage);
+          showToast(isFr ? 'Publication copiée dans le presse-papiers' : 'Post link copied to clipboard');
+          return;
+        } catch {
+          /* fallback below */
+        }
+      }
+    }
+
+    Alert.alert(tMain('crowd.shareCopiedTitle'), shareMessage);
   };
 
   const handleCreatePost = async () => {
@@ -210,7 +557,8 @@ export function RoyalCrowdFeedScreen({ onOpenPoi }: RoyalCrowdFeedScreenProps) {
     });
     const newPost: FeedPost = livePost || {
       id: `post-${Date.now()}`,
-      username: tMain('crowd.you'),
+      authorId: activeUserId,
+      username: activeDisplayName || tMain('crowd.you'),
       location: newPostLocation,
       time: tMain('crowd.justNow'),
       image: imageSource,
@@ -251,7 +599,13 @@ export function RoyalCrowdFeedScreen({ onOpenPoi }: RoyalCrowdFeedScreenProps) {
           ? tMain('crowd.mixedNote')
           : tMain('crowd.previewNote');
 
-  const visiblePosts = activeTab === 'trending' ? posts : [];
+  const baseVisible =
+    activeTab === 'trending'
+      ? posts
+      : posts.filter((post) => followedAuthorIds.includes(post.authorId));
+  const visiblePosts = focusedPostId
+    ? [...baseVisible].sort((a, b) => (a.id === focusedPostId ? -1 : b.id === focusedPostId ? 1 : 0))
+    : baseVisible;
 
   return (
     <View style={styles.root}>
@@ -285,6 +639,20 @@ export function RoyalCrowdFeedScreen({ onOpenPoi }: RoyalCrowdFeedScreenProps) {
 
       <RoyalFilterChips options={feedTabOptions(tMain)} active={activeTab} onChange={setActiveTab} />
 
+      {shareToast ? (
+        <View style={styles.shareToast}>
+          <Ionicons name="checkmark-circle" size={16} color={royalTheme.colors.gold} />
+          <Text style={styles.shareToastText}>{shareToast}</Text>
+        </View>
+      ) : null}
+
+      {syncError ? (
+        <View style={styles.errorToast} accessibilityRole="alert">
+          <Ionicons name="alert-circle" size={16} color="#ff9d9d" />
+          <Text style={styles.errorToastText}>{syncError}</Text>
+        </View>
+      ) : null}
+
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scroll}
@@ -304,7 +672,7 @@ export function RoyalCrowdFeedScreen({ onOpenPoi }: RoyalCrowdFeedScreenProps) {
       >
         {loading ? (
           <MobileSkeletonFeed count={3} />
-        ) : activeTab === 'following' ? (
+        ) : activeTab === 'following' && visiblePosts.length === 0 ? (
           <RoyalEmptyState
             icon="people-outline"
             title={tMain('crowd.following.emptyTitle')}
@@ -317,13 +685,17 @@ export function RoyalCrowdFeedScreen({ onOpenPoi }: RoyalCrowdFeedScreenProps) {
             <MobileFadeIn key={post.id} delay={index * 70}>
               <FeedPostCard
                 post={post}
+                language={language}
+                isHighlighted={focusedPostId === post.id}
+                isFollowing={followedAuthorIds.includes(post.authorId)}
+                onToggleFollow={() => void toggleFollow(post.authorId)}
                 expanded={Boolean(expandedComments[post.id])}
                 commentText={newCommentTexts[post.id] || ''}
-                onLike={() => handleLike(post.id)}
+                onLike={() => void handleLike(post.id)}
                 onComment={() => toggleComments(post.id)}
-                onShare={() => handleShare(post)}
+                onShare={() => void handleShare(post)}
                 onCommentChange={(text) => setNewCommentTexts({ ...newCommentTexts, [post.id]: text })}
-                onCommentSubmit={() => submitComment(post.id)}
+                onCommentSubmit={() => void submitComment(post.id)}
                 onOpenPoi={onOpenPoi}
                 tMain={tMain}
                 textAlign={textAlign}
@@ -358,6 +730,10 @@ export function RoyalCrowdFeedScreen({ onOpenPoi }: RoyalCrowdFeedScreenProps) {
 
 function FeedPostCard({
   post,
+  language,
+  isHighlighted,
+  isFollowing,
+  onToggleFollow,
   expanded,
   commentText,
   onLike,
@@ -370,6 +746,10 @@ function FeedPostCard({
   textAlign,
 }: {
   post: FeedPost;
+  language: string;
+  isHighlighted?: boolean;
+  isFollowing: boolean;
+  onToggleFollow: () => void;
   expanded: boolean;
   commentText: string;
   onLike: () => void;
@@ -383,13 +763,32 @@ function FeedPostCard({
 }) {
   const poiId = matchPoiIdFromText(`${post.location} ${post.title} ${post.tags}`);
   const tagList = post.tags.split(' ').filter((tag) => tag.startsWith('#'));
+  const isFr = language === 'fr';
 
   return (
-    <RoyalCard style={styles.feedCard} contentStyle={styles.feedCardInner}>
+    <RoyalCard style={[styles.feedCard, isHighlighted && styles.feedCardHighlighted]} contentStyle={styles.feedCardInner}>
+      {isHighlighted ? (
+        <View style={styles.sharedBadge}>
+          <Ionicons name="link-outline" size={12} color={royalTheme.colors.gold} />
+          <Text style={styles.sharedBadgeText}>{isFr ? 'Publication partagée' : 'Shared post'}</Text>
+        </View>
+      ) : null}
       <View style={styles.feedUser}>
         <RoyalAvatar name={post.username} size={42} />
         <View style={{ flex: 1 }}>
-          <Text style={styles.feedName}>{post.username}</Text>
+          <View style={styles.nameRow}>
+            <Text style={styles.feedName} numberOfLines={1}>{post.username}</Text>
+            <Pressable
+              onPress={onToggleFollow}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isFollowing }}
+              style={[styles.followPill, isFollowing && styles.followPillActive]}
+            >
+              <Text style={[styles.followPillText, isFollowing && styles.followPillTextActive]}>
+                {isFollowing ? (isFr ? 'Suivi' : 'Following') : (isFr ? 'Suivre' : 'Follow')}
+              </Text>
+            </Pressable>
+          </View>
           <Pressable
             onPress={() => poiId && onOpenPoi?.(poiId)}
             disabled={!poiId || !onOpenPoi}
@@ -400,8 +799,11 @@ function FeedPostCard({
             {poiId && onOpenPoi ? <Ionicons name="chevron-forward" size={11} color={royalTheme.colors.goldSoft} /> : null}
           </Pressable>
         </View>
-        <Text style={styles.feedTime}>{post.time}</Text>
-        {post.source === 'live' ? <View style={styles.livePill}><Text style={styles.livePillText}>{tMain('crowd.postLive')}</Text></View> : null}
+        {post.source === 'live' ? (
+          <View style={styles.livePill}><Text style={styles.livePillText}>{tMain('crowd.postLive')}</Text></View>
+        ) : (
+          <View style={styles.curatedPill}><Text style={styles.curatedPillText}>{isFr ? 'Exemple' : 'Curated'}</Text></View>
+        )}
       </View>
 
       <ImageBackground source={post.image} style={styles.feedImage} imageStyle={styles.feedImageRadius}>
@@ -532,7 +934,35 @@ const styles = StyleSheet.create({
     fontFamily: royalFonts.ui,
   },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  scroll: { gap: 16, paddingBottom: 130, paddingTop: 4 },
+  shareToast: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 14,
+    marginBottom: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(244,183,68,0.35)',
+    backgroundColor: 'rgba(8,34,27,0.95)',
+  },
+  shareToastText: { color: '#FFFFFF', fontSize: 12, fontFamily: royalFonts.uiSemiBold },
+  errorToast: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 14,
+    marginBottom: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255,157,157,0.45)',
+    backgroundColor: 'rgba(60,14,14,0.92)',
+  },
+  errorToastText: { color: '#ffd4d4', fontSize: 12, fontFamily: royalFonts.uiSemiBold, flex: 1 },
+  scroll: { gap: 16, paddingBottom: 28, paddingTop: 4 },
   feedPostBtn: {
     width: 38,
     height: 38,
@@ -545,9 +975,48 @@ const styles = StyleSheet.create({
   },
   feedPostBtnDisabled: { opacity: 0.45 },
   feedCard: { borderRadius: 22 },
+  feedCardHighlighted: { borderColor: royalTheme.colors.gold, borderWidth: 1.5 },
+  sharedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: 'rgba(244,183,68,0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(244,183,68,0.35)',
+  },
+  sharedBadgeText: { color: royalTheme.colors.goldSoft, fontSize: 10, fontFamily: royalFonts.uiBlack, letterSpacing: 0.6 },
   feedCardInner: { padding: 14, gap: 10 },
   feedUser: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   feedName: { color: royalTheme.colors.text, fontFamily: royalFonts.uiExtraBold, fontSize: 14 },
+  followPill: {
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(244,183,68,0.34)',
+    backgroundColor: 'rgba(244,183,68,0.08)',
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  followPillActive: {
+    borderColor: royalTheme.colors.gold,
+    backgroundColor: royalTheme.colors.gold,
+  },
+  followPillText: { color: royalTheme.colors.goldSoft, fontSize: 10, fontFamily: royalFonts.uiBold },
+  followPillTextActive: { color: royalTheme.colors.goldOnDark, fontFamily: royalFonts.uiBlack },
+  curatedPill: {
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(244,183,68,0.28)',
+    backgroundColor: 'rgba(244,183,68,0.10)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    marginLeft: 6,
+  },
+  curatedPillText: { color: royalTheme.colors.goldSoft, fontSize: 9, fontFamily: royalFonts.uiBold, letterSpacing: 0.6 },
   locationPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -575,13 +1044,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     borderRadius: royalTheme.radius.pill,
-    backgroundColor: 'rgba(0,18,15,0.72)',
+    backgroundColor: 'rgba(0,18,15,0.88)',
     borderWidth: 1,
-    borderColor: royalTheme.colors.borderStrong,
-    paddingHorizontal: 10,
+    borderColor: 'rgba(244,183,68,0.38)',
+    paddingHorizontal: 11,
     paddingVertical: 6,
   },
-  imageLocationText: { color: royalTheme.colors.goldOnDark, fontSize: 10, fontFamily: royalFonts.uiExtraBold },
+  imageLocationText: { color: '#FFFFFF', fontSize: 11, fontFamily: royalFonts.uiBold },
   feedTitle: { color: royalTheme.colors.text, fontSize: 14, lineHeight: 21, fontFamily: royalFonts.uiSemiBold },
   tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   tagChip: {

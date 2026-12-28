@@ -8,6 +8,7 @@ import { createTourismBookingInquiry } from '../tourismApi';
 import { RoyalButton } from './RoyalButton';
 import { royalFonts } from '../theme/royalFonts';
 import { royalTheme } from '../theme/royalTheme';
+import { useAppSession } from '../navigation/AppSessionContext';
 
 type RoyalInquirySheetProps = {
   visible: boolean;
@@ -26,6 +27,8 @@ export function RoyalInquirySheet({
   category = 'package',
   onClose,
 }: RoyalInquirySheetProps) {
+  const { language } = useAppSession();
+  const isFr = language === 'fr';
   const [settings, setSettings] = useState<MobileBookingSettings | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
@@ -63,7 +66,11 @@ export function RoyalInquirySheet({
         userEmail: user?.contact || '',
         authMode: user?.memberTier === 'Premium' ? 'firebase' : 'guest',
       }).catch(() => undefined);
-      setSavedMessage('Inquiry saved to your Bookings & sent to our Royal Concierge team.');
+      setSavedMessage(
+        isFr
+          ? 'Demande enregistrée dans vos réservations et transmise à notre équipe Concierge Royal.'
+          : 'Inquiry saved to your Bookings & sent to our Royal Concierge team.',
+      );
     } finally {
       setSubmitting(false);
     }
@@ -95,10 +102,12 @@ export function RoyalInquirySheet({
       <Pressable style={styles.overlay} onPress={onClose}>
         <Pressable style={styles.sheet} onPress={(event) => event.stopPropagation()}>
           <View style={styles.handle} />
-          <Text style={styles.kicker}>ROYAL CONCIERGE QUOTE</Text>
-          <Text style={styles.title}>Request Royal quote details</Text>
+          <Text style={styles.kicker}>{isFr ? 'DEVIS CONCIERGE ROYAL' : 'ROYAL CONCIERGE QUOTE'}</Text>
+          <Text style={styles.title}>{isFr ? 'Demander un devis Royal' : 'Request Royal quote details'}</Text>
           <Text style={styles.text}>
-            Send this route to our concierge team. We will verify hotels, private chauffeur availability, and prepare a tailored quote.
+            {isFr
+              ? 'Envoyez cet itinéraire à notre équipe. Nous vérifierons les hôtels, la disponibilité du chauffeur privé et préparerons un devis sur mesure.'
+              : 'Send this route to our concierge team. We will verify hotels, private chauffeur availability, and prepare a tailored quote.'}
           </Text>
           <View style={styles.summaryBox}>
             <Text style={styles.summaryTitle}>{title}</Text>
@@ -106,20 +115,26 @@ export function RoyalInquirySheet({
           </View>
           {savedMessage ? <Text style={styles.savedNote}>{savedMessage}</Text> : null}
           <RoyalButton
-            label={submitting ? 'Sending inquiry...' : 'Send Quote Request'}
+            label={
+              submitting
+                ? (isFr ? 'Envoi de la demande...' : 'Sending inquiry...')
+                : (isFr ? 'Envoyer la demande de devis' : 'Send Quote Request')
+            }
             icon="paper-plane-outline"
             onPress={submitDirectQuote}
           />
           <Pressable onPress={openWhatsApp} style={styles.emailBtn}>
             <Ionicons name="logo-whatsapp" size={18} color={royalTheme.colors.gold} />
-            <Text style={styles.emailText}>WhatsApp concierge</Text>
+            <Text style={styles.emailText}>{isFr ? 'Concierge WhatsApp' : 'WhatsApp concierge'}</Text>
           </Pressable>
           <Pressable onPress={openEmail} style={styles.emailBtn}>
             <Ionicons name="mail-outline" size={18} color={royalTheme.colors.gold} />
-            <Text style={styles.emailText}>Email quote request</Text>
+            <Text style={styles.emailText}>{isFr ? 'Demander un devis par e-mail' : 'Email quote request'}</Text>
           </Pressable>
           <Pressable onPress={onClose} style={styles.closeBtn}>
-            <Text style={styles.closeText}>{savedMessage ? 'Done' : 'Not now'}</Text>
+            <Text style={styles.closeText}>
+              {savedMessage ? (isFr ? 'Terminé' : 'Done') : (isFr ? 'Plus tard' : 'Not now')}
+            </Text>
           </Pressable>
         </Pressable>
       </Pressable>

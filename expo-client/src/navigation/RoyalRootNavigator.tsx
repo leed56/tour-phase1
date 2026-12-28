@@ -2,7 +2,7 @@ import { NavigationContainer, createNavigationContainerRef } from '@react-naviga
 
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { BackHandler, Linking, Platform, Share } from 'react-native';
 
@@ -63,6 +63,15 @@ function parsePoiIdFromUrl(url: string) {
 
 }
 
+function parsePostIdFromUrl(url: string) {
+  const decoded = decodeURIComponent(url);
+  const pathMatch = decoded.match(/post\/([^/?#]+)/i);
+  if (pathMatch?.[1]) return pathMatch[1];
+  const queryMatch = decoded.match(/[?&]post=([^&#]+)/i);
+  if (queryMatch?.[1]) return queryMatch[1];
+  return null;
+}
+
 
 
 type RoyalRootNavigatorProps = {
@@ -108,6 +117,8 @@ export function RoyalRootNavigator(props: RoyalRootNavigatorProps) {
   const [favorites, setFavorites] = useState<MobileFavorite[]>([]);
   const [selectedRegion, setSelectedRegion] = useState<'all' | RegionalTourKey>('all');
   const [pendingTourId, setPendingTourId] = useState<string | null>(null);
+  const [pendingPostId, setPendingPostId] = useState<string | null>(null);
+  const lastHandledUrlRef = useRef<string | null>(null);
 
   const tMain = useMemo(() => createMainAppTranslator(props.language), [props.language]);
 
@@ -140,17 +151,29 @@ export function RoyalRootNavigator(props: RoyalRootNavigatorProps) {
 
 
 
+  const { resetTo } = navigation;
+
   const openPoiGuide = useCallback((poiId: string) => {
 
     props.setPendingPoiId(poiId);
 
     props.setPoiDeepLink(true);
 
-    navigation.resetTo('destinations');
+    resetTo('destinations');
 
-    navigationRef.navigate('Main');
+    if (navigationRef.isReady()) navigationRef.navigate('Main');
 
-  }, [navigation, props]);
+  }, [props.setPendingPoiId, props.setPoiDeepLink, resetTo]);
+
+  const openCrowdPost = useCallback((postId: string) => {
+    setPendingPostId(postId);
+    resetTo('feed');
+    if (navigationRef.isReady()) navigationRef.navigate('Main');
+  }, [resetTo]);
+
+  const handlePostOpened = useCallback(() => {
+    setPendingPostId(null);
+  }, []);
 
 
 
@@ -158,11 +181,21 @@ export function RoyalRootNavigator(props: RoyalRootNavigatorProps) {
 
     const handleUrl = (url: string | null) => {
 
-      if (!url) return;
+      if (!url || lastHandledUrlRef.current === url) return;
+
+      const postId = parsePostIdFromUrl(url);
+      if (postId) {
+        lastHandledUrlRef.current = url;
+        openCrowdPost(postId);
+        return;
+      }
 
       const poiId = parsePoiIdFromUrl(url);
 
-      if (poiId) openPoiGuide(poiId);
+      if (poiId) {
+        lastHandledUrlRef.current = url;
+        openPoiGuide(poiId);
+      }
 
     };
 
@@ -187,7 +220,7 @@ export function RoyalRootNavigator(props: RoyalRootNavigatorProps) {
 
     return () => subscription.remove();
 
-  }, [openPoiGuide]);
+  }, [openCrowdPost, openPoiGuide]);
 
 
 
@@ -422,6 +455,10 @@ export function RoyalRootNavigator(props: RoyalRootNavigatorProps) {
 
       handlePoiOpened,
 
+      pendingPostId,
+      openCrowdPost,
+      handlePostOpened,
+
       handleViewOnMap,
 
       handleHomeSearch,
@@ -491,6 +528,10 @@ export function RoyalRootNavigator(props: RoyalRootNavigatorProps) {
       openPoiGuide,
 
       handlePoiOpened,
+
+      pendingPostId,
+      openCrowdPost,
+      handlePostOpened,
 
       handleViewOnMap,
 

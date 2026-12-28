@@ -7,7 +7,7 @@ import { useAppSession } from './navigation/AppSessionContext';
 import { createHomeTranslator, localizeEditorialPicks, type HomeTranslator } from './homeI18n';
 import { homeEditorialPicks } from './homeEditorialPicks';
 import { getVerifiedPoiCoverImage, getVerifiedPoiImages } from './VerifiedPoiImageRegistry';
-import { REGIONAL_TOURS, type RegionalTour, type RegionalTourKey } from './regionalToursData';
+import { localizeRegionalTour, REGIONAL_TOURS, type RegionalTour, type RegionalTourKey } from './regionalToursData';
 import { royalFonts } from './theme/royalFonts';
 import { royalHaptics } from './royalHaptics';
 import { loadSavedItineraries, type SavedItinerary } from './savedItineraries';
@@ -15,6 +15,7 @@ import { useEffect } from 'react';
 import { RoyalInquirySheet } from './components/RoyalInquirySheet';
 import { formatInquirySummary } from './homeI18n';
 import { royalTheme } from './theme/royalTheme';
+import { getDashboardPhoto } from './dashboardPhotoAssets';
 
 export const homePalette = {
   paper: royalTheme.colors.background, surface: '#102822', ink: '#FFFFFF', muted: '#A9BDB5',
@@ -25,6 +26,7 @@ const strongText = Platform.OS === 'web' ? { fontWeight: '700' as const } : { fo
 const mediumText = Platform.OS === 'web' ? { fontWeight: '600' as const } : { fontFamily: royalFonts.uiSemiBold };
 const TOUR_CARD_WIDTH = 254;
 const TOUR_CARD_GAP = 12;
+const TOUR_PHOTO_HEIGHT = 116;
 
 const hero = require('../assets/home/hero-sigiriya.png');
 const mirissa = require('../assets/home/mirissa.png');
@@ -38,7 +40,7 @@ const tourPhotoIds: Record<RegionalTourKey, string> = {
   cultural: 'dambulla-cave-temple', 'hill-country': 'temple-tooth', wildlife: 'yala-national-park',
 };
 const alternatePhoto = (id: string, index: number, fallback: ImageSourcePropType) =>
-  getVerifiedPoiImages(id)[index]?.source ?? fallback;
+  getDashboardPhoto(id, index) ?? getVerifiedPoiImages(id)[index]?.source ?? fallback;
 const north = getVerifiedPoiCoverImage('nallur-temple')?.source;
 const east = getVerifiedPoiCoverImage('pasikuda-beach')?.source;
 const regions: { key: RegionalTourKey; name: string; place: string; image: ImageSourcePropType; icon: DashboardIconName }[] = [
@@ -47,10 +49,10 @@ const regions: { key: RegionalTourKey; name: string; place: string; image: Image
   { key: 'eastern', name: 'Eastern', place: 'Pasikuda', image: east || 0, icon: 'water-outline' },
   { key: 'hill-country', name: 'Hill Country', place: 'Ella & tea trails', image: ella, icon: 'leaf-outline' },
 ];
-const copy: Partial<Record<string, { explore: string; regions: string; tools: string; search: string; names: string[] }>> = {
+const copy: Partial<Record<string, { explore: string; regions: string; tools: string; search: string; names: string[]; places?: string[] }>> = {
   si: { explore: 'ශ්‍රී ලංකාව ගවේෂණය කරන්න', regions: 'කලාප අනුව ගවේෂණය', tools: 'සංචාරක මෙවලම්', search: 'ස්ථාන හෝ සංචාර සොයන්න', names: ['දකුණ', 'උතුර', 'නැගෙනහිර', 'උඩරට'] },
   ta: { explore: 'இலங்கையை ஆராயுங்கள்', regions: 'பிராந்தியங்களை ஆராயுங்கள்', tools: 'பயணக் கருவிகள்', search: 'இடங்கள் அல்லது சுற்றுலாவைத் தேடுங்கள்', names: ['தெற்கு', 'வடக்கு', 'கிழக்கு', 'மலைநாடு'] },
-  fr: { explore: 'Explorer le Sri Lanka', regions: 'Explorer par région', tools: 'Outils de voyage', search: 'Rechercher des lieux ou circuits', names: ['Sud', 'Nord', 'Est', 'Hautes terres'] },
+  fr: { explore: 'Explorer le Sri Lanka', regions: 'Explorer par région', tools: 'Outils de voyage', search: 'Rechercher des lieux ou circuits', names: ['Sud', 'Nord', 'Est', 'Hautes terres'], places: ['Côte sud', 'Jaffna', 'Pasikuda', 'Ella et pays du thé'] },
   de: { explore: 'Sri Lanka entdecken', regions: 'Nach Region entdecken', tools: 'Reisewerkzeuge', search: 'Orte oder Touren suchen', names: ['Süden', 'Norden', 'Osten', 'Hochland'] },
   ar: { explore: 'اكتشف سريلانكا', regions: 'استكشف حسب المنطقة', tools: 'أدوات السفر', search: 'ابحث عن أماكن أو جولات', names: ['الجنوب', 'الشمال', 'الشرق', 'المرتفعات'] },
   zh: { explore: '探索斯里兰卡', regions: '按地区探索', tools: '旅行工具', search: '搜索景点或线路', names: ['南部海岸', '北部', '东部海岸', '中部高地'] },
@@ -111,7 +113,7 @@ export function PremiumHomeDashboard({ setScreen, onSearch, onOpenPoi }: Props) 
             </LinearGradient>
             <View style={styles.brand}>
               <Text style={[styles.brandName, compactHeader && styles.compactBrandName]} numberOfLines={1}>Ceylon Royal</Text>
-              <Text style={styles.brandSub} numberOfLines={1}>TRAVELS · SRI LANKA</Text>
+              <Text style={styles.brandSub} numberOfLines={1}>{language === 'fr' ? 'VOYAGES · SRI LANKA' : 'TRAVELS · SRI LANKA'}</Text>
             </View>
           </View>
           <View style={[styles.headerActions, compactHeader && styles.compactActions]}>
@@ -163,7 +165,7 @@ export function PremiumHomeDashboard({ setScreen, onSearch, onOpenPoi }: Props) 
               onPress={() => openRegion(region.key)} style={({ pressed }) => [styles.regionCard, pressed && styles.pressed]}>
               <PhotoCard source={region.image} fallbackIcon={region.icon} showIcon>
                 <Text style={styles.regionName}>{words.names[index]}</Text>
-                <Text style={styles.regionPlace}>{region.place}</Text>
+                <Text style={styles.regionPlace}>{words.places?.[index] ?? region.place}</Text>
               </PhotoCard>
             </Pressable>
           ))}
@@ -190,7 +192,7 @@ export function PremiumHomeDashboard({ setScreen, onSearch, onOpenPoi }: Props) 
         <View style={styles.sectionHead}><Text style={styles.heading}>{tHome('home.regionalTours')}</Text>
           <Pressable onPress={() => { setSelectedRegion('all'); setScreen('packages'); }}><Text style={styles.link}>{tMain('home.viewAll')} ›</Text></Pressable>
         </View>
-        <TourCarousel t={tHome} onOpen={tour => { setSelectedRegion(tour.region); openRegionalTour(tour.id); }} />
+        <TourCarousel t={tHome} language={language} onOpen={tour => { setSelectedRegion(tour.region); openRegionalTour(tour.id); }} />
         {trip && <View style={styles.listRow}>
           <Pressable style={styles.tripAction} onPress={() => setScreen('itinerary')}>
             <DashboardIcon name="briefcase-outline" color={homePalette.brass} size={23} />
@@ -272,7 +274,7 @@ function IconAction({ icon, label, onPress, compact }: { icon: DashboardIconName
   </Pressable>;
 }
 
-function TourCarousel({ t, onOpen }: { t: HomeTranslator; onOpen: (tour: RegionalTour) => void }) {
+function TourCarousel({ t, language, onOpen }: { t: HomeTranslator; language: string; onOpen: (tour: RegionalTour) => void }) {
   const railRef = useRef<ScrollView>(null);
   const { width } = useWindowDimensions();
   const [railWidth, setRailWidth] = useState(0);
@@ -280,8 +282,9 @@ function TourCarousel({ t, onOpen }: { t: HomeTranslator; onOpen: (tour: Regiona
   const effectiveContainer = railWidth || Math.min(430, Math.max(300, width - 36));
   const cardWidth = Math.max(260, effectiveContainer - 24);
   const interval = cardWidth + TOUR_CARD_GAP;
+  const localizedTours = useMemo(() => REGIONAL_TOURS.map(tour => localizeRegionalTour(tour, language)), [language]);
   const goTo = (next: number) => {
-    const bounded = Math.max(0, Math.min(REGIONAL_TOURS.length - 1, next));
+    const bounded = Math.max(0, Math.min(localizedTours.length - 1, next));
     setIndex(bounded);
     railRef.current?.scrollTo({ x: bounded * interval, animated: true });
   };
@@ -291,14 +294,15 @@ function TourCarousel({ t, onOpen }: { t: HomeTranslator; onOpen: (tour: Regiona
       contentContainerStyle={[styles.rail, { paddingRight: Math.max(12, effectiveContainer - cardWidth) }]}
       snapToInterval={interval} decelerationRate="fast" scrollEventThrottle={16}
       onScroll={event => {
-        const next = Math.max(0, Math.min(REGIONAL_TOURS.length - 1, Math.round(Math.abs(event.nativeEvent.contentOffset.x) / interval)));
+        const next = Math.max(0, Math.min(localizedTours.length - 1, Math.round(Math.abs(event.nativeEvent.contentOffset.x) / interval)));
         setIndex(previous => previous === next ? previous : next);
       }}>
-      {REGIONAL_TOURS.map(tour => <TourCard key={tour.id} tour={tour} width={cardWidth} onPress={() => onOpen(tour)} />)}
+      {localizedTours.map(tour => <TourCard key={tour.id} tour={tour} width={cardWidth} onPress={() => onOpen(tour)} />)}
     </ScrollView>
     <View style={styles.dotsRow}>
-      {REGIONAL_TOURS.map((tour, dotIndex) => (
-        <Pressable key={tour.id} onPress={() => goTo(dotIndex)} hitSlop={6} accessibilityLabel={t('home.tours.position', { current: dotIndex + 1, total: REGIONAL_TOURS.length })}>
+      {localizedTours.map((tour, dotIndex) => (
+        <Pressable key={tour.id} accessibilityRole="button" accessibilityState={{ selected: dotIndex === index }}
+          style={styles.dotTarget} onPress={() => goTo(dotIndex)} accessibilityLabel={t('home.tours.position', { current: dotIndex + 1, total: localizedTours.length })}>
           <View style={[styles.carouselDot, dotIndex === index && styles.carouselDotActive]} />
         </Pressable>
       ))}
@@ -309,11 +313,16 @@ function TourCarousel({ t, onOpen }: { t: HomeTranslator; onOpen: (tour: Regiona
 function TourCard({ tour, width, onPress }: { tour: RegionalTour; width: number; onPress: () => void }) {
   const photos = getVerifiedPoiImages(tourPhotoIds[tour.region]);
   const [photoIndex, setPhotoIndex] = useState(0);
-  const source = photos[photoIndex]?.source;
+  const croppedSource = getDashboardPhoto(tourPhotoIds[tour.region], photoIndex);
+  const source = croppedSource ?? photos[photoIndex]?.source;
+  // Dashboard photo derivatives are 478 × 332 pixels.
+  const imageHeight = croppedSource ? Math.max(TOUR_PHOTO_HEIGHT, (width - 2) * 332 / 478) : 0;
+  const focalY = tour.region === 'wildlife' ? 0.10 : tour.region === 'southern' ? 0.15 : 0.42;
   return <Pressable accessibilityRole="button" accessibilityLabel={`${tour.title}, ${tour.duration}`}
     onPress={onPress} style={({ pressed }) => [styles.tourCard, { width }, pressed && styles.pressed]}>
     <View style={styles.tourPhoto}>
-      {source ? <Image source={source} style={styles.photoImage} resizeMode="cover" onError={() => setPhotoIndex(index => index + 1)} /> :
+      {source ? <Image source={source} resizeMode="cover" onError={() => setPhotoIndex(index => index + 1)}
+        style={imageHeight ? [styles.tourImage, { height: imageHeight, top: -(imageHeight - TOUR_PHOTO_HEIGHT) * focalY }] : styles.photoImage} /> :
         <View style={styles.photoFallback}><DashboardIcon name="compass-outline" color={homePalette.brass} size={32} /></View>}
       <LinearGradient colors={['rgba(0,18,15,0.35)', 'rgba(0,18,15,0)', 'rgba(0,18,15,0.25)']} style={StyleSheet.absoluteFill} />
       <View style={styles.durationBadge}>
@@ -409,7 +418,8 @@ const styles = StyleSheet.create({
   conciergeDescription: { color: '#C1D4C9', fontFamily: royalFonts.ui, fontSize: 12, lineHeight: 17 },
   conciergeAction: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 },
   tourCard: { width: TOUR_CARD_WIDTH, borderRadius: 19, borderWidth: 1, borderColor: homePalette.line, backgroundColor: homePalette.surface, overflow: 'hidden' },
-  tourPhoto: { height: 116, overflow: 'hidden', backgroundColor: '#204437' },
+  tourPhoto: { height: TOUR_PHOTO_HEIGHT, overflow: 'hidden', backgroundColor: '#204437' },
+  tourImage: { position: 'absolute', left: 0, width: '100%' },
   durationBadge: { position: 'absolute', top: 9, left: 9, flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 20, paddingHorizontal: 8, paddingVertical: 5, backgroundColor: 'rgba(0,18,15,0.88)', borderWidth: 1, borderColor: '#7A6032' },
   durationText: { color: homePalette.brass, fontFamily: royalFonts.uiSemiBold, fontSize: 11 },
   tourCopy: { padding: 13, gap: 7 },
@@ -437,7 +447,8 @@ const styles = StyleSheet.create({
   memberTitle: { ...mediumText, color: '#FFFFFF', fontSize: 16 },
   memberDescription: { color: homePalette.muted, fontFamily: royalFonts.ui, fontSize: 12, lineHeight: 17 },
   pickGridCard: { flexBasis: '47%', flexGrow: 1, height: 152, borderRadius: 17, overflow: 'hidden' },
-  dotsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, marginTop: 12 },
+  dotsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  dotTarget: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   carouselDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.24)' },
   carouselDotActive: { width: 20, backgroundColor: homePalette.brass },
   pickCard: { width: 220, height: 160 },

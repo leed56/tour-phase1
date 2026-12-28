@@ -32,15 +32,25 @@ type ChatMessage = {
   source?: 'live' | 'fallback' | 'local';
 };
 
-const conciergeSystemHint = [
-  'Act as Royal Concierge for Ceylon Royal Travels Sri Lanka.',
-  'Return a quote-ready answer with these sections: Best route, Day-by-day outline, Hotel style, Chauffeur/vehicle, Dining & travel notes (tailor to the selected food preference — only mention halal if requested), Safety/weather notes, Quote summary.',
-  'Use inquiry-only language. Do not promise confirmed booking, live prices, payment, or availability.',
-  'Keep it premium, practical, and Sri Lanka-specific.',
-].join('\n');
-
-function buildConciergeRequest(prompt: string) {
-  return `${conciergeSystemHint}\n\nTraveler message:\n${prompt}`;
+function buildConciergeRequest(prompt: string, language: MobileLanguage) {
+  if (language === 'fr') {
+    const frHint = [
+      'Agis en tant que Concierge Royal pour Ceylon Royal Travels Sri Lanka.',
+      'RÉPONDS EXCLUSIVEMENT EN FRANÇAIS (aucun mot anglais).',
+      'Retourne une réponse prête pour devis avec ces sections exactes : Meilleur itinéraire, Programme jour par jour, Style d’hôtels, Chauffeur / véhicule, Notes gastronomie et voyage (adapte à la préférence alimentaire choisie — mentionne halal uniquement si demandé), Notes sécurité et météo, Résumé du devis.',
+      'Utilise un ton de demande de devis uniquement (ne promets pas de réservation confirmée ni de tarif définitif).',
+      'Reste premium, concret et spécifique au Sri Lanka.',
+    ].join('\n');
+    return `${frHint}\n\nMessage du voyageur :\n${prompt}`;
+  }
+  const hint = [
+    'Act as Royal Concierge for Ceylon Royal Travels Sri Lanka.',
+    `Respond exclusively in language code "${language}".`,
+    'Return a quote-ready answer with these sections: Best route, Day-by-day outline, Hotel style, Chauffeur/vehicle, Dining & travel notes (tailor to the selected food preference — only mention halal if requested), Safety/weather notes, Quote summary.',
+    'Use inquiry-only language. Do not promise confirmed booking, live prices, payment, or availability.',
+    'Keep it premium, practical, and Sri Lanka-specific.',
+  ].join('\n');
+  return `${hint}\n\nTraveler message:\n${prompt}`;
 }
 
 function MessageText({
@@ -65,15 +75,24 @@ function MessageText({
 
   return (
     <View style={styles.structuredReply}>
-      {sections.map((section) => (
-        <View key={section.key} style={styles.sectionCard}>
-          <View style={styles.sectionHeader}>
-            <Ionicons name={section.icon} size={14} color={royalTheme.colors.gold} />
-            <Text style={[styles.replyHeading, { textAlign }]}>{section.title}</Text>
+      {sections.map((section) => {
+        const lines = section.body.split('\n').map((l) => l.trim()).filter(Boolean);
+        return (
+          <View key={section.key} style={styles.sectionCard}>
+            <View style={styles.sectionHeader}>
+              <Ionicons name={section.icon} size={14} color={royalTheme.colors.gold} />
+              <Text style={[styles.replyHeading, { textAlign }]}>{section.title}</Text>
+            </View>
+            <View style={styles.sectionBodyWrap}>
+              {lines.map((line, idx) => (
+                <Text key={`${section.key}-${idx}`} style={[styles.assistantText, { textAlign }]}>
+                  {line}
+                </Text>
+              ))}
+            </View>
           </View>
-          <Text style={[styles.assistantText, { textAlign }]}>{section.body}</Text>
-        </View>
-      ))}
+        );
+      })}
     </View>
   );
 }
@@ -167,8 +186,18 @@ export function AIConciergeScreen({
         .filter((message) => message.role === 'user' || message.role === 'assistant')
         .map((message) => ({ role: message.role, text: message.text }));
 
-      const foodTag = foodPreference === 'any' ? '' : ` (Food preference: ${foodPreference})`;
-      const reply = await sendConciergeChatMessage({ language, message: buildConciergeRequest(`${prompt}${foodTag}`), history: apiHistory });
+      const foodLabelsFr = { any: '', halal: 'halal', vegetarian: 'végétarien', seafood: 'fruits de mer' };
+      const foodTag =
+        foodPreference === 'any'
+          ? ''
+          : language === 'fr'
+            ? ` (Préférence alimentaire : ${foodLabelsFr[foodPreference]})`
+            : ` (Food preference: ${foodPreference})`;
+      const reply = await sendConciergeChatMessage({
+        language,
+        message: buildConciergeRequest(`${prompt}${foodTag}`, language),
+        history: apiHistory,
+      });
 
       if (subStatus === 'free' && reply) {
         const newCount = await incrementConciergeUsageCount();
@@ -454,15 +483,16 @@ const styles = StyleSheet.create({
   foodChipTextActive: { color: royalTheme.colors.goldSoft, fontFamily: royalFonts.uiBlack },
   message: { borderRadius: 22, padding: 14 },
   userMessage: { backgroundColor: '#d4af37', maxWidth: '86%' },
-  assistantMessage: { backgroundColor: 'rgba(255,255,255,0.075)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)', maxWidth: '94%' },
-  assistantBadge: { color: royalTheme.colors.gold, fontSize: 9, fontFamily: royalFonts.uiBlack, letterSpacing: 1.1, marginBottom: 8 },
-  messageText: { fontSize: 13, lineHeight: 20, fontFamily: royalFonts.uiBold },
+  assistantMessage: { backgroundColor: 'rgba(255,255,255,0.065)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', maxWidth: '98%' },
+  assistantBadge: { color: royalTheme.colors.gold, fontSize: 10, fontFamily: royalFonts.uiBlack, letterSpacing: 1.1, marginBottom: 10 },
+  messageText: { fontSize: 13.5, lineHeight: 21, fontFamily: royalFonts.uiBold },
   userText: { color: '#080705' },
-  assistantText: { color: 'rgba(255,255,255,0.82)', fontSize: 13, lineHeight: 20, fontFamily: royalFonts.uiBold },
-  structuredReply: { gap: 8 },
-  sectionCard: { borderRadius: 14, borderWidth: 1, borderColor: 'rgba(244,183,68,0.14)', backgroundColor: 'rgba(0,0,0,0.18)', padding: 10, gap: 6 },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  replyHeading: { color: royalTheme.colors.goldSoft, fontSize: 10, lineHeight: 14, fontFamily: royalFonts.uiBlack, textTransform: 'uppercase', letterSpacing: 0.7 },
+  assistantText: { color: 'rgba(255,255,255,0.88)', fontSize: 13.5, lineHeight: 21, fontFamily: royalFonts.ui },
+  structuredReply: { gap: 10 },
+  sectionCard: { borderRadius: 16, borderWidth: 1, borderColor: 'rgba(244,183,68,0.18)', backgroundColor: 'rgba(0,0,0,0.22)', padding: 12, gap: 8 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: 'rgba(244,183,68,0.12)' },
+  sectionBodyWrap: { gap: 6 },
+  replyHeading: { color: royalTheme.colors.goldSoft, fontSize: 11, lineHeight: 15, fontFamily: royalFonts.uiBlack, textTransform: 'uppercase', letterSpacing: 0.8 },
   inlineSave: { marginTop: 10, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(244,183,68,0.28)', paddingHorizontal: 10, paddingVertical: 6 },
   inlineSaveText: { color: royalTheme.colors.gold, fontSize: 10, fontFamily: royalFonts.uiExtraBold },
   typingRow: { alignItems: 'center', gap: 8 },

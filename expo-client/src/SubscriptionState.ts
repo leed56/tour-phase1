@@ -125,6 +125,11 @@ export async function syncSubscriptionUser(uid: string | null): Promise<void> {
 }
 
 export async function getSubscriptionStatus(): Promise<SubStatus> {
+  // Only report an active Royal entitlement when real RevenueCat billing is configured
+  // for the current platform; never let stale local test flags mark a Guest as Royal.
+  if (!isNativeRevenueCatConfigured() && !isWebRevenueCatConfigured()) {
+    return 'free';
+  }
   try {
     const raw = await AsyncStorage.getItem(SUB_KEY);
     return raw === 'royal' ? 'royal' : 'free';
@@ -183,9 +188,8 @@ export async function purchaseRoyalSubscription(): Promise<boolean> {
     }
   }
 
-  // Fallback test mode when no RevenueCat key is configured for this platform.
-  await applyStatus('royal');
-  return true;
+  // Do not invent active payment functionality when RevenueCat is not configured for this platform.
+  return false;
 }
 
 export async function restoreRoyalSubscription(): Promise<boolean> {
@@ -215,8 +219,7 @@ export async function restoreRoyalSubscription(): Promise<boolean> {
     }
   }
 
-  await applyStatus('royal');
-  return true;
+  return false;
 }
 
 export function isPremiumFeature(feature: string): boolean {

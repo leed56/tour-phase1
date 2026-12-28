@@ -480,6 +480,150 @@ export function getRegionalTourById(id: string): RegionalTour | undefined {
   return REGIONAL_TOURS.find((tour) => tour.id === id);
 }
 
+const FRENCH_TOUR_OVERRIDES: Record<
+  RegionalTourKey,
+  Partial<Pick<RegionalTour, 'title' | 'shortName' | 'badge' | 'subtitle' | 'bestSeason' | 'duration' | 'routeSummary' | 'recommendedVehicle' | 'highlights' | 'inclusions'>>
+> = {
+  southern: {
+    title: 'Circuit Côte Sud et Patrimoine',
+    shortName: 'Circuit Sud',
+    badge: 'CÔTE SUD · NOV – AVR',
+    subtitle: 'Plages dorées, Fort colonial de Galle, observation des baleines à Mirissa et villas de luxe face à l’océan.',
+    bestSeason: 'Novembre – Avril',
+    duration: '5 jours · 4 nuits',
+    routeSummary: 'Colombo → Bentota → Fort de Galle → Mirissa → Tangalle',
+    recommendedVehicle: 'Berline de luxe ou SUV exécutif avec chauffeur privé',
+    highlights: [
+      'Promenade au coucher du soleil sur les remparts du Fort de Galle (UNESCO)',
+      'Croisière privée d’observation des baleines et baignade à Mirissa',
+      'Safari fluvial à Bentota et centre de protection des tortues à Kosgoda',
+      'Séjours en villas boutique et hôtels de charme sur la côte Sud',
+    ],
+    inclusions: [
+      'Chauffeur-guide privé francophone/anglophone dédié',
+      'Hôtels 5 étoiles et resorts boutique sélectionnés',
+      'Rythme flexible avec adresses gastronomiques et fruits de mer',
+      'Accueil VIP à l’aéroport et transferts par autoroute',
+    ],
+  },
+  eastern: {
+    title: 'Circuit Côte Est et Baies Préservées',
+    shortName: 'Circuit Est',
+    badge: 'CÔTE EST · MAI – SEP',
+    subtitle: 'Lagons limpides de Trincomalee, récifs de Pigeon Island, eaux calmes de Pasikuda et surf à Arugam Bay.',
+    bestSeason: 'Mai – Septembre',
+    duration: '5 jours · 4 nuits',
+    routeSummary: 'Colombo → Trincomalee → Pigeon Island → Pasikuda → Arugam Bay',
+    recommendedVehicle: 'SUV exécutif ou van de luxe pour traverser l’île en tout confort',
+    highlights: [
+      'Snorkeling sur les récifs coralliens du parc marin de Pigeon Island',
+      'Eaux turquoise calmes de Nilaveli et de la baie de Pasikuda',
+      'Patrimoine en falaise et panoramas sur la baie de Trincomalee',
+      'Ambiance surf et safari lagunaire au coucher du soleil à Arugam Bay',
+    ],
+    inclusions: [
+      'Chauffeur longue distance dédié en SUV ou van climatisé',
+      'Resorts balnéaires et lodges boutique sélectionnés sur la côte Est',
+      'Organisation bateau et accès au parc marin de Pigeon Island',
+      'Recommandations de tables côtières et options sur mesure',
+    ],
+  },
+  northern: {
+    title: 'Circuit Patrimoine du Nord et Îles de Jaffna',
+    shortName: 'Circuit Nord',
+    badge: 'NORD · FÉV – SEP',
+    subtitle: 'Culture tamoule vibrante, fort de Jaffna, temple de Nallur, poneys sauvages de Delft et île de Mannar.',
+    bestSeason: 'Février – Septembre',
+    duration: '4 jours · 3 nuits',
+    routeSummary: 'Colombo → Anuradhapura → Jaffna → Île de Delft → Mannar',
+    recommendedVehicle: 'SUV exécutif privé ou van de luxe (vol intérieur en option)',
+    highlights: [
+      'Temple Nallur Kandaswamy, fort historique et bibliothèque de Jaffna',
+      'Traversée vers l’île de Delft, ses murs de corail et poneys sauvages',
+      'Gastronomie du Nord, fruits de mer et marchés authentiques',
+      'Routes lagunaires paisibles et littoral préservé de Point Pedro',
+    ],
+    inclusions: [
+      'Chauffeur-guide privé connaissant parfaitement le Nord',
+      'Séjours en hôtels boutique sélectionnés à Jaffna',
+      'Coordination des traversées en bateau vers Delft',
+      'Transferts privés climatisés tout au long du circuit',
+    ],
+  },
+  cultural: {
+    title: 'Circuit Triangle Culturel et Royaumes Anciens',
+    shortName: 'Triangle Culturel',
+    badge: 'PATRIMOINE · TOUTE L’ANNÉE',
+    subtitle: 'Rocher du Lion à Sigiriya, temples troglodytes de Dambulla, Polonnaruwa et sanctuaires UNESCO.',
+    bestSeason: 'Toute l’année',
+    duration: '4 jours · 3 nuits',
+    routeSummary: 'Colombo → Dambulla → Sigiriya → Polonnaruwa → Kandy',
+    recommendedVehicle: 'Berline de luxe ou SUV exécutif avec guide privé',
+    highlights: [
+      'Ascension matinale du rocher de Sigiriya et jardins royaux',
+      'Grottes dorées de Dambulla et vestiges anciens de Polonnaruwa',
+      'Safari éléphants dans le parc national de Minneriya',
+      'Lodges nature et retraites de luxe au cœur de la jungle',
+    ],
+    inclusions: [
+      'Chauffeur privé et accompagnement culturel sur mesure',
+      'Hôtels boutique et lodges nature 5 étoiles',
+      'Horaires optimisés pour éviter la chaleur et l’affluence',
+      'Transferts privés depuis et vers Colombo',
+    ],
+  },
+  'hill-country': {
+    title: 'Circuit Hautes Terres et Plantations de Thé',
+    shortName: 'Hautes Terres',
+    badge: 'MONTAGNES · JAN – AVR & JUL – AOÛ',
+    subtitle: 'Kandy, plantations de thé de Nuwara Eliya, train panoramique mythique et pont aux Neuf Arches à Ella.',
+    bestSeason: 'Janvier – Avril et Juillet – Août',
+    duration: '4 jours · 3 nuits',
+    routeSummary: 'Kandy → Nuwara Eliya → Train panoramique → Ella → Haputale',
+    recommendedVehicle: 'SUV exécutif de montagne avec transfert séparé des bagages',
+    highlights: [
+      'Temple de la Dent à Kandy et jardins botaniques royaux',
+      'Dégustation de thé de Ceylan en bungalow colonial à Nuwara Eliya',
+      'Trajet en train panoramique à travers les montagnes vers Ella',
+      'Pont aux Neuf Arches et coucher de soleil à Little Adam’s Peak',
+    ],
+    inclusions: [
+      'Chauffeur habitué aux routes de montagne avec transfert bagages',
+      'Bungalows de thé et hôtels boutique panoramiques',
+      'Assistance réservation pour le train panoramique',
+      'Rythme doux adapté aux panoramas et pauses photos',
+    ],
+  },
+  wildlife: {
+    title: 'Circuit Safaris et Faune Sauvage',
+    shortName: 'Circuit Safari',
+    badge: 'SAFARIS · DÉC – JUL',
+    subtitle: 'Léopards de Yala, éléphants d’Udawalawe, forêt tropicale de Sinharaja et lodges safari d’exception.',
+    bestSeason: 'Décembre – Juillet',
+    duration: '4 jours · 3 nuits',
+    routeSummary: 'Colombo → Udawalawe → Yala → Côte Sud',
+    recommendedVehicle: 'SUV privé pour les transferts + Jeep 4×4 dédiée dans les parcs',
+    highlights: [
+      'Safaris privés à l’aube dans le parc national de Yala',
+      'Rencontre avec les troupeaux d’éléphants à Udawalawe',
+      'Lodges de luxe en lisière de parc et dîners sous les étoiles',
+      'Extension balnéaire facile vers Mirissa ou Tangalle',
+    ],
+    inclusions: [
+      'Transferts en véhicule privé climatisé avec chauffeur',
+      'Jeeps safari privées avec pisteur expérimenté',
+      'Lodges safari haut de gamme sélectionnés',
+      'Horaires matinaux et fin d’après-midi optimisés pour la faune',
+    ],
+  },
+};
+
+export function localizeRegionalTour(tour: RegionalTour, language: string): RegionalTour {
+  if (language !== 'fr') return tour;
+  const override = FRENCH_TOUR_OVERRIDES[tour.region];
+  return override ? { ...tour, ...override } : tour;
+}
+
 export function getRegionalTourByKey(key: RegionalTourKey): RegionalTour | undefined {
   return REGIONAL_TOURS.find((tour) => tour.region === key);
 }
