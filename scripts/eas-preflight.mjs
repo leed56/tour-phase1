@@ -55,10 +55,16 @@ function main() {
     Boolean(easJson.build?.production),
     'eas.json build.production configured',
   ));
+  const hasLocalEnv = fs.existsSync(path.join(expoRoot, '.env'));
+  const hasEasEnv = Boolean(easJson.build?.production?.env?.EXPO_PUBLIC_FIREBASE_API_KEY);
   set(check(
-    'Expo env file',
-    fs.existsSync(path.join(expoRoot, '.env')),
-    fs.existsSync(path.join(expoRoot, '.env')) ? 'expo-client/.env present' : 'Create expo-client/.env with EXPO_PUBLIC_FIREBASE_*',
+    'Expo env config',
+    hasLocalEnv || hasEasEnv,
+    hasLocalEnv
+      ? 'expo-client/.env present'
+      : hasEasEnv
+        ? 'EXPO_PUBLIC_FIREBASE_* configured in eas.json'
+        : 'Create expo-client/.env or set build.production.env in eas.json',
   ));
 
   console.log('Build commands (run from expo-client):');
