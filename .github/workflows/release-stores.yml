@@ -65,8 +65,17 @@ jobs:
         working-directory: expo-client
         env:
           EXPO_PUBLIC_REVENUECAT_IOS_KEY: ${{ secrets.EXPO_PUBLIC_REVENUECAT_IOS_KEY }}
+          APPLE_ASC_API_KEY_P8: ${{ secrets.APPLE_ASC_API_KEY_P8 }}
+          EXPO_ASC_API_KEY_ID: ${{ secrets.APPLE_ASC_API_KEY_ID }}
+          EXPO_ASC_API_KEY_ISSUER_ID: ${{ secrets.APPLE_ASC_API_KEY_ISSUER_ID }}
+          EXPO_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
+          if [ -n "$APPLE_ASC_API_KEY_P8" ]; then
+            printf '%s' "$APPLE_ASC_API_KEY_P8" > /tmp/AuthKey.p8
+            export EXPO_ASC_API_KEY_PATH=/tmp/AuthKey.p8
+          fi
           npx eas-cli build --platform ios --profile ${{ inputs.profile }} --non-interactive --no-wait
+          rm -f /tmp/AuthKey.p8
 
       - name: Submit latest Android build to Google Play
         if: ${{ inputs.auto_submit && inputs.profile == 'production' && (inputs.platform == 'all' || inputs.platform == 'android') }}
