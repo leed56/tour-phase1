@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import {
   createUserWithEmailAndPassword,
+  deleteUser,
   getAuth,
   getRedirectResult,
   GoogleAuthProvider,
@@ -131,6 +132,23 @@ export async function mobileSignOut() {
   await AsyncStorage.removeItem(PREVIEW_USER_KEY);
   void syncSubscriptionUser(null);
   if (hasMobileFirebaseConfig()) await signOut(getFirebaseAuth());
+}
+
+export async function mobileDeleteAccount(): Promise<void> {
+  await AsyncStorage.removeItem(PREVIEW_USER_KEY);
+  void syncSubscriptionUser(null);
+  if (!hasMobileFirebaseConfig()) return;
+  const auth = getFirebaseAuth();
+  if (auth.currentUser) {
+    try {
+      await deleteUser(auth.currentUser);
+    } catch (error: any) {
+      if (error?.code === 'auth/requires-recent-login') {
+        throw new Error('For security, please sign out and sign in again before deleting your account.');
+      }
+      throw error;
+    }
+  }
 }
 
 export function subscribeMobileAuth(callback: (user: MobileAuthUser | null) => void) {

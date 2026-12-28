@@ -50,6 +50,8 @@ type FeedPost = CrowdFeedPost;
 
 const STABLE_GUEST_ID_KEY = 'ceylon_stable_guest_id_v1';
 const CROWD_COMMENTS_KEY = 'ceylon_crowd_comments_v2';
+const REPORTED_POSTS_KEY = 'ceylon_reported_posts_v1';
+const BLOCKED_AUTHORS_KEY = 'ceylon_blocked_authors_v1';
 const crowdAccountStateKey = (userId: string) => `ceylon_crowd_account_v2_${userId}`;
 
 type CrowdAccountState = {
@@ -227,8 +229,48 @@ export function RoyalCrowdFeedScreen({ onOpenPoi, highlightPostId, onHighlightHa
   const [likedPostIds, setLikedPostIds] = useState<string[]>([]);
   const [followedAuthorIds, setFollowedAuthorIds] = useState<string[]>([]);
   const [persistedComments, setPersistedComments] = useState<Record<string, PersistedComment[]>>({});
+  const [reportedPostIds, setReportedPostIds] = useState<string[]>([]);
+  const [blockedAuthorIds, setBlockedAuthorIds] = useState<string[]>([]);
   const [shareToast, setShareToast] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
+
+  useEffect(() => {
+    Promise.all([
+      AsyncStorage.getItem(REPORTED_POSTS_KEY).catch(() => null),
+      AsyncStorage.getItem(BLOCKED_AUTHORS_KEY).catch(() => null),
+    ]).then(([rawRep, rawBlk]) => {
+      try {
+        if (rawRep) {
+          const parsed = JSON.parse(rawRep);
+          if (Array.isArray(parsed)) setReportedPostIds(parsed.map(String));
+        }
+        if (rawBlk) {
+          const parsed = JSON.parse(rawBlk);
+          if (Array.isArray(parsed)) setBlockedAuthorIds(parsed.map(String));
+        }
+      } catch {
+        /* ignore */
+      }
+    });
+  }, []);
+
+  const handleReportPost = (post: FeedPost) => {
+    royalHaptics.light();
+    const isFr = language === 'fr';
+    const next = Array.from(new Set([...reportedPostIds, post.id]));
+    setReportedPostIds(next);
+    AsyncStorage.setItem(REPORTED_POSTS_KEY, JSON.stringify(next)).catch(() => undefined);
+    showToast(isFr ? 'Publication signalée et masquée de votre fil.' : 'Post reported and hidden from your feed.');
+  };
+
+  const handleBlockAuthor = (post: FeedPost) => {
+    royalHaptics.light();
+    const isFr = language === 'fr';
+    const next = Array.from(new Set([...blockedAuthorIds, post.authorId]));
+    setBlockedAuthorIds(next);
+    AsyncStorage.setItem(BLOCKED_AUTHORS_KEY, JSON.stringify(next)).catch(() => undefined);
+    showToast(isFr ? `${post.username} a été bloqué.` : `${post.username} has been blocked.`);
+  };
 
   const persistAccountState = useCallback(async (userId: string, next: CrowdAccountState) => {
     await AsyncStorage.setItem(crowdAccountStateKey(userId), JSON.stringify(next)).catch(() => undefined);
@@ -599,10 +641,13 @@ export function RoyalCrowdFeedScreen({ onOpenPoi, highlightPostId, onHighlightHa
           ? tMain('crowd.mixedNote')
           : tMain('crowd.previewNote');
 
+  const moderatedPosts = posts.filter(
+    (post) => !reportedPostIds.includes(post.id) && !blockedAuthorIds.includes(post.authorId),
+  );
   const baseVisible =
     activeTab === 'trending'
-      ? posts
-      : posts.filter((post) => followedAuthorIds.includes(post.authorId));
+      ? moderatedPosts
+      : moderatedPosts.filter((post) => followedAuthorIds.includes(post.authorId));
   const visiblePosts = focusedPostId
     ? [...baseVisible].sort((a, b) => (a.id === focusedPostId ? -1 : b.id === focusedPostId ? 1 : 0))
     : baseVisible;
@@ -694,6 +739,8 @@ export function RoyalCrowdFeedScreen({ onOpenPoi, highlightPostId, onHighlightHa
                 onLike={() => void handleLike(post.id)}
                 onComment={() => toggleComments(post.id)}
                 onShare={() => void handleShare(post)}
+                onReport={() => handleReportPost(post)}
+                onBlock={() => handleBlockAuthor(post)}
                 onCommentChange={(text) => setNewCommentTexts({ ...newCommentTexts, [post.id]: text })}
                 onCommentSubmit={() => void submitComment(post.id)}
                 onOpenPoi={onOpenPoi}
@@ -739,6 +786,8 @@ function FeedPostCard({
   onLike,
   onComment,
   onShare,
+  onReport,
+  onBlock,
   onCommentChange,
   onCommentSubmit,
   onOpenPoi,
@@ -755,6 +804,8 @@ function FeedPostCard({
   onLike: () => void;
   onComment: () => void;
   onShare: () => void;
+  onReport: () => void;
+  onBlock: () => void;
   onCommentChange: (text: string) => void;
   onCommentSubmit: () => void;
   onOpenPoi?: (poiId: string) => void;
@@ -836,6 +887,13 @@ function FeedPostCard({
           <Ionicons name="share-social-outline" size={17} color="#fff" />
           <Text style={styles.feedAction}>{tMain('crowd.share')}</Text>
         </MobilePressableScale>
+        <View style={{ flex: 1 }} />
+        <Pressable onPress={onReport} accessibilityRole="button" accessibilityLabel={isFr ? 'Signaler' : 'Report post'} style={styles.modActionBtn}>
+          <Ionicons name="flag-outline" size={15} color="rgba(255,255,255,0.58)" />
+        </Pressable>
+        <Pressable onPress={onBlock} accessibilityRole="button" accessibilityLabel={isFr ? 'Bloquer' : 'Block user'} style={styles.modActionBtn}>
+          <Ionicons name="ban-outline" size={15} color="rgba(255,255,255,0.58)" />
+        </Pressable>
       </View>
 
       {expanded ? (
@@ -1066,6 +1124,7 @@ const styles = StyleSheet.create({
   feedAction: { color: 'rgba(255,255,255,0.78)', fontSize: 12, marginLeft: 6, fontFamily: royalFonts.uiBold },
   feedActionLiked: { color: '#e74c3c', fontFamily: royalFonts.uiExtraBold },
   actionItem: { flexDirection: 'row', alignItems: 'center' },
+  modActionBtn: { padding: 6, borderRadius: 12 },
   commentsSection: { marginTop: 6, borderTopWidth: 1, borderTopColor: royalTheme.colors.border, paddingTop: 12 },
   commentList: { gap: 10, marginBottom: 12 },
   commentRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },

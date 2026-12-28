@@ -1,11 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
-import { Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MobileSkeletonProfile } from './MobileSkeleton';
 import { RoyalAvatar } from './components/RoyalAvatar';
 import { clearMobileUser, loadMobileUser, saveMobileUser, type MobileUser } from './AuthStorage';
-import { hasMobileFirebaseConfig, mobileSignInWithGoogle, mobileSignOut } from './mobileFirebaseAuth';
+import { hasMobileFirebaseConfig, mobileDeleteAccount, mobileSignInWithGoogle, mobileSignOut } from './mobileFirebaseAuth';
 import { getExtraCopy } from './extraI18n';
 import { BookingRequest, loadBookingRequests } from './BookingStorage';
 import { RoyalInquirySheet } from './components/RoyalInquirySheet';
@@ -21,7 +21,7 @@ import { getVerifiedPoiCoverImage } from './VerifiedPoiImageRegistry';
 import { royalFonts } from './theme/royalFonts';
 
 const PROFILE_LANGUAGES = getAppSupportedLanguages();
-const WEB_APP_URL = process.env.EXPO_PUBLIC_WEB_APP_URL || '';
+const LEGAL_BASE_URL = process.env.EXPO_PUBLIC_WEB_APP_URL || 'https://torism-8b895.web.app/admin';
 
 export function ProfileBookingsScreen() {
   const { favorites, toggleFavorite, profileView: view, setProfileView: setView, changeLanguage, language, tMain, textAlign, rowDirection } = useAppSession();
@@ -34,6 +34,8 @@ export function ProfileBookingsScreen() {
   const [tripInquiryOpen, setTripInquiryOpen] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
   const [googleError, setGoogleError] = useState<string | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [editContact, setEditContact] = useState('');
   const [supportMsg, setSupportMsg] = useState('');
@@ -92,6 +94,44 @@ export function ProfileBookingsScreen() {
     setSavedTrips([]);
     setSubStatus('free');
     setView('main');
+  };
+
+  const executeDeleteAccount = async () => {
+    setDeleteBusy(true);
+    setDeleteError(null);
+    try {
+      await mobileDeleteAccount();
+      await clearMobileUser();
+      setUser(null);
+      setEditName('');
+      setEditContact('');
+      setBookings([]);
+      setSavedTrips([]);
+      setSubStatus('free');
+      setView('main');
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : 'Unable to delete account right now.');
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
+
+  const handleDeleteAccount = () => {
+    const isFr = language === 'fr';
+    const title = isFr ? 'Supprimer le compte ?' : 'Delete Account?';
+    const message = isFr
+      ? 'Votre compte et vos données locales enregistrées seront définitivement supprimés.'
+      : 'Your account and saved local travel data will be permanently deleted.';
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.confirm === 'function') {
+      if (window.confirm(`${title}\n\n${message}`)) {
+        void executeDeleteAccount();
+      }
+      return;
+    }
+    Alert.alert(title, message, [
+      { text: isFr ? 'Annuler' : 'Cancel', style: 'cancel' },
+      { text: isFr ? 'Supprimer' : 'Delete', style: 'destructive', onPress: () => void executeDeleteAccount() },
+    ]);
   };
 
   const handleUpgradeToRoyal = async () => {
@@ -234,17 +274,28 @@ export function ProfileBookingsScreen() {
             })}
           </ScrollView>
           <Text style={[styles.fieldLabel, { textAlign }]}>{tMain('profile.settings.legal')}</Text>
-          <Pressable onPress={() => void Linking.openURL(`${WEB_APP_URL}/privacy.html`)} style={[styles.langOption, { flexDirection: rowDirection }]}>
+          <Pressable onPress={() => void Linking.openURL(`${LEGAL_BASE_URL}/privacy.html`)} style={[styles.langOption, { flexDirection: rowDirection }]}>
             <View style={{ flex: 1 }}><Text style={[styles.langNative, { textAlign }]}>{tMain('profile.settings.privacyPolicy')}</Text></View>
             <Ionicons name={rowDirection === 'row-reverse' ? 'chevron-back' : 'chevron-forward'} size={16} color="rgba(255,255,255,0.4)" />
           </Pressable>
-          <Pressable onPress={() => void Linking.openURL(`${WEB_APP_URL}/terms.html`)} style={[styles.langOption, { flexDirection: rowDirection, marginTop: 8 }]}>
+          <Pressable onPress={() => void Linking.openURL(`${LEGAL_BASE_URL}/terms.html`)} style={[styles.langOption, { flexDirection: rowDirection, marginTop: 8 }]}>
             <View style={{ flex: 1 }}><Text style={[styles.langNative, { textAlign }]}>{tMain('profile.settings.termsOfService')}</Text></View>
             <Ionicons name={rowDirection === 'row-reverse' ? 'chevron-back' : 'chevron-forward'} size={16} color="rgba(255,255,255,0.4)" />
           </Pressable>
           <Pressable onPress={handleSaveSettings} style={[styles.saveBtn, { marginTop: 15 }]}><Text style={styles.saveBtnText}>{tMain('profile.settings.saveChanges')}</Text></Pressable>
           {user ? (
-            <Pressable onPress={handleLogout} style={[styles.logoutBtn, { flexDirection: rowDirection }]}><Ionicons name="log-out-outline" size={18} color="#ff7b7b" /><Text style={styles.logoutBtnText}>{tMain('profile.settings.logout')}</Text></Pressable>
+            <>
+              <Pressable onPress={handleLogout} style={[styles.logoutBtn, { flexDirection: rowDirection }]}><Ionicons name="log-out-outline" size={18} color="#ff7b7b" /><Text style={styles.logoutBtnText}>{tMain('profile.settings.logout')}</Text></Pressable>
+              <Pressable disabled={deleteBusy} onPress={handleDeleteAccount} style={[styles.logoutBtn, { flexDirection: rowDirection, marginTop: 10, opacity: deleteBusy ? 0.6 : 1 }]}>
+                <Ionicons name="trash-outline" size={18} color="#ff7b7b" />
+                <Text style={styles.logoutBtnText}>
+                  {deleteBusy
+                    ? (language === 'fr' ? 'Suppression...' : 'Deleting account...')
+                    : (language === 'fr' ? 'Supprimer mon compte' : 'Delete Account')}
+                </Text>
+              </Pressable>
+              {deleteError ? <Text style={styles.googleErrorText}>{deleteError}</Text> : null}
+            </>
           ) : null}
         </ScrollView>
       </View>
@@ -278,7 +329,7 @@ export function ProfileBookingsScreen() {
   return (
     <View style={styles.screen}>
       <View style={[styles.header, { flexDirection: rowDirection }]}><RoyalAvatar name={user?.name || tMain('profile.guestName')} size={72} /><View style={{ flex: 1 }}><Text style={[styles.name, { textAlign }]}>{user?.name || tMain('profile.guestName')}</Text><Text style={[styles.member, { textAlign }]}>{user?.contact ? user.contact : (subStatus === 'royal' ? tMain('profile.royalMember') : tMain('profile.freeMember'))}</Text></View><Pressable onPress={() => setView('settings')} accessibilityRole="button" accessibilityLabel={tMain('profile.menu.settings')}><Ionicons name="settings-outline" size={22} color="#fff" /></Pressable></View>
-      {hasMobileFirebaseConfig() && (!user || !user.contact) ? (
+      {Platform.OS === 'web' && hasMobileFirebaseConfig() && (!user || !user.contact) ? (
         <View style={styles.googleCard}>
           <Pressable disabled={googleBusy} onPress={() => void handleGoogleSignIn()} style={[styles.googleBtn, googleBusy && { opacity: 0.6 }]}>
             <Ionicons name="logo-google" size={18} color="#071512" />

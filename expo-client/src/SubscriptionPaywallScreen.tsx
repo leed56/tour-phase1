@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import type { MobileLanguage } from './mobileI18n';
 import { createPaywallTranslator, paywallFeatures } from './paywallI18n';
@@ -104,6 +104,16 @@ export function SubscriptionPaywallScreen({ language, onSubscribe, onSkip, onRes
         <Pressable onPress={onRestore} style={styles.restoreLink}>
           <Text style={styles.restoreText}>{tPaywall('paywall.restore')}</Text>
         </Pressable>
+
+        <View style={styles.legalRow}>
+          <Pressable onPress={() => void Linking.openURL('https://torism-8b895.web.app/admin/privacy.html')}>
+            <Text style={styles.legalLink}>{language === 'fr' ? 'Politique de confidentialité' : 'Privacy Policy'}</Text>
+          </Pressable>
+          <Text style={styles.legalDot}>·</Text>
+          <Pressable onPress={() => void Linking.openURL('https://torism-8b895.web.app/admin/terms.html')}>
+            <Text style={styles.legalLink}>{language === 'fr' ? 'Conditions d’utilisation' : 'Terms of Service'}</Text>
+          </Pressable>
+        </View>
 
         <View style={styles.bottomSpacer} />
       </ScrollView>
@@ -259,6 +269,23 @@ const styles = StyleSheet.create({
     color: 'rgba(255, 255, 255, 0.35)',
     fontSize: 12,
     fontFamily: royalFonts.uiSemiBold,
+  },
+  legalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 10,
+  },
+  legalLink: {
+    color: 'rgba(255, 255, 255, 0.55)',
+    fontSize: 12,
+    textDecorationLine: 'underline',
+    fontFamily: royalFonts.ui,
+  },
+  legalDot: {
+    color: 'rgba(255, 255, 255, 0.35)',
+    fontSize: 12,
   },
   bottomSpacer: {
     height: 150,

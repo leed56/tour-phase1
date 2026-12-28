@@ -22,7 +22,11 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.ceylonroyaltravels.mobile"
+      "bundleIdentifier": "com.ceylonroyaltravels.mobile",
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.ceylonroyaltravels.mobile",
