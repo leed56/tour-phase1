@@ -2,6 +2,10 @@ import * as admin from "firebase-admin";
 import { onRequest } from "firebase-functions/v2/https";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import {
+  buildConciergeFallback,
+  buildItineraryFallback,
+} from "./aiFallback";
+import {
   consumeDailyAiQuota,
   extractBearerToken,
   FREE_DAILY_AI_LIMIT,
@@ -371,19 +375,21 @@ export const generateItinerary = onRequest(
     const request = req.body as ItineraryRequest;
     const prompt = buildItineraryPrompt(request);
 
-    const text = await generateWithFallback(prompt);
+    let parsed: Record<string, unknown>;
+    let source: "gemini" | "curated_fallback" = "gemini";
 
-    const parsed = parseJsonOrFallback(text, {
-      title: "Luxury Sri Lanka Itinerary",
-      summary: text,
-      days: [],
-      suggestedPois: [],
-      estimatedStyle: "AI generated",
-      disclaimer: "Booking team must verify final availability."
-    });
+    try {
+      const text = await generateWithFallback(prompt);
+      parsed = parseJsonOrFallback(text, buildItineraryFallback(request));
+    } catch (aiError) {
+      console.warn("generateItinerary falling back to curated engine:", aiError instanceof Error ? aiError.message : aiError);
+      parsed = buildItineraryFallback(request);
+      source = "curated_fallback";
+    }
 
     res.json({
       ok: true,
+      source,
       itinerary: parsed,
       quota: {
         isRoyal: authz.entitlement.isRoyal,
@@ -422,18 +428,32 @@ export const aiConcierge = onRequest(
 
     const request = req.body as ConciergeRequest;
     const prompt = buildConciergePrompt(request);
-    const text = await generateWithFallback(prompt);
 
-    const parsed = parseJsonOrFallback(text, {
-      message: text,
-      suggestions: ["Generate itinerary", "View packages", "Ask booking team"]
-    });
+    let message: string;
+    let suggestions: string[];
+    let source: "gemini" | "curated_fallback" = "gemini";
+
+    try {
+      const text = await generateWithFallback(prompt);
+      const parsed = parseJsonOrFallback(text, {
+        message: text,
+        suggestions: ["Generate itinerary", "View packages", "Ask booking team"],
+      });
+      message = parsed.message || text;
+      suggestions = Array.isArray(parsed.suggestions) ? parsed.suggestions.slice(0, 4) : [];
+    } catch (aiError) {
+      console.warn("aiConcierge falling back to curated engine:", aiError instanceof Error ? aiError.message : aiError);
+      const fb = buildConciergeFallback(request);
+      message = fb.message;
+      suggestions = fb.suggestions;
+      source = "curated_fallback";
+    }
 
     res.json({
       ok: true,
-      message: parsed.message || text,
-      suggestions: Array.isArray(parsed.suggestions) ? parsed.suggestions.slice(0, 4) : [],
-      source: "gemini",
+      message,
+      suggestions,
+      source,
       quota: {
         isRoyal: authz.entitlement.isRoyal,
         remaining: authz.remaining,
