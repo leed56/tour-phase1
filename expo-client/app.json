@@ -21,7 +21,7 @@
       "backgroundColor": "#00120f"
     },
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "com.ceylonroyaltravels.mobile",
       "buildNumber": "1",
       "infoPlist": {
