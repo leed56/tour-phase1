@@ -21,6 +21,7 @@ import { RoyalIconButton } from './components/RoyalIconButton';
 import { RoyalScreenHeader } from './components/RoyalScreenHeader';
 import { RoyalSearchBar } from './components/RoyalSearchBar';
 import { canUsePremiumHotelAi, findCheapestHotelsNearPoi, hotels, pois, vehicles, type VehicleRecord } from './PoiHotelVehicleData';
+import { bookingAffiliateDisclosure, bookingCtaLabel, openBookingAffiliateUrl } from './ProductionConfig';
 import {
   REGIONAL_FILTER_OPTIONS,
   REGIONAL_TOURS,
@@ -84,6 +85,7 @@ type Item = {
   vehicleModels?: string[];
   vehicleCount?: number;
   priceUsd?: number;
+  bookingUrl?: string;
   cat: Cat;
   title: string;
   sub: string;
@@ -150,12 +152,13 @@ const hotelItems: Item[] = hotels.map((hotel, index) => ({
   title: hotel.name,
   sub: hotel.area,
   priceUsd: hotel.nightlyPriceUsd,
+  bookingUrl: hotel.bookingUrl,
   price: `From USD ${hotel.nightlyPriceUsd}/night guide`,
   rating: hotel.rating.toFixed(1),
   image: img.hero,
   imageVerified: true,
-  desc: `${hotel.name} is a curated luxury stay in ${hotel.area}, selected for premium Sri Lanka travel planning, chauffeur routing, and concierge quote guidance.`,
-  tags: ['Luxury stay', hotel.area, 'Concierge quote', ...(index % 3 === 0 ? ['Near landmarks'] : [])],
+  desc: `${hotel.name} is a curated luxury stay in ${hotel.area}, selected for premium Sri Lanka travel planning, chauffeur routing, and live Booking.com availability.`,
+  tags: ['Luxury stay', hotel.area, 'Booking.com partner', ...(index % 3 === 0 ? ['Near landmarks'] : [])],
 }));
 
 const regionalPackageItems: Item[] = REGIONAL_TOURS.map((tour, index) => ({
@@ -426,9 +429,9 @@ function Catalogue({ cat, items, setScreen, onBack, onOpen, initialSearchQuery =
     return (
       <SubscriptionPaywallScreen
         language={language}
-        onSubscribe={async () => { if (await purchaseRoyalSubscription()) { setSubStatus('royal'); setShowPaywall(false); } }}
+        onSubscribe={() => { setSubStatus('royal'); setShowPaywall(false); }}
         onSkip={() => setShowPaywall(false)}
-        onRestore={async () => { if (await restoreRoyalSubscription()) { setSubStatus('royal'); setShowPaywall(false); } }}
+        onRestore={() => { setSubStatus('royal'); setShowPaywall(false); }}
       />
     );
   }
@@ -510,7 +513,7 @@ function Catalogue({ cat, items, setScreen, onBack, onOpen, initialSearchQuery =
         {cat === 'hotels' ? (
           <View style={s.catalogueNote}>
             <Ionicons name="bed-outline" size={18} color={royalTheme.colors.gold} />
-            <Text style={s.aiText}>{tCat('catalogue.hotelNote', { count: filteredItems.length })}</Text>
+            <Text style={s.aiText}>{tCat('catalogue.hotelNote', { count: filteredItems.length })} {bookingAffiliateDisclosure(language)}</Text>
           </View>
         ) : null}
 
@@ -737,16 +740,24 @@ function Detail({ item, onBack, onAskConcierge, onViewOnMap, onOpenPoi }: { item
             </View>
             {nearbyHotels.map((hotel) => (
               <View key={hotel.id} style={s.hotelCard}>
-                <View style={s.hotelIcon}><Ionicons name="bed-outline" size={22} color={royalTheme.colors.gold} /></View>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.rowTitle}>{hotel.name}</Text>
-                  <Text style={s.rowSub}>{hotel.area} · ★ {hotel.rating}</Text>
-                  <Text style={s.price}>{tMain('detail.priceFrom').replace('{price}', String(hotel.nightlyPriceUsd))}</Text>
+                <View style={s.hotelRowTop}>
+                  <View style={s.hotelIcon}><Ionicons name="bed-outline" size={22} color={royalTheme.colors.gold} /></View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.rowTitle}>{hotel.name}</Text>
+                    <Text style={s.rowSub}>{hotel.area} · ★ {hotel.rating}</Text>
+                    <Text style={s.price}>{tMain('detail.priceFrom').replace('{price}', String(hotel.nightlyPriceUsd))}</Text>
+                  </View>
                 </View>
-                <RoyalButton label={tMain('detail.open')} icon="open-outline" variant="outline" onPress={() => Linking.openURL(hotel.bookingUrl)} style={s.hotelButton} />
+                <RoyalButton
+                  label={bookingCtaLabel(language)}
+                  icon="open-outline"
+                  variant="outline"
+                  onPress={() => void openBookingAffiliateUrl(hotel.bookingUrl)}
+                  style={s.hotelButton}
+                />
               </View>
             ))}
-            <Text style={[s.disclaimer, { textAlign }]}>{tMain('detail.ratesDisclaimer')}</Text>
+            <Text style={[s.disclaimer, { textAlign }]}>{tMain('detail.ratesDisclaimer')} {bookingAffiliateDisclosure(language)}</Text>
           </View>
         ) : null}
 
@@ -796,15 +807,24 @@ function Detail({ item, onBack, onAskConcierge, onViewOnMap, onOpenPoi }: { item
                 <Text style={[s.h2, { textAlign }]}>{isFr ? 'Séjours sélectionnés sur ce parcours' : 'Curated Stays Along This Route'}</Text>
                 {regionalHotels.map((hotel) => (
                   <View key={hotel.id} style={s.hotelCard}>
-                    <View style={s.hotelIcon}><Ionicons name="bed-outline" size={22} color={royalTheme.colors.gold} /></View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={s.rowTitle}>{hotel.name}</Text>
-                      <Text style={s.rowSub}>{hotel.area} · ★ {hotel.rating}</Text>
-                      <Text style={s.price}>{tMain('detail.priceFrom').replace('{price}', String(hotel.nightlyPriceUsd))}</Text>
+                    <View style={s.hotelRowTop}>
+                      <View style={s.hotelIcon}><Ionicons name="bed-outline" size={22} color={royalTheme.colors.gold} /></View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={s.rowTitle}>{hotel.name}</Text>
+                        <Text style={s.rowSub}>{hotel.area} · ★ {hotel.rating}</Text>
+                        <Text style={s.price}>{tMain('detail.priceFrom').replace('{price}', String(hotel.nightlyPriceUsd))}</Text>
+                      </View>
                     </View>
-                    <RoyalButton label={tMain('detail.open')} icon="open-outline" variant="outline" onPress={() => Linking.openURL(hotel.bookingUrl)} style={s.hotelButton} />
+                    <RoyalButton
+                      label={bookingCtaLabel(language)}
+                      icon="open-outline"
+                      variant="outline"
+                      onPress={() => void openBookingAffiliateUrl(hotel.bookingUrl)}
+                      style={s.hotelButton}
+                    />
                   </View>
                 ))}
+                <Text style={[s.disclaimer, { textAlign }]}>{bookingAffiliateDisclosure(language)}</Text>
               </View>
             ) : null}
 
@@ -831,10 +851,24 @@ function Detail({ item, onBack, onAskConcierge, onViewOnMap, onOpenPoi }: { item
         </View>
 
         <View style={s.detailActionDock}>
-          <Text style={s.detailActionHint}>
-            {item.cat === 'vehicles' ? tMain('detail.sticky.vehicleHint') : tMain('detail.sticky.defaultHint')}
-          </Text>
-          <RoyalButton label="Request Royal Quote" icon="paper-plane-outline" onPress={() => setInquiryOpen(true)} />
+          {item.cat === 'hotels' && item.bookingUrl ? (
+            <>
+              <RoyalButton
+                label={bookingCtaLabel(language)}
+                icon="open-outline"
+                onPress={() => void openBookingAffiliateUrl(item.bookingUrl!)}
+              />
+              <Text style={[s.disclaimer, { textAlign }]}>{bookingAffiliateDisclosure(language)}</Text>
+              <RoyalButton label="Request Royal Quote" icon="paper-plane-outline" variant="outline" onPress={() => setInquiryOpen(true)} />
+            </>
+          ) : (
+            <>
+              <Text style={s.detailActionHint}>
+                {item.cat === 'vehicles' ? tMain('detail.sticky.vehicleHint') : tMain('detail.sticky.defaultHint')}
+              </Text>
+              <RoyalButton label="Request Royal Quote" icon="paper-plane-outline" onPress={() => setInquiryOpen(true)} />
+            </>
+          )}
           <RoyalButton label={conciergeCta} icon="sparkles" variant="outline" onPress={onAskConcierge} />
         </View>
 
@@ -1086,9 +1120,10 @@ const s = StyleSheet.create({
   aiLocked: { borderRadius: 15, borderWidth: 1, borderColor: royalTheme.colors.border, backgroundColor: royalTheme.colors.goldSurface, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, marginTop: 10 },
   aiUnlocked: { borderRadius: 15, borderWidth: 1, borderColor: royalTheme.colors.borderStrong, backgroundColor: royalTheme.colors.goldSurfaceStrong, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, marginTop: 10 },
   aiText: { color: 'rgba(255,255,255,0.76)', flex: 1, fontSize: 12, lineHeight: 17, fontFamily: royalFonts.uiBold },
-  hotelCard: { minHeight: 86, borderRadius: 16, borderWidth: 1, borderColor: royalTheme.colors.border, backgroundColor: royalTheme.colors.surface, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, marginTop: 10 },
+  hotelCard: { borderRadius: 16, borderWidth: 1, borderColor: royalTheme.colors.border, backgroundColor: royalTheme.colors.surface, gap: 10, padding: 12, marginTop: 10 },
+  hotelRowTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   hotelIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: royalTheme.colors.goldSurface, alignItems: 'center', justifyContent: 'center' },
-  hotelButton: { minWidth: 88, minHeight: 40 },
+  hotelButton: { width: '100%', minHeight: 42 },
   disclaimer: { color: royalTheme.colors.textFaint, fontSize: 10, lineHeight: 15, marginTop: 10, fontFamily: royalFonts.ui },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   tag: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: royalTheme.radius.pill, borderWidth: 1, borderColor: royalTheme.colors.border, backgroundColor: royalTheme.colors.goldSurface, paddingHorizontal: 10, paddingVertical: 7 },

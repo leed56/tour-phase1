@@ -297,70 +297,70 @@ export const affiliateLinks: AffiliateLink[] = [
     id: 'booking-sigiriya-hotels',
     partner: 'Booking.com',
     label: 'Check Sigiriya hotels on Booking.com',
-    url: 'https://www.booking.com/searchresults.html?ss=Sigiriya%20Sri%20Lanka&aid=YOUR_AFFILIATE_ID',
+    url: 'https://www.booking.com/searchresults.html?ss=Sigiriya%20Sri%20Lanka&aid=962717',
     type: 'hotel'
   },
   {
     id: 'booking-kandy-hotels',
     partner: 'Booking.com',
     label: 'Check Kandy hotels on Booking.com',
-    url: 'https://www.booking.com/searchresults.html?ss=Kandy%20Sri%20Lanka&aid=YOUR_AFFILIATE_ID',
+    url: 'https://www.booking.com/searchresults.html?ss=Kandy%20Sri%20Lanka&aid=962717',
     type: 'hotel'
   },
   {
     id: 'booking-galle-hotels',
     partner: 'Booking.com',
     label: 'Check Galle hotels on Booking.com',
-    url: 'https://www.booking.com/searchresults.html?ss=Galle%20Sri%20Lanka&aid=YOUR_AFFILIATE_ID',
+    url: 'https://www.booking.com/searchresults.html?ss=Galle%20Sri%20Lanka&aid=962717',
     type: 'hotel'
   },
   {
     id: 'booking-mirissa-hotels',
     partner: 'Booking.com',
     label: 'Check Mirissa hotels on Booking.com',
-    url: 'https://www.booking.com/searchresults.html?ss=Mirissa%20Sri%20Lanka&aid=YOUR_AFFILIATE_ID',
+    url: 'https://www.booking.com/searchresults.html?ss=Mirissa%20Sri%20Lanka&aid=962717',
     type: 'hotel'
   },
   {
     id: 'booking-ella-hotels',
     partner: 'Booking.com',
     label: 'Check Ella hotels on Booking.com',
-    url: 'https://www.booking.com/searchresults.html?ss=Ella%20Sri%20Lanka&aid=YOUR_AFFILIATE_ID',
+    url: 'https://www.booking.com/searchresults.html?ss=Ella%20Sri%20Lanka&aid=962717',
     type: 'hotel'
   },
   {
     id: 'booking-colombo-hotels',
     partner: 'Booking.com',
     label: 'Check Colombo hotels on Booking.com',
-    url: 'https://www.booking.com/searchresults.html?ss=Colombo%20Sri%20Lanka&aid=YOUR_AFFILIATE_ID',
+    url: 'https://www.booking.com/searchresults.html?ss=Colombo%20Sri%20Lanka&aid=962717',
     type: 'hotel'
   },
   {
     id: 'booking-nuwara-eliya-hotels',
     partner: 'Booking.com',
     label: 'Check Nuwara Eliya hotels on Booking.com',
-    url: 'https://www.booking.com/searchresults.html?ss=Nuwara%20Eliya%20Sri%20Lanka&aid=YOUR_AFFILIATE_ID',
+    url: 'https://www.booking.com/searchresults.html?ss=Nuwara%20Eliya%20Sri%20Lanka&aid=962717',
     type: 'hotel'
   },
   {
     id: 'booking-yala-hotels',
     partner: 'Booking.com',
     label: 'Check Yala hotels on Booking.com',
-    url: 'https://www.booking.com/searchresults.html?ss=Yala%20Sri%20Lanka&aid=YOUR_AFFILIATE_ID',
+    url: 'https://www.booking.com/searchresults.html?ss=Yala%20Sri%20Lanka&aid=962717',
     type: 'hotel'
   },
   {
     id: 'booking-trincomalee-hotels',
     partner: 'Booking.com',
     label: 'Check Trincomalee hotels on Booking.com',
-    url: 'https://www.booking.com/searchresults.html?ss=Trincomalee%20Sri%20Lanka&aid=YOUR_AFFILIATE_ID',
+    url: 'https://www.booking.com/searchresults.html?ss=Trincomalee%20Sri%20Lanka&aid=962717',
     type: 'hotel'
   },
   {
     id: 'booking-jaffna-hotels',
     partner: 'Booking.com',
     label: 'Check Jaffna hotels on Booking.com',
-    url: 'https://www.booking.com/searchresults.html?ss=Jaffna%20Sri%20Lanka&aid=YOUR_AFFILIATE_ID',
+    url: 'https://www.booking.com/searchresults.html?ss=Jaffna%20Sri%20Lanka&aid=962717',
     type: 'hotel'
   }
 ];

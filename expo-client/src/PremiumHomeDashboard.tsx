@@ -1,5 +1,8 @@
+import { Ionicons } from '@expo/vector-icons';
 import { DashboardIcon } from './components/DashboardIcon';
 import type { DashboardIconName } from './components/dashboardIconTypes';
+import { featuredAffiliateHotels } from './BookingAffiliateHotels';
+import { bookingAffiliateDisclosure, bookingCtaLabel, openBookingAffiliateUrl } from './ProductionConfig';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useMemo, useRef, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type ImageSourcePropType } from 'react-native';
@@ -239,6 +242,33 @@ export function PremiumHomeDashboard({ setScreen, onSearch, onOpenPoi }: Props) 
             </Pressable>
           ))}
         </View>
+        <View style={styles.sectionHead}>
+          <Text style={styles.heading}>{language === 'fr' ? 'Hôtels de luxe recommandés' : 'Luxury stays'}</Text>
+          <Pressable onPress={() => setScreen('hotels')}><Text style={styles.link}>{tMain('home.viewAll')} ›</Text></Pressable>
+        </View>
+        <View style={styles.hotelList}>
+          {featuredAffiliateHotels().map((hotel) => (
+            <View key={hotel.id} style={styles.hotelCard}>
+              <View style={styles.hotelCardTop}>
+                <View style={styles.hotelCardIcon}><DashboardIcon name="bed-outline" color={homePalette.brass} size={19} /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.hotelName} numberOfLines={1}>{hotel.name}</Text>
+                  <Text style={styles.hotelMeta}>{hotel.city} · ★ {hotel.rating.toFixed(1)}</Text>
+                </View>
+              </View>
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel={`${bookingCtaLabel(language)} - ${hotel.name}`}
+                onPress={() => void openBookingAffiliateUrl(hotel.affiliateUrl)}
+                style={({ pressed }) => [styles.hotelCtaBtn, pressed && styles.pressed]}
+              >
+                <Text style={styles.hotelCtaText}>{bookingCtaLabel(language)}</Text>
+                <Ionicons name="open-outline" size={14} color={homePalette.brass} />
+              </Pressable>
+            </View>
+          ))}
+          <Text style={styles.affiliateNote}>{bookingAffiliateDisclosure(language)}</Text>
+        </View>
         <View style={styles.sectionHead}><Text style={styles.heading}>{words.tools}</Text></View>
         <View style={styles.tools}>
           {tools.map(tool => (
@@ -453,4 +483,13 @@ const styles = StyleSheet.create({
   carouselDotActive: { width: 20, backgroundColor: homePalette.brass },
   pickCard: { width: 220, height: 160 },
   placeCard: { width: 176, height: 156 },
+  hotelList: { gap: 10 },
+  hotelCard: { borderRadius: 17, borderWidth: 1, borderColor: homePalette.line, backgroundColor: homePalette.surface, padding: 13, gap: 10 },
+  hotelCardTop: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  hotelCardIcon: { width: 38, height: 38, borderRadius: 13, backgroundColor: '#233B2D', alignItems: 'center', justifyContent: 'center' },
+  hotelName: { ...mediumText, color: homePalette.ink, fontSize: 15 },
+  hotelMeta: { fontFamily: royalFonts.ui, color: homePalette.muted, fontSize: 12, marginTop: 2 },
+  hotelCtaBtn: { minHeight: 40, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(248, 213, 138, 0.36)', backgroundColor: 'rgba(244, 183, 68, 0.10)', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 12 },
+  hotelCtaText: { color: homePalette.brass, fontFamily: royalFonts.uiSemiBold, fontSize: 12.5 },
+  affiliateNote: { color: homePalette.muted, fontFamily: royalFonts.ui, fontSize: 11, lineHeight: 16, marginTop: 2 },
 });

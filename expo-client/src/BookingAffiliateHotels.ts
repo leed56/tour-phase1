@@ -16,7 +16,7 @@ export const affiliateHotels: AffiliateHotel[] = [
     city: 'Colombo',
     rating: 4.9,
     image: 'booking-hotel-colombo',
-    affiliateUrl: bookingAffiliateUrl('Colombo Sri Lanka'),
+    affiliateUrl: bookingAffiliateUrl('Shangri-La Colombo Sri Lanka'),
   },
   {
     id: 'heritance-kandalama',
@@ -24,7 +24,7 @@ export const affiliateHotels: AffiliateHotel[] = [
     city: 'Dambulla',
     rating: 4.8,
     image: 'booking-hotel-kandalama',
-    affiliateUrl: bookingAffiliateUrl('Dambulla Sri Lanka'),
+    affiliateUrl: bookingAffiliateUrl('Heritance Kandalama Dambulla Sri Lanka'),
   },
   {
     id: 'cape-weligama',
@@ -32,7 +32,7 @@ export const affiliateHotels: AffiliateHotel[] = [
     city: 'Weligama',
     rating: 4.8,
     image: 'booking-hotel-weligama',
-    affiliateUrl: bookingAffiliateUrl('Weligama Sri Lanka'),
+    affiliateUrl: bookingAffiliateUrl('Cape Weligama Sri Lanka'),
   },
 ];
 

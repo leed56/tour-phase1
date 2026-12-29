@@ -4,12 +4,13 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Image, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { LanguageSelectScreen, LoginPreviewScreen, OnboardingScreen, SafetyAwarenessScreen, SplashScreen } from './src/IntroScreens';
-import { resolveMobileGoogleRedirect } from './src/mobileFirebaseAuth';
+import { ensureFirebaseUid, resolveMobileGoogleRedirect } from './src/mobileFirebaseAuth';
+import { refreshServerEntitlement } from './src/tourismApi';
 import { createMobileTranslator, loadMobileLanguage, MobileLanguage, saveMobileLanguage } from './src/mobileI18n';
 import { getMobileOnboardingSlides } from './src/mobileOnboardingContent';
 import { type ConciergeContext } from './src/PremiumFlow';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getSubscriptionStatus, initPurchases, purchaseRoyalSubscription, restoreRoyalSubscription, setSubscriptionStatus, type SubStatus } from './src/SubscriptionState';
+import { getSubscriptionStatus, initPurchases, registerBillingIdentityHooks, setSubscriptionStatus, type SubStatus } from './src/SubscriptionState';
 import { SubscriptionPaywallScreen } from './src/SubscriptionPaywallScreen';
 import { RoyalRootNavigator } from './src/navigation/RoyalRootNavigator';
 import type { AppScreen } from './src/navigation/AppSessionContext';
@@ -54,7 +55,12 @@ export default function App() {
   }, [stage, showInterceptPaywall]);
 
   useEffect(() => {
+    registerBillingIdentityHooks({
+      ensureUid: ensureFirebaseUid,
+      refreshServerEntitlement,
+    });
     initPurchases(setSubStatus);
+    void ensureFirebaseUid();
     resolveMobileGoogleRedirect().then(async (redirectUser) => {
       if (!redirectUser) return;
       const saved = await AsyncStorage.getItem('ceylon_royal_subscription_v1');
@@ -179,15 +185,17 @@ export default function App() {
     return introShell(
       <SubscriptionPaywallScreen
         language={language}
-        onSubscribe={async () => {
-          if (await purchaseRoyalSubscription()) setStage('app');
+        onSubscribe={() => {
+          setSubStatus('royal');
+          setStage('app');
         }}
         onSkip={async () => {
           await setSubscriptionStatus('free');
           setStage('app');
         }}
-        onRestore={async () => {
-          if (await restoreRoyalSubscription()) setStage('app');
+        onRestore={() => {
+          setSubStatus('royal');
+          setStage('app');
         }}
       />
     );
@@ -197,8 +205,7 @@ export default function App() {
     return introShell(
       <SubscriptionPaywallScreen
         language={language}
-        onSubscribe={async () => {
-          if (!(await purchaseRoyalSubscription())) return;
+        onSubscribe={() => {
           setSubStatus('royal');
           setShowInterceptPaywall(false);
           if (pendingScreen) setScreenState(pendingScreen);
@@ -211,8 +218,7 @@ export default function App() {
             setScreenState(target);
           }
         }}
-        onRestore={async () => {
-          if (!(await restoreRoyalSubscription())) return;
+        onRestore={() => {
           setSubStatus('royal');
           setShowInterceptPaywall(false);
           if (pendingScreen) setScreenState(pendingScreen);

@@ -91,9 +91,9 @@ export function RoyalMapScreen({ onOpenPoi, highlightPoiId }: RoyalMapScreenProp
     return (
       <SubscriptionPaywallScreen
         language={language}
-        onSubscribe={async () => { if (await purchaseRoyalSubscription()) { setSubStatus('royal'); setShowPaywall(false); } }}
+        onSubscribe={() => { setSubStatus('royal'); setShowPaywall(false); }}
         onSkip={() => setShowPaywall(false)}
-        onRestore={async () => { if (await restoreRoyalSubscription()) { setSubStatus('royal'); setShowPaywall(false); } }}
+        onRestore={() => { setSubStatus('royal'); setShowPaywall(false); }}
       />
     );
   }

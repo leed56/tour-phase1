@@ -334,7 +334,7 @@ export function ItineraryGeneratorPreview({
     Linking.openURL(`mailto:${email}?subject=${subject}&body=${body}`).catch(() => setQuoteSent(true));
   };
 
-  if (showPaywall) return <SubscriptionPaywallScreen language={language} onSubscribe={async () => { if (await purchaseRoyalSubscription()) { setSubStatus('royal'); setShowPaywall(false); } }} onSkip={() => setShowPaywall(false)} onRestore={async () => { if (await restoreRoyalSubscription()) { setSubStatus('royal'); setShowPaywall(false); } }} />;
+  if (showPaywall) return <SubscriptionPaywallScreen language={language} onSubscribe={() => { setSubStatus('royal'); setShowPaywall(false); }} onSkip={() => setShowPaywall(false)} onRestore={() => { setSubStatus('royal'); setShowPaywall(false); }} />;
 
   return (
     <View style={screenStyles.panel}>

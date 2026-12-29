@@ -31,18 +31,46 @@ export function RoyalInquirySheet({
   const isFr = language === 'fr';
   const [settings, setSettings] = useState<MobileBookingSettings | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [serverConfirmed, setServerConfirmed] = useState(false);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (!visible) return;
     setSavedMessage(null);
+    setErrorMessage(null);
+    setServerConfirmed(false);
+    setSubmitting(false);
     loadMobileBookingSettings().then(setSettings).catch(() => undefined);
   }, [visible]);
 
-  const persistInquiry = async (source: string) => {
+  const persistInquiry = async (source: string): Promise<boolean> => {
+    if (submitting || serverConfirmed) return serverConfirmed;
     setSubmitting(true);
+    setErrorMessage(null);
     try {
       const user = await loadMobileUser().catch(() => null);
+      const serverResult = await createTourismBookingInquiry({
+        customerName: user?.name || 'Guest Traveler',
+        phone: user?.phone || '',
+        message: summary,
+        source,
+        itemId,
+        itemTitle: title,
+        userId: user?.id || '',
+        userEmail: user?.contact || '',
+        authMode: user?.memberTier === 'Premium' ? 'firebase' : 'guest',
+      });
+
+      if (!serverResult) {
+        setErrorMessage(
+          isFr
+            ? 'Impossible de confirmer la réception côté serveur. Réessayez ou contactez-nous directement par WhatsApp ou e-mail.'
+            : 'Could not confirm receipt with our server. Please retry or contact us directly via WhatsApp or email.',
+        );
+        return false;
+      }
+
       await saveBookingRequest({
         itemId,
         itemTitle: title,
@@ -55,29 +83,22 @@ export function RoyalInquirySheet({
         note: summary,
       }).catch(() => undefined);
 
-      await createTourismBookingInquiry({
-        customerName: user?.name || 'Guest Traveler',
-        phone: '',
-        message: summary,
-        source,
-        itemId,
-        itemTitle: title,
-        userId: user?.id || '',
-        userEmail: user?.contact || '',
-        authMode: user?.memberTier === 'Premium' ? 'firebase' : 'guest',
-      }).catch(() => undefined);
+      setServerConfirmed(true);
       setSavedMessage(
         isFr
-          ? 'Demande enregistrée dans vos réservations et transmise à notre équipe Concierge Royal.'
-          : 'Inquiry saved to your Bookings & sent to our Royal Concierge team.',
+          ? 'Demande confirmée par notre serveur et enregistrée dans vos réservations.'
+          : 'Quote request confirmed by our Royal Concierge server and saved to your Bookings.',
       );
+      return true;
     } finally {
       setSubmitting(false);
     }
   };
 
   const openWhatsApp = async () => {
-    await persistInquiry('inquiry-sheet-whatsapp');
+    if (!serverConfirmed && !submitting) {
+      await persistInquiry('inquiry-sheet-whatsapp');
+    }
     const message = `Ceylon Royal Travels quote request\n${title}\n${summary}`;
     const url = buildMobileWhatsAppUrl(settings?.whatsappNumber || '94714938118', message);
     Linking.openURL(url).catch(() => undefined);
@@ -85,7 +106,9 @@ export function RoyalInquirySheet({
   };
 
   const openEmail = async () => {
-    await persistInquiry('inquiry-sheet-email');
+    if (!serverConfirmed && !submitting) {
+      await persistInquiry('inquiry-sheet-email');
+    }
     const recipient = settings?.contactEmail || 'inquiry@disruptive.lk';
     const subject = encodeURIComponent(`Quote request: ${title}`);
     const body = encodeURIComponent(`${summary}\n\nPlease share a quote-ready Sri Lanka plan.`);
@@ -94,6 +117,7 @@ export function RoyalInquirySheet({
   };
 
   const submitDirectQuote = async () => {
+    if (submitting || serverConfirmed) return;
     await persistInquiry('inquiry-sheet-direct');
   };
 
@@ -114,13 +138,17 @@ export function RoyalInquirySheet({
             <Text style={styles.summaryText}>{summary}</Text>
           </View>
           {savedMessage ? <Text style={styles.savedNote}>{savedMessage}</Text> : null}
+          {errorMessage ? <Text style={styles.errorNote}>{errorMessage}</Text> : null}
           <RoyalButton
             label={
               submitting
                 ? (isFr ? 'Envoi de la demande...' : 'Sending inquiry...')
-                : (isFr ? 'Envoyer la demande de devis' : 'Send Quote Request')
+                : serverConfirmed
+                  ? (isFr ? 'Demande confirmée' : 'Quote Request Confirmed')
+                  : (isFr ? 'Envoyer la demande de devis' : 'Send Quote Request')
             }
-            icon="paper-plane-outline"
+            icon={serverConfirmed ? 'checkmark-circle-outline' : 'paper-plane-outline'}
+            disabled={submitting || serverConfirmed}
             onPress={submitDirectQuote}
           />
           <Pressable onPress={openWhatsApp} style={styles.emailBtn}>
@@ -178,6 +206,13 @@ const styles = StyleSheet.create({
   summaryText: { color: royalTheme.colors.textMuted, fontFamily: royalFonts.ui, fontSize: 12, lineHeight: 17 },
   savedNote: {
     color: '#20efe3',
+    fontFamily: royalFonts.uiBold,
+    fontSize: 12,
+    textAlign: 'center',
+    paddingVertical: 4,
+  },
+  errorNote: {
+    color: '#ffb4a2',
     fontFamily: royalFonts.uiBold,
     fontSize: 12,
     textAlign: 'center',

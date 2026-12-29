@@ -22,27 +22,19 @@ export function AntiScamScreen({ onBack }: { onBack: () => void }) {
   const [currency, setCurrency] = useState<Currency>('USD');
   
   useEffect(() => {
-    getSubscriptionStatus().then(status => {
-      setSubStatus(status);
-      if (status === 'free') {
-        setShowPaywall(true);
-      }
-    });
+    getSubscriptionStatus().then(setSubStatus);
   }, []);
 
   if (showPaywall) {
     return (
       <SubscriptionPaywallScreen
         language={language}
-        onSubscribe={async () => { if (await purchaseRoyalSubscription()) { setSubStatus('royal'); setShowPaywall(false); } }}
-        onSkip={() => onBack()}
-        onRestore={async () => { if (await restoreRoyalSubscription()) { setSubStatus('royal'); setShowPaywall(false); } }}
+        onSubscribe={() => { setSubStatus('royal'); setShowPaywall(false); }}
+        onSkip={() => setShowPaywall(false)}
+        onRestore={() => { setSubStatus('royal'); setShowPaywall(false); }}
       />
     );
   }
-
-  // Only render content if they are royal
-  if (subStatus === 'free') return null;
 
   const km = parseFloat(kmStr) || 0;
   const fareLkr = km > 0 ? (120 + Math.max(0, km - 1) * 100) : 0;

@@ -13,7 +13,15 @@ import { MobileFavorite } from './favorites';
 import { getAppSupportedLanguages, type MobileLanguage } from './mobileI18n';
 import type { MainAppTranslationKey } from './mainAppI18n';
 import { deleteSavedItinerary, loadSavedItineraries, type SavedItinerary } from './savedItineraries';
-import { getSubscriptionStatus, purchaseRoyalSubscription, restoreRoyalSubscription, type SubStatus } from './SubscriptionState';
+import { FREE_TIER_DAILY_LIMIT, getConciergeUsageCount, getItineraryUsageCount } from './freeTierLimits';
+import {
+  getManageSubscriptionUrl,
+  getSubscriptionDetails,
+  restoreRoyalSubscriptionDetailed,
+  subscribeEntitlementStatus,
+  type SubStatus,
+  type SubscriptionDetails,
+} from './SubscriptionState';
 import { SubscriptionPaywallScreen } from './SubscriptionPaywallScreen';
 import { useAppSession } from './navigation/AppSessionContext';
 import type { ProfileView } from './navigation/types';
@@ -30,6 +38,11 @@ export function ProfileBookingsScreen() {
   const [savedTrips, setSavedTrips] = useState<SavedItinerary[]>([]);
   const [selectedTrip, setSelectedTrip] = useState<SavedItinerary | null>(null);
   const [subStatus, setSubStatus] = useState<SubStatus>('free');
+  const [subDetails, setSubDetails] = useState<SubscriptionDetails | null>(null);
+  const [conciergeUsed, setConciergeUsed] = useState(0);
+  const [itineraryUsed, setItineraryUsed] = useState(0);
+  const [restoreNotice, setRestoreNotice] = useState<string | null>(null);
+  const [restoreBusy, setRestoreBusy] = useState(false);
   const [showPaywall, setShowPaywall] = useState(false);
   const [tripInquiryOpen, setTripInquiryOpen] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
@@ -51,11 +64,25 @@ export function ProfileBookingsScreen() {
     }
     setBookings(await loadBookingRequests());
     setSavedTrips(await loadSavedItineraries());
-    setSubStatus(await getSubscriptionStatus());
+    const [details, cUsed, iUsed] = await Promise.all([
+      getSubscriptionDetails(),
+      getConciergeUsageCount(),
+      getItineraryUsageCount(),
+    ]);
+    setSubDetails(details);
+    setSubStatus(details.status);
+    setConciergeUsed(cUsed);
+    setItineraryUsed(iUsed);
     setLoading(false);
   };
 
-  useEffect(() => { void loadData(); }, []);
+  useEffect(() => {
+    void loadData();
+    return subscribeEntitlementStatus((nextStatus) => {
+      setSubStatus(nextStatus);
+      void getSubscriptionDetails().then(setSubDetails);
+    });
+  }, []);
 
   const handleSaveSettings = async () => {
     const nextUser: MobileUser = user
@@ -134,19 +161,44 @@ export function ProfileBookingsScreen() {
     ]);
   };
 
-  const handleUpgradeToRoyal = async () => {
-    if (await purchaseRoyalSubscription()) setSubStatus('royal');
+  const handleManageSubscription = () => {
+    const url = getManageSubscriptionUrl(subDetails);
+    if (url) {
+      void Linking.openURL(url);
+      return;
+    }
+    setRestoreNotice(
+      language === 'fr'
+        ? 'Gérez votre abonnement depuis les réglages de votre boutique (App Store ou Google Play).'
+        : 'Manage your subscription from your Apple App Store or Google Play account settings.',
+    );
   };
 
-  // Real subscriptions can only be cancelled through the platform's own
-  // subscription management (Apple/Google own the billing relationship) —
-  // an in-app "downgrade" button would just be a fake local toggle, so this
-  // deep-links out instead of silently flipping the flag.
-  const handleManageSubscription = () => {
-    const url = Platform.OS === 'ios'
-      ? 'itms-apps://apps.apple.com/account/subscriptions'
-      : 'https://play.google.com/store/account/subscriptions?package=com.ceylonroyaltravels.mobile';
-    void Linking.openURL(url);
+  const handleRestoreMembership = async () => {
+    if (restoreBusy) return;
+    setRestoreBusy(true);
+    setRestoreNotice(null);
+    try {
+      const result = await restoreRoyalSubscriptionDetailed();
+      const details = await getSubscriptionDetails();
+      setSubDetails(details);
+      setSubStatus(details.status);
+      if (result.ok) {
+        setRestoreNotice(language === 'fr' ? 'Abonnement Ceylon Royal restauré.' : 'Ceylon Royal Membership restored.');
+      } else if (result.reason === 'no_active_subscription') {
+        setRestoreNotice(language === 'fr' ? 'Aucun abonnement actif trouvé.' : 'No active subscription found for this account.');
+      } else if (result.reason === 'unconfigured') {
+        setRestoreNotice(
+          language === 'fr'
+            ? 'Facturation boutique non configurée sur cette plateforme.'
+            : 'Store billing is not configured on this platform yet.',
+        );
+      } else {
+        setRestoreNotice(language === 'fr' ? 'Restauration indisponible pour le moment.' : 'Could not restore purchases right now.');
+      }
+    } finally {
+      setRestoreBusy(false);
+    }
   };
 
   const handleRemoveFavorite = async (item: MobileFavorite) => {
@@ -162,7 +214,24 @@ export function ProfileBookingsScreen() {
   };
 
   if (showPaywall) {
-    return <SubscriptionPaywallScreen language={language} onSubscribe={async () => { if (await purchaseRoyalSubscription()) { setSubStatus('royal'); setShowPaywall(false); } }} onSkip={() => setShowPaywall(false)} onRestore={async () => { if (await restoreRoyalSubscription()) { setSubStatus('royal'); setShowPaywall(false); } }} />;
+    return (
+      <SubscriptionPaywallScreen
+        language={language}
+        onSubscribe={async () => {
+          const details = await getSubscriptionDetails();
+          setSubDetails(details);
+          setSubStatus(details.status);
+          if (details.status === 'royal') setShowPaywall(false);
+        }}
+        onSkip={() => setShowPaywall(false)}
+        onRestore={async () => {
+          const details = await getSubscriptionDetails();
+          setSubDetails(details);
+          setSubStatus(details.status);
+          if (details.status === 'royal') setShowPaywall(false);
+        }}
+      />
+    );
   }
 
   if (view === 'trips') {
@@ -235,8 +304,92 @@ export function ProfileBookingsScreen() {
     );
   }
 
+  const isFr = language === 'fr';
+  const conciergeRemaining = Math.max(0, FREE_TIER_DAILY_LIMIT - conciergeUsed);
+  const itineraryRemaining = Math.max(0, FREE_TIER_DAILY_LIMIT - itineraryUsed);
+
+  const renderMembershipCard = () => (
+    <View style={styles.membershipCard}>
+      <View style={[styles.membershipHeader, { flexDirection: rowDirection }]}>
+        <View style={styles.membershipIconWrap}>
+          <Ionicons name="ribbon-outline" size={20} color="#f4b744" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.membershipKicker, { textAlign }]}>
+            {isFr ? 'ABONNEMENT' : 'MEMBERSHIP'}
+          </Text>
+          <Text style={[styles.membershipPlan, { textAlign }]}>
+            {subStatus === 'royal' ? 'Ceylon Royal' : 'Free Explorer'}
+          </Text>
+        </View>
+        <View style={[styles.membershipStatusPill, subStatus === 'royal' && styles.membershipStatusPillRoyal]}>
+          <Text style={[styles.membershipStatusText, subStatus === 'royal' && styles.membershipStatusTextRoyal]}>
+            {subStatus === 'royal' ? (isFr ? 'ACTIF' : 'ACTIVE') : (isFr ? 'GRATUIT' : 'FREE')}
+          </Text>
+        </View>
+      </View>
+
+      {subStatus === 'free' ? (
+        <>
+          <View style={styles.usageGrid}>
+            <View style={styles.usageItem}>
+              <Text style={styles.usageValue}>{conciergeRemaining}/{FREE_TIER_DAILY_LIMIT}</Text>
+              <Text style={styles.usageLabel}>{isFr ? 'Concierge IA / jour' : 'AI Concierge left today'}</Text>
+            </View>
+            <View style={styles.usageItem}>
+              <Text style={styles.usageValue}>{itineraryRemaining}/{FREE_TIER_DAILY_LIMIT}</Text>
+              <Text style={styles.usageLabel}>{isFr ? 'Itinéraires IA / jour' : 'AI Itineraries left today'}</Text>
+            </View>
+          </View>
+          <View style={styles.membershipActions}>
+            <Pressable onPress={() => setShowPaywall(true)} style={styles.membershipPrimaryBtn} accessibilityRole="button">
+              <Ionicons name="sparkles" size={15} color="#00120f" />
+              <Text style={styles.membershipPrimaryText}>
+                {isFr ? 'Passer à Ceylon Royal' : 'Upgrade to Ceylon Royal'}
+              </Text>
+            </Pressable>
+            <Pressable onPress={() => setShowPaywall(true)} style={styles.membershipSecondaryBtn} accessibilityRole="button">
+              <Text style={styles.membershipSecondaryText}>
+                {isFr ? 'Comparer les offres' : 'Compare Plans'}
+              </Text>
+            </Pressable>
+          </View>
+        </>
+      ) : (
+        <>
+          <Text style={[styles.membershipMetaText, { textAlign }]}>
+            {subDetails?.expiresAt
+              ? `${subDetails.willRenew === false ? (isFr ? 'Expire le ' : 'Expires on ') : (isFr ? 'Renouvellement le ' : 'Renews on ')}${new Date(subDetails.expiresAt).toLocaleDateString()}`
+              : (isFr ? 'Accès Royal actif sur votre compte.' : 'Active Ceylon Royal access on your account.')}
+          </Text>
+          <View style={styles.membershipActions}>
+            <Pressable onPress={handleManageSubscription} style={styles.membershipPrimaryBtn} accessibilityRole="button">
+              <Ionicons name="open-outline" size={15} color="#00120f" />
+              <Text style={styles.membershipPrimaryText}>
+                {isFr ? 'Gérer l’abonnement' : 'Manage Subscription'}
+              </Text>
+            </Pressable>
+            <Pressable onPress={() => void handleRestoreMembership()} disabled={restoreBusy} style={styles.membershipSecondaryBtn} accessibilityRole="button">
+              <Text style={styles.membershipSecondaryText}>
+                {restoreBusy ? (isFr ? 'Vérification...' : 'Checking...') : (isFr ? 'Restaurer les achats' : 'Restore Purchases')}
+              </Text>
+            </Pressable>
+          </View>
+        </>
+      )}
+      {restoreNotice ? <Text style={[styles.membershipNotice, { textAlign }]}>{restoreNotice}</Text> : null}
+    </View>
+  );
+
   if (view === 'payments') {
-    return <View style={styles.screen}><TopBar title={tMain('profile.payments.title')} onBack={() => setView('main')} textAlign={textAlign} rowDirection={rowDirection} /><LinearGradient colors={['#ffd275', '#f4b744', '#b58525']} style={styles.royalCard}><Text style={styles.cardBrand}>{tMain('profile.payments.cardBrand')}</Text><Text style={styles.cardTier}>{subStatus === 'royal' ? tMain('profile.payments.cardTierRoyal') : tMain('profile.payments.cardTierGuest')}</Text><Text style={styles.cardNumber}>••••  ••••  ••••  8824</Text><Text style={styles.cardValue}>{tMain('profile.payments.cardValue')}</Text></LinearGradient></View>;
+    return (
+      <View style={styles.screen}>
+        <TopBar title={isFr ? 'Abonnement' : 'Membership'} onBack={() => setView('main')} textAlign={textAlign} rowDirection={rowDirection} />
+        <ScrollView style={styles.subScroll} showsVerticalScrollIndicator={false}>
+          {renderMembershipCard()}
+        </ScrollView>
+      </View>
+    );
   }
 
   if (view === 'notifications') {
@@ -250,7 +403,8 @@ export function ProfileBookingsScreen() {
         <ScrollView showsVerticalScrollIndicator={false} style={styles.subScroll}>
           <Text style={[styles.fieldLabel, { textAlign }]}>{tMain('profile.settings.profileName')}</Text><TextInput value={editName} onChangeText={setEditName} style={[styles.inputField, { textAlign }]} placeholder={tMain('profile.settings.namePlaceholder')} placeholderTextColor="rgba(255,255,255,0.4)" />
           <Text style={[styles.fieldLabel, { textAlign }]}>{tMain('profile.settings.email')}</Text><TextInput value={editContact} onChangeText={setEditContact} style={[styles.inputField, { textAlign }]} placeholder={tMain('profile.settings.emailPlaceholder')} placeholderTextColor="rgba(255,255,255,0.4)" />
-          <Text style={[styles.fieldLabel, { textAlign }]}>{tMain('profile.settings.subscription')}</Text><View style={[styles.tierToggle, { flexDirection: rowDirection }]}><Pressable onPress={() => { if (subStatus === 'royal') handleManageSubscription(); }} style={[styles.tierBtn, subStatus === 'free' && styles.tierBtnActive]}><Text style={[styles.tierBtnText, subStatus === 'free' && styles.tierBtnTextActive]}>{tMain('profile.settings.freeTier')}</Text></Pressable><Pressable onPress={() => { if (subStatus === 'free') void handleUpgradeToRoyal(); }} style={[styles.tierBtn, subStatus === 'royal' && styles.tierBtnActive]}><Text style={[styles.tierBtnText, subStatus === 'royal' && styles.tierBtnTextActive]}>{tMain('profile.settings.royalPlan')}</Text></Pressable></View>
+          <Text style={[styles.fieldLabel, { textAlign }]}>{tMain('profile.settings.subscription')}</Text>
+          {renderMembershipCard()}
           <Text style={[styles.fieldLabel, { textAlign }]}>{tMain('profile.settings.switchLanguage')}</Text>
           <ScrollView nestedScrollEnabled showsVerticalScrollIndicator={false} style={styles.langList} contentContainerStyle={styles.langListContent}>
             {PROFILE_LANGUAGES.map((lang) => {
@@ -340,7 +494,7 @@ export function ProfileBookingsScreen() {
       ) : null}
       <View style={styles.stats}><Stat value={String(savedTrips.length)} label={tMain('profile.stat.trips')} onPress={() => setView('trips')} textAlign={textAlign} /><Stat value={String(favorites.length)} label={tMain('profile.stat.favorites')} onPress={() => setView('favorites')} textAlign={textAlign} /><Stat value={String(bookings.length)} label={tMain('profile.stat.saved')} onPress={() => setView('main')} textAlign={textAlign} /></View>
       <Pressable onPress={() => setView('trips')} style={[styles.myTripsPreview, { flexDirection: rowDirection }]}><View style={{ flex: 1 }}><Text style={[styles.kicker, { textAlign }]}>{tMain('profile.myTrips.kicker')}</Text><Text style={[styles.previewTitle, { textAlign }]}>{tripPreviewTitle}</Text><Text style={[styles.previewText, { textAlign }]}>{tMain('profile.myTrips.previewText')}</Text></View><Ionicons name={rowDirection === 'row-reverse' ? 'chevron-back' : 'chevron-forward'} color="#ffd275" size={22} /></Pressable>
-      {subStatus === 'free' ? <Pressable onPress={() => setShowPaywall(true)} style={styles.upgradeCard}><LinearGradient colors={['#f4b744', '#ffd275']} style={styles.upgradeCardGradient}><View style={[styles.upgradeCardContent, { flexDirection: rowDirection }]}><Ionicons name="ribbon" size={24} color="#00120f" /><View style={{ flex: 1 }}><Text style={[styles.upgradeCardTitle, { textAlign }]}>{tMain('profile.upgrade.title')}</Text><Text style={[styles.upgradeCardText, { textAlign }]}>{tMain('profile.upgrade.text')}</Text></View></View></LinearGradient></Pressable> : null}
+      {renderMembershipCard()}
       <Text style={[styles.sectionTitle, { textAlign }]}>{tMain('profile.conciergeNotes')}</Text>
       <View style={styles.bookingList}>{bookings.length ? bookings.slice(0, 3).map((booking) => <View key={booking.id} style={[styles.bookingRow, { flexDirection: rowDirection }]}><View style={{ flex: 1 }}><Text style={[styles.bookingTitle, { textAlign }]}>{booking.itemTitle}</Text><Text style={[styles.bookingMeta, { textAlign }]}>{booking.date} · {booking.travelers}</Text></View><Text style={styles.pending}>{tMain('profile.notes.saved')}</Text></View>) : <EmptyState icon="sparkles-outline" title={tMain('profile.notes.emptyTitle')} text={tMain('profile.notes.emptyText')} textAlign={textAlign} />}</View>
       <View style={styles.menuBox}>{menuItems.map((item, index) => <Pressable key={item.label} onPress={item.action} style={[styles.menuRow, { flexDirection: rowDirection }, index === menuItems.length - 1 && { borderBottomWidth: 0 }]}><Ionicons name={item.icon as any} size={18} color="#f4b744" style={rowDirection === 'row-reverse' ? { marginLeft: 10 } : { marginRight: 10 }} /><Text style={[styles.menuText, { textAlign }]}>{item.label}</Text><Ionicons name={rowDirection === 'row-reverse' ? 'chevron-back' : 'chevron-forward'} size={18} color="rgba(255,255,255,0.55)" /></Pressable>)}</View>
@@ -362,4 +516,24 @@ const styles = StyleSheet.create({
   googleBtn: { height: 48, borderRadius: 14, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
   googleBtnText: { color: '#071512', fontSize: 14, fontFamily: royalFonts.uiBlack },
   googleErrorText: { color: '#ff8a8a', fontSize: 11, fontFamily: royalFonts.uiBold, textAlign: 'center' },
+  membershipCard: { borderRadius: 20, borderWidth: 1, borderColor: 'rgba(244,183,68,0.28)', backgroundColor: 'rgba(16,40,34,0.86)', padding: 16, gap: 12, marginBottom: 18 },
+  membershipHeader: { alignItems: 'center', gap: 12 },
+  membershipIconWrap: { width: 42, height: 42, borderRadius: 14, backgroundColor: 'rgba(244,183,68,0.14)', borderWidth: 1, borderColor: 'rgba(244,183,68,0.32)', alignItems: 'center', justifyContent: 'center' },
+  membershipKicker: { color: '#CFA958', fontSize: 10, fontFamily: royalFonts.uiBlack, letterSpacing: 1.5 },
+  membershipPlan: { color: '#FFFFFF', fontSize: 18, fontFamily: royalFonts.display, marginTop: 2 },
+  membershipStatusPill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
+  membershipStatusPillRoyal: { backgroundColor: '#f4b744', borderColor: '#f4b744' },
+  membershipStatusText: { color: 'rgba(255,255,255,0.8)', fontSize: 10, fontFamily: royalFonts.uiBlack, letterSpacing: 0.8 },
+  membershipStatusTextRoyal: { color: '#00120f' },
+  usageGrid: { flexDirection: 'row', gap: 10 },
+  usageItem: { flex: 1, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', backgroundColor: 'rgba(0,18,15,0.45)', padding: 11, alignItems: 'center' },
+  usageValue: { color: '#f4b744', fontSize: 17, fontFamily: royalFonts.uiBlack },
+  usageLabel: { color: 'rgba(255,255,255,0.68)', fontSize: 10.5, fontFamily: royalFonts.uiSemiBold, marginTop: 3, textAlign: 'center' },
+  membershipMetaText: { color: 'rgba(255,255,255,0.75)', fontSize: 12.5, lineHeight: 18, fontFamily: royalFonts.ui },
+  membershipActions: { gap: 8 },
+  membershipPrimaryBtn: { minHeight: 46, borderRadius: 14, backgroundColor: '#f4b744', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 14 },
+  membershipPrimaryText: { color: '#00120f', fontSize: 13.5, fontFamily: royalFonts.uiBlack },
+  membershipSecondaryBtn: { minHeight: 42, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(244,183,68,0.34)', backgroundColor: 'rgba(244,183,68,0.08)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
+  membershipSecondaryText: { color: '#f4b744', fontSize: 12.5, fontFamily: royalFonts.uiBold },
+  membershipNotice: { color: '#ffd275', fontSize: 11.5, lineHeight: 16, fontFamily: royalFonts.uiSemiBold },
 });

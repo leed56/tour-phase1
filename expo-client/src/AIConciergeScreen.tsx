@@ -9,6 +9,7 @@ import { FREE_TIER_DAILY_LIMIT, getConciergeUsageCount, incrementConciergeUsageC
 import { ConciergeChatMessage, sendConciergeChatMessage } from './tourismApi';
 import { saveGeneratedItinerary } from './savedItineraries';
 import { buildMobileWhatsAppUrl, loadMobileBookingSettings, type MobileBookingSettings } from './mobileBookingSettings';
+import { bookingAffiliateDisclosure, bookingAffiliateUrl, bookingCtaLabel, openBookingAffiliateUrl } from './ProductionConfig';
 import { royalFonts } from './theme/royalFonts';
 import { getSubscriptionStatus, purchaseRoyalSubscription, restoreRoyalSubscription, type SubStatus } from './SubscriptionState';
 import { SubscriptionPaywallScreen } from './SubscriptionPaywallScreen';
@@ -24,6 +25,33 @@ import {
   createConciergeTranslator,
   welcomeMessage,
 } from './conciergeI18n';
+
+const CONCIERGE_BOOKING_DESTINATIONS = [
+  'Sigiriya',
+  'Kandy',
+  'Galle',
+  'Mirissa',
+  'Ella',
+  'Colombo',
+  'Nuwara Eliya',
+  'Yala',
+  'Trincomalee',
+  'Jaffna',
+  'Bentota',
+  'Dambulla',
+  'Anuradhapura',
+  'Polonnaruwa',
+  'Arugam Bay',
+  'Weligama',
+];
+
+function detectBookingDestination(text: string): string | null {
+  const lower = text.toLowerCase();
+  const mentionsStay = /hotel|hôtel|resort|villa|stay|séjour|hébergement|lodge|bungalow|booking|accommodation/.test(lower);
+  const matched = CONCIERGE_BOOKING_DESTINATIONS.find((place) => lower.includes(place.toLowerCase()));
+  if (matched) return `${matched} Sri Lanka`;
+  return mentionsStay ? 'Sri Lanka' : null;
+}
 
 type ChatMessage = {
   id: string;
@@ -270,14 +298,12 @@ export function AIConciergeScreen({
     return (
       <SubscriptionPaywallScreen
         language={language}
-        onSubscribe={async () => {
-          if (!(await purchaseRoyalSubscription())) return;
+        onSubscribe={() => {
           setSubStatus('royal');
           setShowPaywall(false);
         }}
         onSkip={() => setShowPaywall(false)}
-        onRestore={async () => {
-          if (!(await restoreRoyalSubscription())) return;
+        onRestore={() => {
           setSubStatus('royal');
           setShowPaywall(false);
         }}
@@ -345,16 +371,32 @@ export function AIConciergeScreen({
               {!isUser && <Text style={styles.assistantBadge}>{conciergeBadge(tConcierge, message.source)}</Text>}
               <MessageText text={message.text} isUser={isUser} textAlign={textAlign} tConcierge={tConcierge} />
               {canSave ? (
-                <Pressable onPress={() => saveReply(message)} disabled={savingMessageId === message.id} style={styles.inlineSave}>
-                  {savingMessageId === message.id ? (
-                    <ActivityIndicator size="small" color={royalTheme.colors.gold} />
-                  ) : (
-                    <>
-                      <Ionicons name="bookmark-outline" size={13} color={royalTheme.colors.gold} />
-                      <Text style={styles.inlineSaveText}>{tConcierge('concierge.saveInline')}</Text>
-                    </>
-                  )}
-                </Pressable>
+                <View style={styles.replyFooter}>
+                  <View style={[styles.replyFooterRow, { flexDirection: rowDirection }]}>
+                    <Pressable onPress={() => saveReply(message)} disabled={savingMessageId === message.id} style={styles.inlineSave}>
+                      {savingMessageId === message.id ? (
+                        <ActivityIndicator size="small" color={royalTheme.colors.gold} />
+                      ) : (
+                        <>
+                          <Ionicons name="bookmark-outline" size={13} color={royalTheme.colors.gold} />
+                          <Text style={styles.inlineSaveText}>{tConcierge('concierge.saveInline')}</Text>
+                        </>
+                      )}
+                    </Pressable>
+                    {detectBookingDestination(message.text) ? (
+                      <Pressable
+                        onPress={() => void openBookingAffiliateUrl(bookingAffiliateUrl(detectBookingDestination(message.text) || 'Sri Lanka'))}
+                        style={styles.inlineBookingBtn}
+                      >
+                        <Ionicons name="open-outline" size={13} color={royalTheme.colors.gold} />
+                        <Text style={styles.inlineBookingText}>{bookingCtaLabel(language)}</Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                  {detectBookingDestination(message.text) ? (
+                    <Text style={[styles.inlineDisclosure, { textAlign }]}>{bookingAffiliateDisclosure(language)}</Text>
+                  ) : null}
+                </View>
               ) : null}
             </View>
           );
@@ -493,8 +535,13 @@ const styles = StyleSheet.create({
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: 'rgba(244,183,68,0.12)' },
   sectionBodyWrap: { gap: 6 },
   replyHeading: { color: royalTheme.colors.goldSoft, fontSize: 11, lineHeight: 15, fontFamily: royalFonts.uiBlack, textTransform: 'uppercase', letterSpacing: 0.8 },
-  inlineSave: { marginTop: 10, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(244,183,68,0.28)', paddingHorizontal: 10, paddingVertical: 6 },
+  replyFooter: { marginTop: 10, gap: 6 },
+  replyFooterRow: { flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  inlineSave: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(244,183,68,0.28)', paddingHorizontal: 10, paddingVertical: 6 },
   inlineSaveText: { color: royalTheme.colors.gold, fontSize: 10, fontFamily: royalFonts.uiExtraBold },
+  inlineBookingBtn: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(244,183,68,0.45)', backgroundColor: 'rgba(244,183,68,0.12)', paddingHorizontal: 11, paddingVertical: 6 },
+  inlineBookingText: { color: royalTheme.colors.goldSoft, fontSize: 10, fontFamily: royalFonts.uiExtraBold },
+  inlineDisclosure: { color: 'rgba(255,255,255,0.48)', fontSize: 10, lineHeight: 14, fontFamily: royalFonts.ui },
   typingRow: { alignItems: 'center', gap: 8 },
   inputRow: { gap: 10, alignItems: 'center', marginTop: 2 },
   input: { flex: 1, minHeight: 52, maxHeight: 110, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: 'rgba(0,0,0,0.24)', paddingHorizontal: 15, paddingVertical: 12, color: '#fff' },

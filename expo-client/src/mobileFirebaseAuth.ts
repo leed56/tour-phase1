@@ -3,10 +3,13 @@ import { Platform } from 'react-native';
 import {
   createUserWithEmailAndPassword,
   deleteUser,
+  EmailAuthProvider,
   getAuth,
   getRedirectResult,
   GoogleAuthProvider,
+  linkWithCredential,
   onAuthStateChanged,
+  signInAnonymously,
   signInWithEmailAndPassword,
   signInWithPopup,
   signInWithRedirect,
@@ -123,9 +126,64 @@ export async function mobileSignIn(email: string, password: string) {
 
 export async function mobileSignUp(email: string, password: string) {
   if (!hasMobileFirebaseConfig()) return continueAsPreview(email || 'guest@ceylonroyaltravels.com');
-  const credential = await createUserWithEmailAndPassword(getFirebaseAuth(), email, password);
+  const auth = getFirebaseAuth();
+  if (auth.currentUser?.isAnonymous) {
+    try {
+      const linked = await linkWithCredential(auth.currentUser, EmailAuthProvider.credential(email, password));
+      await persistFirebaseUserProfile(linked.user);
+      return toMobileUser(linked.user);
+    } catch (error: any) {
+      if (error?.code !== 'auth/credential-already-in-use' && error?.code !== 'auth/email-already-in-use') {
+        console.warn('[Auth] Anonymous link fallback to standard sign-up', error);
+      } else {
+        throw error;
+      }
+    }
+  }
+  const credential = await createUserWithEmailAndPassword(auth, email, password);
   await persistFirebaseUserProfile(credential.user);
   return toMobileUser(credential.user);
+}
+
+/**
+ * Ensures the client has an active Firebase Auth UID (signing in anonymously
+ * for guest users when needed) and synchronizes that exact UID to RevenueCat
+ * so anonymous purchases, restores, and AI quota checks all share one identity.
+ */
+export async function ensureFirebaseUid(): Promise<string | null> {
+  if (!hasMobileFirebaseConfig()) return null;
+  try {
+    const auth = getFirebaseAuth();
+    if (!auth.currentUser) {
+      await signInAnonymously(auth);
+    }
+    const uid = auth.currentUser?.uid || null;
+    if (uid) {
+      await syncSubscriptionUser(uid);
+    }
+    return uid;
+  } catch (error) {
+    console.warn('[Auth] Failed to ensure Firebase UID', error);
+    return null;
+  }
+}
+
+/**
+ * Ensures the client holds a valid Firebase ID token (using Firebase Anonymous
+ * Auth for guests when needed) so protected AI endpoints can verify identity
+ * and enforce atomic server-side daily quotas.
+ */
+export async function getFirebaseIdToken(): Promise<string | null> {
+  if (!hasMobileFirebaseConfig()) return null;
+  try {
+    await ensureFirebaseUid();
+    const auth = getFirebaseAuth();
+    if (!auth.currentUser) return null;
+    return await auth.currentUser.getIdToken();
+  } catch (error) {
+    console.warn('[Auth] Failed to acquire Firebase ID token', error);
+    return null;
+  }
 }
 
 export async function mobileSignOut() {
@@ -163,9 +221,15 @@ export function subscribeMobileAuth(callback: (user: MobileAuthUser | null) => v
   }
 
   return onAuthStateChanged(getFirebaseAuth(), (user) => {
-    if (user) {
+    if (user && !user.isAnonymous) {
       void persistFirebaseUserProfile(user);
+      callback(toMobileUser(user));
+    } else if (user && user.isAnonymous) {
+      void syncSubscriptionUser(user.uid);
+      callback(null);
+    } else {
+      void syncSubscriptionUser(null);
+      callback(null);
     }
-    callback(user ? toMobileUser(user) : null);
   });
 }

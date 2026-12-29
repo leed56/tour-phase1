@@ -87,7 +87,7 @@ export const hotels: Hotel[] = [
       'https://images.unsplash.com/photo-1582719508461-905c673771fd?q=80&w=500&auto=format&fit=crop',
     ],
     special: 'A Geoffrey Bawa-inspired sanctuary wrapped into the rock, forest, and lake landscape near Sigiriya.',
-    bookingUrl: 'https://www.booking.com/searchresults.html?ss=Heritance%20Kandalama%20Sri%20Lanka&aid=YOUR_AFFILIATE_ID'
+    bookingUrl: 'https://www.booking.com/searchresults.html?ss=Heritance%20Kandalama%20Sri%20Lanka&aid=962717'
   },
   {
     id: 'amangalla-galle',
@@ -104,7 +104,7 @@ export const hotels: Hotel[] = [
       'https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?q=80&w=500&auto=format&fit=crop',
     ],
     special: 'A colonial-era luxury address with ocean views, old-world charm, and easy access to Galle Fort walk.',
-    bookingUrl: 'https://www.booking.com/searchresults.html?ss=Amangalla%20Galle%20Sri%20Lanka&aid=YOUR_AFFILIATE_ID'
+    bookingUrl: 'https://www.booking.com/searchresults.html?ss=Amangalla%20Galle%20Sri%20Lanka&aid=962717'
   },
   // MID-RANGE (2)
   {
@@ -122,7 +122,7 @@ export const hotels: Hotel[] = [
       'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?q=80&w=500&auto=format&fit=crop',
     ],
     special: 'A premier city resort in the heart of Colombo with world-class dining, pool decks, and business ease.',
-    bookingUrl: 'https://www.booking.com/searchresults.html?ss=Cinnamon%20Grand%20Colombo%20Sri%20Lanka&aid=YOUR_AFFILIATE_ID'
+    bookingUrl: 'https://www.booking.com/searchresults.html?ss=Cinnamon%20Grand%20Colombo%20Sri%20Lanka&aid=962717'
   },
   {
     id: 'the-golden-crown-kandy',
@@ -139,7 +139,7 @@ export const hotels: Hotel[] = [
       'https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?q=80&w=500&auto=format&fit=crop',
     ],
     special: 'A 5-star hill country retreat offering spectacular mountain views, premium suites, and tranquil surroundings.',
-    bookingUrl: 'https://www.booking.com/searchresults.html?ss=The%20Golden%20Crown%20Hotel%20Kandy%20Sri%20Lanka&aid=YOUR_AFFILIATE_ID'
+    bookingUrl: 'https://www.booking.com/searchresults.html?ss=The%20Golden%20Crown%20Hotel%20Kandy%20Sri%20Lanka&aid=962717'
   },
   // BOUTIQUE (2)
   {
@@ -157,7 +157,7 @@ export const hotels: Hotel[] = [
       'https://images.unsplash.com/photo-1582719508461-905c673771fd?q=80&w=500&auto=format&fit=crop',
     ],
     special: 'An award-winning scenic eco-resort nestled on a 98-acre tea estate in spectacular Ella hills.',
-    bookingUrl: 'https://www.booking.com/searchresults.html?ss=98%20Acres%20Resort%20Ella%20Sri%20Lanka&aid=YOUR_AFFILIATE_ID'
+    bookingUrl: 'https://www.booking.com/searchresults.html?ss=98%20Acres%20Resort%20Ella%20Sri%20Lanka&aid=962717'
   },
   {
     id: 'cape-weligama-resort',
@@ -174,7 +174,7 @@ export const hotels: Hotel[] = [
       'https://images.unsplash.com/photo-1590490360182-c33d57733427?q=80&w=500&auto=format&fit=crop',
     ],
     special: 'A premier clifftop luxury resort on Sri Lanka’s south coast with panoramic ocean views and private pool villas.',
-    bookingUrl: 'https://www.booking.com/searchresults.html?ss=Cape%20Weligama%20Sri%20Lanka&aid=YOUR_AFFILIATE_ID'
+    bookingUrl: 'https://www.booking.com/searchresults.html?ss=Cape%20Weligama%20Sri%20Lanka&aid=962717'
   }
 ];
 

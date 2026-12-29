@@ -1,4 +1,15 @@
+import { getFirebaseIdToken } from './mobileFirebaseAuth';
+
 const TOURISM_API_BASE_URL = 'https://us-central1-torism-8b895.cloudfunctions.net';
+
+async function buildAuthorizedHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const token = await getFirebaseIdToken();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
+}
 
 export type GeneratedItineraryDay = {
   day: number;
@@ -37,9 +48,10 @@ export type ConciergeChatMessage = {
 
 export async function generateTourismItinerary(input: GenerateItineraryInput): Promise<GeneratedItinerary | null> {
   try {
+    const headers = await buildAuthorizedHeaders();
     const response = await fetch(`${TOURISM_API_BASE_URL}/generateItinerary`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify(input),
     });
 
@@ -54,9 +66,10 @@ export async function generateTourismItinerary(input: GenerateItineraryInput): P
 
 export async function sendConciergeChatMessage(input: { language: string; message: string; history: ConciergeChatMessage[] }): Promise<string | null> {
   try {
+    const headers = await buildAuthorizedHeaders();
     const response = await fetch(`${TOURISM_API_BASE_URL}/aiConcierge`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         language: input.language,
         message: input.message,
@@ -70,6 +83,19 @@ export async function sendConciergeChatMessage(input: { language: string; messag
   } catch (error) {
     console.warn('Tourism concierge API failed', error);
     return null;
+  }
+}
+
+export async function refreshServerEntitlement(): Promise<void> {
+  try {
+    const headers = await buildAuthorizedHeaders();
+    if (!headers.Authorization) return;
+    await fetch(`${TOURISM_API_BASE_URL}/refreshEntitlement`, {
+      method: 'POST',
+      headers,
+    });
+  } catch (error) {
+    console.warn('Server entitlement refresh failed', error);
   }
 }
 

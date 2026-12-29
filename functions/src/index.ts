@@ -1,8 +1,96 @@
 import * as admin from "firebase-admin";
 import { onRequest } from "firebase-functions/v2/https";
 import { GoogleGenerativeAI } from "@google/generative-ai";
+import {
+  consumeDailyAiQuota,
+  extractBearerToken,
+  FREE_DAILY_AI_LIMIT,
+  hashClientIp,
+  processRevenueCatWebhook,
+  resolveEntitlementWithCache,
+  verifyWebhookAuthHeader,
+  type AiQuotaKind,
+  type ServerEntitlement,
+} from "./entitlements";
 
 admin.initializeApp();
+
+function getClientIp(req: { headers: Record<string, unknown>; ip?: string }): string {
+  const forwardedFor = req.headers["x-forwarded-for"];
+  return (
+    (Array.isArray(forwardedFor) ? forwardedFor[0] : (forwardedFor as string | undefined))
+      ?.split(",")[0]
+      ?.trim() ||
+    req.ip ||
+    "unknown"
+  );
+}
+
+async function authorizeAndConsumeAiQuota(
+  req: { headers: Record<string, unknown>; ip?: string },
+  kind: AiQuotaKind,
+): Promise<
+  | { ok: true; uid: string; entitlement: ServerEntitlement; remaining: number; limit: number }
+  | { ok: false; status: number; body: Record<string, unknown> }
+> {
+  const token = extractBearerToken(req.headers.authorization as string | string[] | undefined);
+  if (!token) {
+    return {
+      ok: false,
+      status: 401,
+      body: { ok: false, code: "UNAUTHORIZED", error: "Missing Firebase Authorization Bearer token." },
+    };
+  }
+
+  let uid: string;
+  let isAnonymous = false;
+  try {
+    const decoded = await admin.auth().verifyIdToken(token);
+    uid = decoded.uid;
+    isAnonymous = decoded.firebase?.sign_in_provider === "anonymous";
+  } catch {
+    return {
+      ok: false,
+      status: 401,
+      body: { ok: false, code: "UNAUTHORIZED", error: "Invalid or expired Firebase ID token." },
+    };
+  }
+
+  const entitlement = await resolveEntitlementWithCache(
+    admin.firestore(),
+    uid,
+    process.env.REVENUECAT_SECRET_API_KEY,
+  );
+  const quota = await consumeDailyAiQuota(
+    admin.firestore(),
+    uid,
+    kind,
+    entitlement.isRoyal,
+    undefined,
+    {
+      isAnonymous,
+      ipHash: isAnonymous ? hashClientIp(getClientIp(req)) : undefined,
+    },
+  );
+  if (!quota.allowed) {
+    const isAnonCap = quota.reason === "ANON_IP_QUOTA_EXCEEDED";
+    return {
+      ok: false,
+      status: 429,
+      body: {
+        ok: false,
+        code: isAnonCap ? "ANON_QUOTA_EXCEEDED" : "QUOTA_EXCEEDED",
+        error: isAnonCap
+          ? "Guest daily AI limit reached for this network. Please sign in to continue."
+          : `Daily Free Explorer limit (${FREE_DAILY_AI_LIMIT}/day) reached. Upgrade to Ceylon Royal for unlimited access.`,
+        remaining: 0,
+        limit: FREE_DAILY_AI_LIMIT,
+      },
+    };
+  }
+
+  return { ok: true, uid, entitlement, remaining: quota.remaining, limit: quota.limit };
+}
 
 type ItineraryRequest = {
   language?: string;
@@ -260,7 +348,9 @@ export const healthCheck = onRequest({ cors: true }, async (_req, res) => {
   });
 });
 
-export const generateItinerary = onRequest({ cors: ALLOWED_ORIGINS, secrets: ["GEMINI_API_KEY"] }, async (req, res) => {
+export const generateItinerary = onRequest(
+  { cors: ALLOWED_ORIGINS, secrets: ["GEMINI_API_KEY", "REVENUECAT_SECRET_API_KEY"] },
+  async (req, res) => {
   try {
     if (req.method !== "POST") {
       res.status(405).json({ error: "Use POST" });
@@ -269,6 +359,12 @@ export const generateItinerary = onRequest({ cors: ALLOWED_ORIGINS, secrets: ["G
 
     if (isRateLimited(req)) {
       res.status(429).json({ error: "Too many requests, please try again shortly." });
+      return;
+    }
+
+    const authz = await authorizeAndConsumeAiQuota(req, "itinerary");
+    if (!authz.ok) {
+      res.status(authz.status).json(authz.body);
       return;
     }
 
@@ -288,7 +384,12 @@ export const generateItinerary = onRequest({ cors: ALLOWED_ORIGINS, secrets: ["G
 
     res.json({
       ok: true,
-      itinerary: parsed
+      itinerary: parsed,
+      quota: {
+        isRoyal: authz.entitlement.isRoyal,
+        remaining: authz.remaining,
+        limit: authz.limit,
+      },
     });
   } catch (error) {
     console.error("generateItinerary failed", error);
@@ -299,7 +400,9 @@ export const generateItinerary = onRequest({ cors: ALLOWED_ORIGINS, secrets: ["G
   }
 });
 
-export const aiConcierge = onRequest({ cors: ALLOWED_ORIGINS, secrets: ["GEMINI_API_KEY"] }, async (req, res) => {
+export const aiConcierge = onRequest(
+  { cors: ALLOWED_ORIGINS, secrets: ["GEMINI_API_KEY", "REVENUECAT_SECRET_API_KEY"] },
+  async (req, res) => {
   try {
     if (req.method !== "POST") {
       res.status(405).json({ error: "Use POST" });
@@ -308,6 +411,12 @@ export const aiConcierge = onRequest({ cors: ALLOWED_ORIGINS, secrets: ["GEMINI_
 
     if (isRateLimited(req)) {
       res.status(429).json({ error: "Too many requests, please try again shortly." });
+      return;
+    }
+
+    const authz = await authorizeAndConsumeAiQuota(req, "concierge");
+    if (!authz.ok) {
+      res.status(authz.status).json(authz.body);
       return;
     }
 
@@ -324,7 +433,12 @@ export const aiConcierge = onRequest({ cors: ALLOWED_ORIGINS, secrets: ["GEMINI_
       ok: true,
       message: parsed.message || text,
       suggestions: Array.isArray(parsed.suggestions) ? parsed.suggestions.slice(0, 4) : [],
-      source: "gemini"
+      source: "gemini",
+      quota: {
+        isRoyal: authz.entitlement.isRoyal,
+        remaining: authz.remaining,
+        limit: authz.limit,
+      },
     });
   } catch (error) {
     console.error("aiConcierge failed", error);
@@ -379,3 +493,81 @@ export const createBookingInquiry = onRequest({ cors: ALLOWED_ORIGINS }, async (
     });
   }
 });
+
+export const refreshEntitlement = onRequest(
+  { cors: ALLOWED_ORIGINS, secrets: ["REVENUECAT_SECRET_API_KEY"] },
+  async (req, res) => {
+    try {
+      if (req.method !== "POST") {
+        res.status(405).json({ ok: false, error: "Use POST" });
+        return;
+      }
+      if (isRateLimited(req)) {
+        res.status(429).json({ ok: false, error: "Too many requests, please try again shortly." });
+        return;
+      }
+      const token = extractBearerToken(req.headers.authorization as string | string[] | undefined);
+      if (!token) {
+        res.status(401).json({ ok: false, code: "UNAUTHORIZED", error: "Missing Firebase Authorization Bearer token." });
+        return;
+      }
+      let uid: string;
+      try {
+        const decoded = await admin.auth().verifyIdToken(token);
+        uid = decoded.uid;
+      } catch {
+        res.status(401).json({ ok: false, code: "UNAUTHORIZED", error: "Invalid or expired Firebase ID token." });
+        return;
+      }
+      const entitlement = await resolveEntitlementWithCache(
+        admin.firestore(),
+        uid,
+        process.env.REVENUECAT_SECRET_API_KEY,
+        { forceRefresh: true },
+      );
+      res.json({
+        ok: true,
+        isRoyal: entitlement.isRoyal,
+        entitlementId: entitlement.entitlementId,
+        expiresAt: entitlement.expiresAt,
+        source: entitlement.source,
+      });
+    } catch (error) {
+      console.error("refreshEntitlement failed", error);
+      res.status(500).json({ ok: false, error: "Entitlement refresh failed" });
+    }
+  },
+);
+
+export const revenuecatWebhook = onRequest(
+  { cors: false, secrets: ["REVENUECAT_WEBHOOK_AUTH", "REVENUECAT_SECRET_API_KEY"] },
+  async (req, res) => {
+    try {
+      if (req.method !== "POST") {
+        res.status(405).json({ ok: false, error: "Use POST" });
+        return;
+      }
+
+      const expectedSecret = process.env.REVENUECAT_WEBHOOK_AUTH;
+      if (!verifyWebhookAuthHeader(req.headers.authorization as string | string[] | undefined, expectedSecret)) {
+        res.status(401).json({ ok: false, error: "Unauthorized webhook request" });
+        return;
+      }
+
+      const result = await processRevenueCatWebhook(
+        admin.firestore(),
+        req.body,
+        process.env.REVENUECAT_SECRET_API_KEY,
+      );
+      if (!result.ok) {
+        res.status(400).json({ ok: false, error: "Invalid RevenueCat webhook payload" });
+        return;
+      }
+
+      res.json(result);
+    } catch (error) {
+      console.error("revenuecatWebhook failed", error);
+      res.status(500).json({ ok: false, error: "Webhook processing error" });
+    }
+  },
+);
