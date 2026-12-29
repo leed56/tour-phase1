@@ -118,23 +118,154 @@ await test('5. Expired subscription returns free access', async () => {
   assert.equal(res.status, 'free');
 });
 
-await test('6. Server RevenueCat REST verification rejects expired & accepts active', async () => {
-  const future = new Date(Date.now() + 3600_000).toISOString();
-  const past = new Date(Date.now() - 3600_000).toISOString();
+await test('6. Server RevenueCat REST verification: v2 sk_ project secret uses v2 endpoint and rejects expired / accepts active', async () => {
+  const futureMs = Date.now() + 3600_000;
+  const pastMs = Date.now() - 3600_000;
+  const calledUrls = [];
 
-  const activeMock = async () => ({
-    ok: true,
-    json: async () => ({ subscriber: { entitlements: { 'Discover Sri Lanka Pro': { expires_date: future } } } }),
-  });
-  const expiredMock = async () => ({
-    ok: true,
-    json: async () => ({ subscriber: { entitlements: { 'Discover Sri Lanka Pro': { expires_date: past } } } }),
-  });
+  const activeV2Mock = async (url) => {
+    calledUrls.push(String(url));
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ items: [{ entitlement_id: 'entlec383bfb0c', expires_at: futureMs }] }),
+    };
+  };
+  const expiredV2Mock = async (url) => {
+    calledUrls.push(String(url));
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ items: [{ entitlement_id: 'entlec383bfb0c', expires_at: pastMs }] }),
+    };
+  };
 
-  const r1 = await entitlements.verifyRevenueCatEntitlement('uid-royal', 'sk_test_mock', activeMock);
-  const r2 = await entitlements.verifyRevenueCatEntitlement('uid-expired', 'sk_test_mock', expiredMock);
+  const r1 = await entitlements.verifyRevenueCatEntitlement('uid-royal', 'sk_v2_project_secret', activeV2Mock);
+  const r2 = await entitlements.verifyRevenueCatEntitlement('uid-expired', 'sk_v2_project_secret', expiredV2Mock);
+
+  assert.equal(calledUrls[0], 'https://api.revenuecat.com/v2/projects/proje85c4d88/customers/uid-royal/active_entitlements');
+  assert.equal(calledUrls[1], 'https://api.revenuecat.com/v2/projects/proje85c4d88/customers/uid-expired/active_entitlements');
+  assert.equal(r1.ok, true);
   assert.equal(r1.isRoyal, true);
+  assert.equal(r1.entitlementId, 'Discover Sri Lanka Pro');
+  assert.equal(r1.apiVersion, 'v2');
+  assert.equal(r2.ok, true);
   assert.equal(r2.isRoyal, false);
+  assert.equal(r2.apiVersion, 'v2');
+});
+
+await test('6b. Legacy v1 sk_ secret falls back to v1 endpoint on 401; dk_ and 503 outages do NOT fall back', async () => {
+  const futureIso = new Date(Date.now() + 3600_000).toISOString();
+  const v1Urls = [];
+  const legacyV1Mock = async (url) => {
+    const u = String(url);
+    v1Urls.push(u);
+    if (u.includes('/v2/')) {
+      return { ok: false, status: 401, json: async () => ({ type: 'authentication_error' }) };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ subscriber: { entitlements: { 'Discover Sri Lanka Pro': { expires_date: futureIso } } } }),
+    };
+  };
+
+  const rV1 = await entitlements.verifyRevenueCatEntitlement('uid-v1', 'sk_legacy_v1_secret', legacyV1Mock);
+  assert.deepEqual(v1Urls, [
+    'https://api.revenuecat.com/v2/projects/proje85c4d88/customers/uid-v1/active_entitlements',
+    'https://api.revenuecat.com/v1/subscribers/uid-v1',
+  ]);
+  assert.equal(rV1.ok, true);
+  assert.equal(rV1.isRoyal, true);
+  assert.equal(rV1.apiVersion, 'v1');
+
+  // 503 outage must NOT fall back to v1
+  const outageUrls = [];
+  const outageMock = async (url) => {
+    outageUrls.push(String(url));
+    return { ok: false, status: 503, json: async () => ({}) };
+  };
+  const rOutage = await entitlements.verifyRevenueCatEntitlement('uid-outage', 'sk_v2_project_secret', outageMock);
+  assert.deepEqual(outageUrls, [
+    'https://api.revenuecat.com/v2/projects/proje85c4d88/customers/uid-outage/active_entitlements',
+  ]);
+  assert.equal(rOutage.ok, false);
+  assert.equal(rOutage.transientError, true);
+
+  // dk_ key must NEVER fall back to v1 even on 401
+  const dkUrls = [];
+  const dkMock = async (url) => {
+    dkUrls.push(String(url));
+    return { ok: false, status: 401, json: async () => ({}) };
+  };
+  const rDk = await entitlements.verifyRevenueCatEntitlement('uid-dk', 'dk_v2_dev_secret', dkMock);
+  assert.deepEqual(dkUrls, [
+    'https://api.revenuecat.com/v2/projects/proje85c4d88/customers/uid-dk/active_entitlements',
+  ]);
+  assert.equal(rDk.ok, false);
+  assert.equal(rDk.transientError, true);
+});
+
+await test('6c. Webhook idempotency: failed reconciliation (API outage) retries safely, then deduplicates after success', async () => {
+  const db = createSerializedFirestoreMock();
+  const futureMs = Date.now() + 30 * 86400_000;
+  const xferEvent = {
+    event: {
+      id: 'evt-xfer-outage-1',
+      type: 'TRANSFER',
+      transferred_from: ['uid-from'],
+      transferred_to: ['uid-to'],
+      event_timestamp_ms: 5000,
+    },
+  };
+
+  // Attempt 1: RevenueCat API outage (503) -> must fail retryably, NOT mark completed
+  let outageCalls = 0;
+  const fail503 = async (url) => {
+    outageCalls++;
+    assert.ok(String(url).includes('/v2/projects/proje85c4d88/customers/'));
+    return { ok: false, status: 503, json: async () => ({}) };
+  };
+  const first = await entitlements.processRevenueCatWebhook(db, xferEvent, 'sk_v2_project_secret', { fetchFn: fail503 });
+  assert.equal(first.ok, false);
+  assert.equal(first.retryable, true);
+  assert.equal(first.error, 'REVENUECAT_API_UNAVAILABLE');
+  assert.equal(outageCalls, 1);
+
+  // Attempt 2: Same event.id retried after API recovers -> must reconcile BOTH uids and complete
+  let recoverCalls = 0;
+  const recoverMock = async (url) => {
+    recoverCalls++;
+    const u = String(url);
+    assert.ok(u.includes('/v2/projects/proje85c4d88/customers/'));
+    const isTo = u.includes('/customers/uid-to/');
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        items: isTo ? [{ entitlement_id: 'entlec383bfb0c', expires_at: futureMs }] : [],
+      }),
+    };
+  };
+  const second = await entitlements.processRevenueCatWebhook(db, xferEvent, 'sk_v2_project_secret', { fetchFn: recoverMock });
+  assert.equal(second.ok, true);
+  assert.equal(second.duplicate, undefined);
+  assert.equal(recoverCalls, 2);
+  assert.deepEqual(second.reconciled, [
+    { uid: 'uid-from', isRoyal: false },
+    { uid: 'uid-to', isRoyal: true },
+  ]);
+
+  // Attempt 3: True duplicate delivery after completion -> skipped with 0 API calls
+  let dupCalls = 0;
+  const dupMock = async () => {
+    dupCalls++;
+    throw new Error('Should not call RC API on completed duplicate');
+  };
+  const third = await entitlements.processRevenueCatWebhook(db, xferEvent, 'sk_v2_project_secret', { fetchFn: dupMock });
+  assert.equal(third.ok, true);
+  assert.equal(third.duplicate, true);
+  assert.equal(dupCalls, 0);
 });
 
 await test('7. RevenueCat webhook lifecycle: renewal grants, refund/expiration revokes, unrelated ignored', async () => {

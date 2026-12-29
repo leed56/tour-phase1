@@ -3,11 +3,13 @@ import crypto from "node:crypto";
 export const FREE_DAILY_AI_LIMIT = 5;
 export const ANON_IP_DAILY_AI_LIMIT = 10;
 export const ENTITLEMENT_CACHE_TTL_MS = 5 * 60 * 1000;
+export const WEBHOOK_PROCESSING_LEASE_MS = 2 * 60 * 1000;
 export const ACTIVE_ENTITLEMENT_IDS = ["Discover Sri Lanka Pro", "royal"] as const;
 export const REVENUECAT_PROJECT_ID = process.env.REVENUECAT_PROJECT_ID || "proje85c4d88";
 export const REVENUECAT_V2_ENTITLEMENT_IDS = ["entlec383bfb0c", ...ACTIVE_ENTITLEMENT_IDS] as const;
 
 export type AiQuotaKind = "concierge" | "itinerary";
+export type RevenueCatApiVersion = "v1" | "v2";
 
 export type ServerEntitlement = {
   ok: boolean;
@@ -15,6 +17,7 @@ export type ServerEntitlement = {
   entitlementId: string | null;
   expiresAt: string | null;
   source: "revenuecat_api" | "firestore_cache" | "default_free";
+  apiVersion?: RevenueCatApiVersion;
   transientError?: boolean;
 };
 
@@ -56,80 +59,67 @@ export function hashClientIp(ip: string): string {
   return crypto.createHash("sha256").update(`crt_ip_v1:${ip.trim() || "unknown"}`).digest("hex").slice(0, 32);
 }
 
-/**
- * Verifies a user's active Royal entitlement directly against RevenueCat REST API v1
- * using the server-side secret API key. Distinguishes real free status (`ok: true, isRoyal: false`)
- * from transient API/network failures (`ok: false, transientError: true`) so callers never
- * cache a false 5-minute Free downgrade during RevenueCat outages.
- */
-export async function verifyRevenueCatEntitlement(
+export function buildRevenueCatEntitlementUrl(
   uid: string,
-  secretApiKey: string | undefined,
-  fetchFn: typeof fetch = fetch,
-  nowMs = Date.now(),
-): Promise<ServerEntitlement> {
-  const key = secretApiKey?.trim();
-  if (!uid || !key) {
-    return { ok: false, isRoyal: false, entitlementId: null, expiresAt: null, source: "default_free", transientError: false };
+  version: RevenueCatApiVersion,
+  projectId = REVENUECAT_PROJECT_ID,
+): string {
+  if (version === "v2") {
+    return `https://api.revenuecat.com/v2/projects/${encodeURIComponent(projectId)}/customers/${encodeURIComponent(uid)}/active_entitlements`;
   }
+  return `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(uid)}`;
+}
 
-  const isV2Key = key.startsWith("dk_");
-  const url = isV2Key
-    ? `https://api.revenuecat.com/v2/projects/${encodeURIComponent(REVENUECAT_PROJECT_ID)}/customers/${encodeURIComponent(uid)}/active_entitlements`
-    : `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(uid)}`;
+/**
+ * Determines which RevenueCat REST API version to call first:
+ * - RevenueCat v2 keys can start with either `dk_` (developer/org) OR `sk_` (project-scoped v2 secret).
+ * - Legacy v1 secret keys also start with `sk_`.
+ * - Unless `REVENUECAT_API_VERSION=v1` is explicitly forced, prefer v2 whenever a projectId is available
+ *   (falling back to v1 only if a `sk_` key is rejected by v2 with 401/403).
+ */
+export function resolvePreferredRevenueCatApiVersion(
+  secretApiKey: string,
+  options?: { apiVersion?: RevenueCatApiVersion | "auto"; projectId?: string },
+): RevenueCatApiVersion {
+  const configured = (options?.apiVersion || process.env.REVENUECAT_API_VERSION || "auto").toLowerCase().trim();
+  if (configured === "v1") return "v1";
+  if (configured === "v2") return "v2";
+  const key = secretApiKey.trim();
+  const projectId = (options?.projectId ?? REVENUECAT_PROJECT_ID).trim();
+  if (key.startsWith("dk_")) return "v2";
+  if (projectId) return "v2";
+  return "v1";
+}
 
-  let res: Response;
-  try {
-    res = await fetchFn(url, {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${key}`,
-        Accept: "application/json",
-      },
-    });
-  } catch {
-    return { ok: false, isRoyal: false, entitlementId: null, expiresAt: null, source: "default_free", transientError: true };
-  }
-
-  if (res.status === 404) {
-    // Subscriber does not exist in RevenueCat yet => authoritatively free.
-    return { ok: true, isRoyal: false, entitlementId: null, expiresAt: null, source: "revenuecat_api" };
-  }
-
-  if (!res.ok) {
-    // 5xx, 429, or unexpected auth error => transient failure; do NOT cache negative result.
-    return { ok: false, isRoyal: false, entitlementId: null, expiresAt: null, source: "default_free", transientError: true };
-  }
-
-  if (isV2Key) {
-    const data = (await res.json()) as {
-      items?: Array<{ entitlement_id?: string; expires_at?: number | null }>;
-    };
-    const items = Array.isArray(data?.items) ? data.items : [];
-    for (const item of items) {
-      const id = item.entitlement_id || "";
-      if (!REVENUECAT_V2_ENTITLEMENT_IDS.includes(id as any)) continue;
-      const expMs = typeof item.expires_at === "number" ? item.expires_at : null;
-      if (!expMs || expMs > nowMs) {
-        return {
-          ok: true,
-          isRoyal: true,
-          entitlementId: id === "entlec383bfb0c" ? "Discover Sri Lanka Pro" : id,
-          expiresAt: expMs ? new Date(expMs).toISOString() : null,
-          source: "revenuecat_api",
-        };
-      }
+function parseV2ActiveEntitlements(data: any, nowMs: number): ServerEntitlement {
+  const items = Array.isArray(data?.items) ? data.items : [];
+  for (const item of items) {
+    const id = typeof item?.entitlement_id === "string" ? item.entitlement_id : "";
+    if (!REVENUECAT_V2_ENTITLEMENT_IDS.includes(id as any)) continue;
+    const expMs = typeof item?.expires_at === "number" ? item.expires_at : null;
+    if (!expMs || expMs > nowMs) {
+      return {
+        ok: true,
+        isRoyal: true,
+        entitlementId: id === "entlec383bfb0c" ? "Discover Sri Lanka Pro" : id,
+        expiresAt: expMs ? new Date(expMs).toISOString() : null,
+        source: "revenuecat_api",
+        apiVersion: "v2",
+      };
     }
-    return { ok: true, isRoyal: false, entitlementId: null, expiresAt: null, source: "revenuecat_api" };
   }
-
-  const data = (await res.json()) as {
-    subscriber?: {
-      entitlements?: Record<string, { expires_date?: string | null }>;
-    };
+  return {
+    ok: true,
+    isRoyal: false,
+    entitlementId: null,
+    expiresAt: null,
+    source: "revenuecat_api",
+    apiVersion: "v2",
   };
-  const entitlements = data?.subscriber?.entitlements || {};
+}
 
+function parseV1SubscriberEntitlements(data: any, nowMs: number): ServerEntitlement {
+  const entitlements = data?.subscriber?.entitlements || {};
   for (const id of ACTIVE_ENTITLEMENT_IDS) {
     const entry = entitlements[id];
     if (!entry) continue;
@@ -141,11 +131,98 @@ export async function verifyRevenueCatEntitlement(
         entitlementId: id,
         expiresAt: exp,
         source: "revenuecat_api",
+        apiVersion: "v1",
       };
     }
   }
+  return {
+    ok: true,
+    isRoyal: false,
+    entitlementId: null,
+    expiresAt: null,
+    source: "revenuecat_api",
+    apiVersion: "v1",
+  };
+}
 
-  return { ok: true, isRoyal: false, entitlementId: null, expiresAt: null, source: "revenuecat_api" };
+/**
+ * Verifies a user's active Royal entitlement directly against RevenueCat REST API (v2 preferred,
+ * with safe v1 fallback for legacy `sk_` keys when v2 returns 401/403).
+ * Distinguishes real free status (`ok: true, isRoyal: false`) from transient API/network failures
+ * (`ok: false, transientError: true`) so callers never cache a false 5-minute Free downgrade.
+ */
+export async function verifyRevenueCatEntitlement(
+  uid: string,
+  secretApiKey: string | undefined,
+  fetchFn: typeof fetch = fetch,
+  nowMs = Date.now(),
+  options?: { apiVersion?: RevenueCatApiVersion | "auto"; projectId?: string },
+): Promise<ServerEntitlement> {
+  const key = secretApiKey?.trim();
+  if (!uid || !key) {
+    return { ok: false, isRoyal: false, entitlementId: null, expiresAt: null, source: "default_free", transientError: false };
+  }
+
+  const projectId = (options?.projectId ?? REVENUECAT_PROJECT_ID).trim();
+  const preferred = resolvePreferredRevenueCatApiVersion(key, { apiVersion: options?.apiVersion, projectId });
+  const canFallbackToV1 =
+    preferred === "v2" &&
+    !key.startsWith("dk_") &&
+    (options?.apiVersion || process.env.REVENUECAT_API_VERSION || "auto").toLowerCase().trim() === "auto";
+
+  const attempt = async (version: RevenueCatApiVersion): Promise<{ res?: Response; networkError?: boolean }> => {
+    const url = buildRevenueCatEntitlementUrl(uid, version, projectId);
+    try {
+      const res = await fetchFn(url, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${key}`,
+          Accept: "application/json",
+        },
+      });
+      return { res };
+    } catch {
+      return { networkError: true };
+    }
+  };
+
+  let activeVersion: RevenueCatApiVersion = preferred;
+  let { res, networkError } = await attempt(activeVersion);
+
+  if (networkError || !res) {
+    return { ok: false, isRoyal: false, entitlementId: null, expiresAt: null, source: "default_free", apiVersion: activeVersion, transientError: true };
+  }
+
+  // If a legacy v1 `sk_` key was sent to v2 and rejected with 401/403, fall back to v1 once.
+  if (canFallbackToV1 && (res.status === 401 || res.status === 403)) {
+    activeVersion = "v1";
+    const fallback = await attempt("v1");
+    if (fallback.networkError || !fallback.res) {
+      return { ok: false, isRoyal: false, entitlementId: null, expiresAt: null, source: "default_free", apiVersion: "v1", transientError: true };
+    }
+    res = fallback.res;
+  }
+
+  if (res.status === 404) {
+    // Subscriber does not exist in RevenueCat yet => authoritatively free.
+    return { ok: true, isRoyal: false, entitlementId: null, expiresAt: null, source: "revenuecat_api", apiVersion: activeVersion };
+  }
+
+  if (!res.ok) {
+    // 5xx, 429, or unexpected auth error => transient failure; do NOT cache negative result.
+    return { ok: false, isRoyal: false, entitlementId: null, expiresAt: null, source: "default_free", apiVersion: activeVersion, transientError: true };
+  }
+
+  let data: any;
+  try {
+    data = await res.json();
+  } catch {
+    return { ok: false, isRoyal: false, entitlementId: null, expiresAt: null, source: "default_free", apiVersion: activeVersion, transientError: true };
+  }
+
+  return activeVersion === "v2"
+    ? parseV2ActiveEntitlements(data, nowMs)
+    : parseV1SubscriberEntitlements(data, nowMs);
 }
 
 export type ParsedWebhookEvent = {
@@ -348,19 +425,23 @@ export async function resolveEntitlementWithCache(
 }
 
 /**
- * Processes a RevenueCat webhook atomically with:
- * - Duplicate event ID deduplication (`revenuecat_webhook_events/{eventId}`)
- * - Unrelated-product filtering
- * - Out-of-order timestamp guard
- * - Live reconciliation against RevenueCat's current subscriber state for all affected UIDs (including TRANSFERs)
+ * Processes a RevenueCat webhook atomically with retry-safe idempotency:
+ * - State machine on `revenuecat_webhook_events/{eventId}`: `processing` -> `completed` | `failed`.
+ * - Already `completed` events are deduplicated (`duplicate: true`) without re-calling RevenueCat.
+ * - `failed` events (or expired `processing` leases) can be safely retried when RevenueCat redelivers.
+ * - Live reconciliation failures (API outage / 5xx / network error) mark the event `failed` and return
+ *   `{ ok: false, retryable: true }` so the HTTP handler returns 503 and RevenueCat retries safely.
+ * - Unrelated-product filtering, out-of-order timestamp guard, and multi-UID `TRANSFER` reconciliation.
  */
 export async function processRevenueCatWebhook(
   db: MinimalFirestoreDb,
   payload: any,
   secretApiKey: string | undefined,
-  options?: { fetchFn?: typeof fetch; nowMs?: number },
+  options?: { fetchFn?: typeof fetch; nowMs?: number; apiVersion?: RevenueCatApiVersion | "auto"; projectId?: string },
 ): Promise<{
   ok: boolean;
+  retryable?: boolean;
+  error?: string;
   duplicate?: boolean;
   ignored?: boolean;
   stale?: boolean;
@@ -370,55 +451,130 @@ export async function processRevenueCatWebhook(
   const nowMs = options?.nowMs ?? Date.now();
   const parsed = parseRevenueCatWebhookEvent(payload, nowMs);
   if (!parsed) {
-    return { ok: false, reconciled: [] };
+    return { ok: false, retryable: false, error: "INVALID_PAYLOAD", reconciled: [] };
   }
 
   if (!parsed.isRelevantProduct) {
     return { ok: true, ignored: true, reconciled: [], eventType: parsed.eventType };
   }
 
-  // Atomic idempotency claim
+  // Atomic retry-safe idempotency claim
   const eventRef = db.collection("revenuecat_webhook_events").doc(parsed.eventId);
-  const alreadyProcessed = await db.runTransaction(async (tx) => {
+  const claimState = await db.runTransaction(async (tx) => {
     const snap = await tx.get(eventRef);
-    if (snap.exists) return true;
+    if (snap.exists) {
+      const data = snap.data() || {};
+      const status = typeof data.status === "string" ? data.status : "completed";
+      if (status === "completed") {
+        return "duplicate" as const;
+      }
+      const claimedAtMs = typeof data.claimedAtMs === "number" ? data.claimedAtMs : 0;
+      if (status === "processing" && nowMs - claimedAtMs < WEBHOOK_PROCESSING_LEASE_MS) {
+        return "in_progress" as const;
+      }
+      const attemptCount = (typeof data.attemptCount === "number" ? data.attemptCount : 1) + 1;
+      tx.set(
+        eventRef,
+        {
+          eventId: parsed.eventId,
+          eventType: parsed.eventType,
+          eventTimestampMs: parsed.eventTimestampMs,
+          affectedUids: parsed.affectedUids,
+          status: "processing",
+          claimedAtMs: nowMs,
+          attemptCount,
+          lastError: null,
+          updatedAt: new Date(nowMs).toISOString(),
+        },
+        { merge: true },
+      );
+      return "claimed" as const;
+    }
+
     tx.set(eventRef, {
       eventId: parsed.eventId,
       eventType: parsed.eventType,
       eventTimestampMs: parsed.eventTimestampMs,
       affectedUids: parsed.affectedUids,
+      status: "processing",
+      claimedAtMs: nowMs,
+      attemptCount: 1,
       receivedAt: new Date(nowMs).toISOString(),
+      updatedAt: new Date(nowMs).toISOString(),
     });
-    return false;
+    return "claimed" as const;
   });
 
-  if (alreadyProcessed) {
+  if (claimState === "duplicate") {
     return { ok: true, duplicate: true, reconciled: [], eventType: parsed.eventType };
+  }
+
+  if (claimState === "in_progress") {
+    return {
+      ok: false,
+      retryable: true,
+      error: "WEBHOOK_IN_PROGRESS",
+      reconciled: [],
+      eventType: parsed.eventType,
+    };
   }
 
   const reconciled: Array<{ uid: string; isRoyal: boolean }> = [];
   let allStale = true;
 
-  for (const uid of parsed.affectedUids) {
-    const entRef = db.collection("user_entitlements").doc(uid);
-    const existingSnap = await db.runTransaction((tx) => tx.get(entRef));
-    const existingData = existingSnap.exists ? existingSnap.data() || {} : {};
-    const lastEventTs = typeof existingData.lastEventTimestampMs === "number" ? existingData.lastEventTimestampMs : 0;
-
-    if (lastEventTs > 0 && parsed.eventTimestampMs < lastEventTs) {
-      // Out-of-order event — still reconcile live if secret key is available, otherwise skip overwrite.
-      if (!secretApiKey?.trim()) {
-        reconciled.push({ uid, isRoyal: Boolean(existingData.isRoyal) });
-        continue;
-      }
-    } else {
-      allStale = false;
+  const markFailed = async (reason: string) => {
+    try {
+      await db.runTransaction(async (tx) => {
+        tx.set(
+          eventRef,
+          {
+            status: "failed",
+            failedAtMs: nowMs,
+            lastError: reason,
+            updatedAt: new Date(nowMs).toISOString(),
+          },
+          { merge: true },
+        );
+      });
+    } catch {
+      // If Firestore itself is unavailable, the processing lease still expires safely.
     }
+  };
 
-    // Reconcile against RevenueCat's current subscriber state when secret key is configured.
-    if (secretApiKey?.trim()) {
-      const live = await verifyRevenueCatEntitlement(uid, secretApiKey, options?.fetchFn, nowMs);
-      if (live.ok) {
+  try {
+    for (const uid of parsed.affectedUids) {
+      const entRef = db.collection("user_entitlements").doc(uid);
+      const existingSnap = await db.runTransaction((tx) => tx.get(entRef));
+      const existingData = existingSnap.exists ? existingSnap.data() || {} : {};
+      const lastEventTs = typeof existingData.lastEventTimestampMs === "number" ? existingData.lastEventTimestampMs : 0;
+
+      if (lastEventTs > 0 && parsed.eventTimestampMs < lastEventTs) {
+        // Out-of-order event — still reconcile live if secret key is available, otherwise skip overwrite.
+        if (!secretApiKey?.trim()) {
+          reconciled.push({ uid, isRoyal: Boolean(existingData.isRoyal) });
+          continue;
+        }
+      } else {
+        allStale = false;
+      }
+
+      // Reconcile against RevenueCat's current subscriber state when secret key is configured.
+      if (secretApiKey?.trim()) {
+        const live = await verifyRevenueCatEntitlement(uid, secretApiKey, options?.fetchFn, nowMs, {
+          apiVersion: options?.apiVersion,
+          projectId: options?.projectId,
+        });
+        if (!live.ok) {
+          await markFailed("REVENUECAT_API_UNAVAILABLE");
+          return {
+            ok: false,
+            retryable: true,
+            error: "REVENUECAT_API_UNAVAILABLE",
+            reconciled,
+            eventType: parsed.eventType,
+          };
+        }
+
         await db.runTransaction(async (tx) => {
           tx.set(
             entRef,
@@ -438,38 +594,62 @@ export async function processRevenueCatWebhook(
         reconciled.push({ uid, isRoyal: live.isRoyal });
         continue;
       }
+
+      // Fallback when RC API key is unconfigured: only apply for non-transfer events when not out-of-order.
+      if (parsed.eventType !== "TRANSFER" && parsed.eventTimestampMs >= lastEventTs) {
+        await db.runTransaction(async (tx) => {
+          tx.set(
+            entRef,
+            {
+              uid,
+              isRoyal: parsed.fallbackIsRoyal,
+              entitlementId: parsed.entitlementId,
+              expiresAt: parsed.expiresAt,
+              lastEventType: parsed.eventType,
+              lastEventTimestampMs: parsed.eventTimestampMs,
+              syncedAtMs: nowMs,
+              updatedAt: new Date(nowMs).toISOString(),
+            },
+            { merge: true },
+          );
+        });
+        reconciled.push({ uid, isRoyal: parsed.fallbackIsRoyal });
+      } else {
+        reconciled.push({ uid, isRoyal: Boolean(existingData.isRoyal) });
+      }
     }
 
-    // Fallback when RC API is unreachable/unconfigured: only apply for non-transfer events when not out-of-order.
-    if (parsed.eventType !== "TRANSFER" && parsed.eventTimestampMs >= lastEventTs) {
-      await db.runTransaction(async (tx) => {
-        tx.set(
-          entRef,
-          {
-            uid,
-            isRoyal: parsed.fallbackIsRoyal,
-            entitlementId: parsed.entitlementId,
-            expiresAt: parsed.expiresAt,
-            lastEventType: parsed.eventType,
-            lastEventTimestampMs: parsed.eventTimestampMs,
-            syncedAtMs: nowMs,
-            updatedAt: new Date(nowMs).toISOString(),
-          },
-          { merge: true },
-        );
-      });
-      reconciled.push({ uid, isRoyal: parsed.fallbackIsRoyal });
-    } else {
-      reconciled.push({ uid, isRoyal: Boolean(existingData.isRoyal) });
-    }
+    await db.runTransaction(async (tx) => {
+      tx.set(
+        eventRef,
+        {
+          status: "completed",
+          completedAtMs: nowMs,
+          reconciled,
+          lastError: null,
+          updatedAt: new Date(nowMs).toISOString(),
+        },
+        { merge: true },
+      );
+    });
+
+    return {
+      ok: true,
+      stale: allStale && !secretApiKey?.trim(),
+      reconciled,
+      eventType: parsed.eventType,
+    };
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : "WEBHOOK_RECONCILIATION_ERROR";
+    await markFailed(reason);
+    return {
+      ok: false,
+      retryable: true,
+      error: reason,
+      reconciled,
+      eventType: parsed.eventType,
+    };
   }
-
-  return {
-    ok: true,
-    stale: allStale && !secretApiKey?.trim(),
-    reconciled,
-    eventType: parsed.eventType,
-  };
 }
 
 /**

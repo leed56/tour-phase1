@@ -560,7 +560,12 @@ export const revenuecatWebhook = onRequest(
         process.env.REVENUECAT_SECRET_API_KEY,
       );
       if (!result.ok) {
-        res.status(400).json({ ok: false, error: "Invalid RevenueCat webhook payload" });
+        const status = result.retryable ? 503 : 400;
+        res.status(status).json({
+          ok: false,
+          retryable: Boolean(result.retryable),
+          error: result.error || "Invalid RevenueCat webhook payload",
+        });
         return;
       }
 

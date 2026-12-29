@@ -107,27 +107,34 @@ await test('4. Firestore Emulator: anonymous IP cap prevents infinite anonymous-
 
 await test('5. Firestore Emulator: RevenueCat 503 failure does NOT cache a 5-min Free downgrade', async () => {
   const uid = `rc-outage-${Date.now()}`;
-  const future = new Date(Date.now() + 86400_000).toISOString();
-  const fail503 = async () => ({ ok: false, status: 503, json: async () => ({}) });
-  const okRoyal = async () => ({
-    ok: true,
-    status: 200,
-    json: async () => ({ subscriber: { entitlements: { 'Discover Sri Lanka Pro': { expires_date: future } } } }),
-  });
+  const futureMs = Date.now() + 86400_000;
+  const fail503 = async (url) => {
+    assert.ok(String(url).includes('/v2/projects/proje85c4d88/customers/'));
+    return { ok: false, status: 503, json: async () => ({}) };
+  };
+  const okRoyal = async (url) => {
+    assert.ok(String(url).includes('/v2/projects/proje85c4d88/customers/'));
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ items: [{ entitlement_id: 'entlec383bfb0c', expires_at: futureMs }] }),
+    };
+  };
 
   // First call hits 503 => returns free transiently, must NOT write negative cache
-  const r1 = await entitlements.resolveEntitlementWithCache(db, uid, 'sk_test', { fetchFn: fail503 });
+  const r1 = await entitlements.resolveEntitlementWithCache(db, uid, 'sk_v2_test', { fetchFn: fail503 });
   assert.equal(r1.isRoyal, false);
   assert.equal(r1.transientError, true);
   const snapAfter503 = await db.collection('user_entitlements').doc(uid).get();
   assert.equal(snapAfter503.exists, false);
 
-  // Immediately after recovery/purchase, next call hits live RC and gets Royal!
-  const r2 = await entitlements.resolveEntitlementWithCache(db, uid, 'sk_test', { fetchFn: okRoyal });
+  // Immediately after recovery/purchase, next call hits live RC v2 and gets Royal!
+  const r2 = await entitlements.resolveEntitlementWithCache(db, uid, 'sk_v2_test', { fetchFn: okRoyal });
   assert.equal(r2.isRoyal, true);
+  assert.equal(r2.apiVersion, 'v2');
 
   // If RC later hits 503 while valid Royal cache exists, user stays Royal (no false downgrade)
-  const r3 = await entitlements.resolveEntitlementWithCache(db, uid, 'sk_test', {
+  const r3 = await entitlements.resolveEntitlementWithCache(db, uid, 'sk_v2_test', {
     forceRefresh: true,
     fetchFn: fail503,
   });
@@ -135,21 +142,28 @@ await test('5. Firestore Emulator: RevenueCat 503 failure does NOT cache a 5-min
   assert.equal(r3.transientError, true);
 });
 
-await test('6. Firestore Emulator: webhook deduplication, unrelated product, out-of-order, TRANSFER & refund', async () => {
+await test('6. Firestore Emulator: webhook deduplication, API outage retry, unrelated product, out-of-order, TRANSFER & refund', async () => {
   const uidA = `acct-a-${Date.now()}`;
   const uidB = `acct-b-${Date.now()}`;
-  const future = new Date(Date.now() + 30 * 86400_000).toISOString();
+  const futureMs = Date.now() + 30 * 86400_000;
   const state = { [uidA]: true, [uidB]: false };
+  let apiOutage = false;
+  let rcFetchCount = 0;
 
   const liveRcMock = async (url) => {
-    const id = decodeURIComponent(String(url).split('/').pop() || '');
+    rcFetchCount++;
+    const u = String(url);
+    assert.ok(u.includes('/v2/projects/proje85c4d88/customers/'), `Expected v2 endpoint, got ${u}`);
+    if (apiOutage) {
+      return { ok: false, status: 503, json: async () => ({}) };
+    }
+    const m = u.match(/\/customers\/([^/]+)\/active_entitlements/);
+    const id = decodeURIComponent(m ? m[1] : '');
     return {
       ok: true,
       status: 200,
       json: async () => ({
-        subscriber: {
-          entitlements: state[id] ? { 'Discover Sri Lanka Pro': { expires_date: future } } : {},
-        },
+        items: state[id] ? [{ entitlement_id: 'entlec383bfb0c', expires_at: futureMs }] : [],
       }),
     };
   };
@@ -162,16 +176,19 @@ await test('6. Firestore Emulator: webhook deduplication, unrelated product, out
       app_user_id: uidA,
       entitlement_ids: ['Discover Sri Lanka Pro'],
       event_timestamp_ms: 2000,
-      expiration_at_ms: Date.now() + 30 * 86400_000,
+      expiration_at_ms: futureMs,
     },
   };
-  const res1 = await entitlements.processRevenueCatWebhook(db, ev1, 'sk_test', { fetchFn: liveRcMock });
+  const res1 = await entitlements.processRevenueCatWebhook(db, ev1, 'sk_v2_test', { fetchFn: liveRcMock });
   assert.equal(res1.ok, true);
   assert.equal(res1.reconciled[0].isRoyal, true);
 
-  // Duplicate event ID ignored
-  const dup = await entitlements.processRevenueCatWebhook(db, ev1, 'sk_test', { fetchFn: liveRcMock });
+  // Duplicate event ID ignored without calling RevenueCat API
+  const callsBeforeDup = rcFetchCount;
+  const dup = await entitlements.processRevenueCatWebhook(db, ev1, 'sk_v2_test', { fetchFn: liveRcMock });
+  assert.equal(dup.ok, true);
   assert.equal(dup.duplicate, true);
+  assert.equal(rcFetchCount, callsBeforeDup);
 
   // Unrelated product event does NOT clobber User A's Royal status
   const unrelated = await entitlements.processRevenueCatWebhook(
@@ -185,7 +202,7 @@ await test('6. Firestore Emulator: webhook deduplication, unrelated product, out
         event_timestamp_ms: 3000,
       },
     },
-    'sk_test',
+    'sk_v2_test',
     { fetchFn: liveRcMock },
   );
   assert.equal(unrelated.ignored, true);
@@ -193,29 +210,39 @@ await test('6. Firestore Emulator: webhook deduplication, unrelated product, out
   assert.equal(snapA.data().isRoyal, true);
 
   // Account switch isolation: User B remains free while User A is Royal
-  const bCheck = await entitlements.resolveEntitlementWithCache(db, uidB, 'sk_test', { fetchFn: liveRcMock });
+  const bCheck = await entitlements.resolveEntitlementWithCache(db, uidB, 'sk_v2_test', { fetchFn: liveRcMock });
   assert.equal(bCheck.isRoyal, false);
 
-  // TRANSFER from User A -> User B reconciles BOTH accounts against RevenueCat live state
+  // TRANSFER from User A -> User B during API outage: must fail retryably, then succeed on retry with same event.id
   state[uidA] = false;
   state[uidB] = true;
-  const xfer = await entitlements.processRevenueCatWebhook(
-    db,
-    {
-      event: {
-        id: `evt-xfer-${Date.now()}`,
-        type: 'TRANSFER',
-        transferred_from: [uidA],
-        transferred_to: [uidB],
-        event_timestamp_ms: 4000,
-      },
+  const xferEvent = {
+    event: {
+      id: `evt-xfer-${Date.now()}`,
+      type: 'TRANSFER',
+      transferred_from: [uidA],
+      transferred_to: [uidB],
+      event_timestamp_ms: 4000,
     },
-    'sk_test',
-    { fetchFn: liveRcMock },
-  );
-  assert.equal(xfer.ok, true);
+  };
+
+  apiOutage = true;
+  const xferFail = await entitlements.processRevenueCatWebhook(db, xferEvent, 'sk_v2_test', { fetchFn: liveRcMock });
+  assert.equal(xferFail.ok, false);
+  assert.equal(xferFail.retryable, true);
+  const evDocFailed = (await db.collection('revenuecat_webhook_events').doc(xferEvent.event.id).get()).data();
+  assert.equal(evDocFailed.status, 'failed');
+
+  // Retry exact same event.id after API recovers
+  apiOutage = false;
+  const xferRetry = await entitlements.processRevenueCatWebhook(db, xferEvent, 'sk_v2_test', { fetchFn: liveRcMock });
+  assert.equal(xferRetry.ok, true);
+  assert.equal(xferRetry.duplicate, undefined);
   assert.equal((await db.collection('user_entitlements').doc(uidA).get()).data().isRoyal, false);
   assert.equal((await db.collection('user_entitlements').doc(uidB).get()).data().isRoyal, true);
+  const evDocCompleted = (await db.collection('revenuecat_webhook_events').doc(xferEvent.event.id).get()).data();
+  assert.equal(evDocCompleted.status, 'completed');
+  assert.equal(evDocCompleted.attemptCount, 2);
 
   // Out-of-order older event (timestamp 1000 < 4000) without live RC key does NOT revert User B
   const stale = await entitlements.processRevenueCatWebhook(
