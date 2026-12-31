@@ -9,8 +9,10 @@ import { BackHandler, Linking, Platform, Share } from 'react-native';
 import type { ConciergeContext } from '../PremiumFlow';
 
 import { isSaved, toggleSaved, type MobileFavorite } from '../favorites';
-
+import { resolveHotelId } from '../PoiHotelVehicleData';
+import { getAuthenticatedCrowdUser } from '../crowdFeedService';
 import { loadMobileFavorites, saveMobileFavorites } from '../MobileStorage';
+import { subscribeMobileAuth } from '../mobileFirebaseAuth';
 
 import type { MobileLanguage } from '../mobileI18n';
 
@@ -43,7 +45,7 @@ const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
 
 
-const FREE_ACCESS_SCREENS: AppScreen[] = ['ai', 'itinerary', 'feed', 'map', 'profile', 'antiscam'];
+const FREE_ACCESS_SCREENS: AppScreen[] = ['ai', 'itinerary', 'feed', 'map', 'profile', 'antiscam', 'mytrip'];
 
 
 
@@ -115,9 +117,14 @@ export function RoyalRootNavigator(props: RoyalRootNavigatorProps) {
   const navigation = useAppNavigation(props.screen);
 
   const [favorites, setFavorites] = useState<MobileFavorite[]>([]);
+  const [activeUserId, setActiveUserId] = useState<string | null>(() => getAuthenticatedCrowdUser()?.uid || null);
   const [selectedRegion, setSelectedRegion] = useState<'all' | RegionalTourKey>('all');
   const [pendingTourId, setPendingTourId] = useState<string | null>(null);
   const [pendingPostId, setPendingPostId] = useState<string | null>(null);
+  const [pendingCatalogueItem, setPendingCatalogueItem] = useState<{
+    screen: 'destinations' | 'hotels' | 'packages' | 'vehicles';
+    id: string;
+  } | null>(null);
   const lastHandledUrlRef = useRef<string | null>(null);
 
   const tMain = useMemo(() => createMainAppTranslator(props.language), [props.language]);
@@ -136,10 +143,30 @@ export function RoyalRootNavigator(props: RoyalRootNavigatorProps) {
 
 
   useEffect(() => {
-
-    loadMobileFavorites().then(setFavorites).catch(() => undefined);
-
+    const unsub = subscribeMobileAuth((nextUser) => {
+      const nextUid = nextUser?.mode === 'firebase' ? nextUser.uid : null;
+      setActiveUserId((prev) => {
+        if (prev !== nextUid) {
+          // Immediately clear previous account's favorites so there is never a cross-account flash.
+          setFavorites([]);
+        }
+        return nextUid;
+      });
+    });
+    return unsub;
   }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    loadMobileFavorites(activeUserId)
+      .then((loaded) => {
+        if (mounted) setFavorites(loaded);
+      })
+      .catch(() => undefined);
+    return () => {
+      mounted = false;
+    };
+  }, [activeUserId]);
 
 
 
@@ -242,6 +269,27 @@ export function RoyalRootNavigator(props: RoyalRootNavigatorProps) {
     setPendingTourId(null);
   }, []);
 
+  const openFavoriteItem = useCallback((fav: MobileFavorite) => {
+    if (fav.type === 'poi' || fav.type === 'destination') {
+      setPendingCatalogueItem({ screen: 'destinations', id: fav.id });
+      navigation.navigateTo('destinations');
+    } else if (fav.type === 'hotel') {
+      setPendingCatalogueItem({ screen: 'hotels', id: resolveHotelId(fav.id) });
+      navigation.navigateTo('hotels');
+    } else if (fav.type === 'package') {
+      setPendingCatalogueItem({ screen: 'packages', id: fav.id });
+      navigation.navigateTo('packages');
+    } else {
+      setPendingCatalogueItem({ screen: 'vehicles', id: fav.id });
+      navigation.navigateTo('vehicles');
+    }
+    if (navigationRef.isReady()) navigationRef.navigate('Main');
+  }, [navigation]);
+
+  const handleCatalogueItemOpened = useCallback(() => {
+    setPendingCatalogueItem(null);
+  }, []);
+
   const openPaywall = useCallback(() => {
     props.onInterceptPremium('profile');
   }, [props]);
@@ -312,7 +360,7 @@ export function RoyalRootNavigator(props: RoyalRootNavigatorProps) {
 
     }
 
-    if (newScreen === 'ai' || newScreen === 'itinerary' || newScreen === 'antiscam') {
+    if (newScreen === 'ai' || newScreen === 'itinerary' || newScreen === 'antiscam' || newScreen === 'mytrip') {
 
       navigation.navigateTo(newScreen);
 
@@ -367,18 +415,12 @@ export function RoyalRootNavigator(props: RoyalRootNavigatorProps) {
 
 
   const toggleFavorite = useCallback(async (item: MobileFavorite) => {
-
     setFavorites((prev) => {
-
       const next = toggleSaved(prev, item);
-
-      void saveMobileFavorites(next);
-
+      void saveMobileFavorites(next, activeUserId);
       return next;
-
     });
-
-  }, []);
+  }, [activeUserId]);
 
 
 
@@ -455,6 +497,12 @@ export function RoyalRootNavigator(props: RoyalRootNavigatorProps) {
 
       handlePoiOpened,
 
+      pendingCatalogueItem,
+
+      openFavoriteItem,
+
+      handleCatalogueItemOpened,
+
       pendingPostId,
       openCrowdPost,
       handlePostOpened,
@@ -528,6 +576,12 @@ export function RoyalRootNavigator(props: RoyalRootNavigatorProps) {
       openPoiGuide,
 
       handlePoiOpened,
+
+      pendingCatalogueItem,
+
+      openFavoriteItem,
+
+      handleCatalogueItemOpened,
 
       pendingPostId,
       openCrowdPost,

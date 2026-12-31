@@ -23,8 +23,8 @@ export const productionConfig = {
     baseUrl: 'https://www.booking.com/searchresults.html',
   },
   subscriptions: [
-    { id: 'explorer', name: 'Explorer', price: 'Free', period: '', features: ['Browse all 50 destinations', 'View vehicle rentals', 'Basic map access', '3 AI chat messages per day'] },
-    { id: 'royal', name: 'Ceylon Royal', price: 'USD 1.99', period: 'month', features: ['Unlimited AI travel concierge', 'Smart AI itinerary generation', 'Premium hotel AI matching', 'Offline saved itineraries', 'Priority booking support', 'Ad-free experience', 'Exclusive travel deals'] },
+    { id: 'explorer', name: 'Explorer', price: 'Free', period: '', features: ['Browse all 50 destinations', 'View vehicle rentals', 'Basic map access', '5 AI concierge & 5 itinerary requests per day'] },
+    { id: 'royal', name: 'Ceylon Royal', price: 'USD 1.99', period: 'month', features: ['Expanded AI travel concierge', 'Smart AI itinerary generation', 'Premium hotel AI matching', 'Offline saved itineraries', 'Priority booking support', 'Ad-free experience', 'Exclusive travel deals'] },
   ],
   releaseChecklist: [
     'Configure Firebase Auth providers: Google and Apple',
@@ -37,21 +37,45 @@ export const productionConfig = {
   ],
 };
 
-export function bookingAffiliateUrl(destination: string) {
+export type BookingAffiliateOptions = {
+  checkIn?: string;
+  checkOut?: string;
+  guests?: number;
+};
+
+export function isAllowlistedBookingUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' && (parsed.hostname === 'www.booking.com' || parsed.hostname === 'booking.com');
+  } catch {
+    return false;
+  }
+}
+
+export function bookingAffiliateUrl(destination: string, options?: BookingAffiliateOptions) {
   const params = new URLSearchParams({
     ss: destination.trim() || 'Sri Lanka',
     aid: productionConfig.bookingAffiliate.affiliateId,
   });
+  if (options?.checkIn && /^\d{4}-\d{2}-\d{2}$/.test(options.checkIn)) {
+    params.set('checkin', options.checkIn);
+  }
+  if (options?.checkOut && /^\d{4}-\d{2}-\d{2}$/.test(options.checkOut)) {
+    params.set('checkout', options.checkOut);
+  }
+  if (typeof options?.guests === 'number' && Number.isFinite(options.guests) && options.guests >= 1 && options.guests <= 30) {
+    params.set('group_adults', String(Math.round(options.guests)));
+  }
   return `${productionConfig.bookingAffiliate.baseUrl}?${params.toString()}`;
 }
 
 export function openBookingAffiliateUrl(url: string) {
-  const target = url || bookingAffiliateUrl('Sri Lanka');
+  const candidate = url && isAllowlistedBookingUrl(url) ? url : bookingAffiliateUrl('Sri Lanka');
   if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.open === 'function') {
-    const opened = window.open(target, '_blank', 'noopener,noreferrer');
+    const opened = window.open(candidate, '_blank', 'noopener,noreferrer');
     if (opened) return Promise.resolve();
   }
-  return Linking.openURL(target);
+  return Linking.openURL(candidate);
 }
 
 export function bookingCtaLabel(language?: string) {

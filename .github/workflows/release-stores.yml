@@ -13,7 +13,7 @@ on:
           - android
           - ios
       profile:
-        description: 'EAS build profile (production = AAB/IPA for stores, preview = APK/internal)'
+        description: 'Both use live Firebase. Production builds store binaries. Preview builds internal test binaries.'
         required: true
         default: 'production'
         type: choice
@@ -21,15 +21,44 @@ on:
           - production
           - preview
       auto_submit:
-        description: 'Automatically submit to Google Play / Apple App Store Connect after build'
+        description: 'Submit the exact build created by this run after approval (default: build only)'
         required: true
         default: false
         type: boolean
 
 jobs:
-  eas-release:
+  quality-gates:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install & typecheck Expo client (strict)
+        working-directory: expo-client
+        run: |
+          npm ci --legacy-peer-deps
+          npm run typecheck
+          node ../scripts/eas-preflight.mjs
+      - name: Install & typecheck Admin CMS (strict)
+        run: |
+          npm ci
+          npx tsc --noEmit
+      - name: Build Functions & run mandatory test suites
+        run: |
+          npm --prefix functions ci
+          npm --prefix functions run build
+          node scripts/test-subscription-system.mjs
+          node scripts/test-app-enhancements.mjs
+          node scripts/test-environment-and-admin.mjs
+          node scripts/test-release-gaps-ported.mjs
 
+  eas-build:
+    needs: quality-gates
+    runs-on: ubuntu-latest
+    outputs:
+      android_build_id: ${{ steps.build_android.outputs.build_id }}
+      ios_build_id: ${{ steps.build_ios.outputs.build_id }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -39,12 +68,9 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Install Expo dependencies & run preflight
+      - name: Install Expo dependencies
         working-directory: expo-client
-        run: |
-          npm install --include=optional
-          npm run typecheck
-          node ../scripts/eas-preflight.mjs
+        run: npm ci --legacy-peer-deps
 
       - name: Setup Expo & EAS CLI
         uses: expo/expo-github-action@v8
@@ -52,15 +78,21 @@ jobs:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
 
-      - name: Build Android (EAS)
+      - name: Build Android (EAS — wait & capture exact Build ID)
+        id: build_android
         if: ${{ inputs.platform == 'all' || inputs.platform == 'android' }}
         working-directory: expo-client
         env:
           EXPO_PUBLIC_REVENUECAT_ANDROID_KEY: ${{ secrets.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY }}
         run: |
-          npx eas-cli build --platform android --profile ${{ inputs.profile }} --non-interactive --no-wait
+          BUILD_JSON=$(npx eas-cli build --platform android --profile ${{ inputs.profile }} --non-interactive --json)
+          BUILD_ID=$(echo "$BUILD_JSON" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log((Array.isArray(d) ? d[0] : d)?.id || '');")
+          if [ -z "$BUILD_ID" ]; then echo "ERROR: Empty Android EAS Build ID"; exit 1; fi
+          echo "build_id=$BUILD_ID" >> "$GITHUB_OUTPUT"
+          echo "Built exact Android EAS Build ID: $BUILD_ID"
 
-      - name: Build iOS (EAS)
+      - name: Build iOS (EAS — wait & capture exact Build ID)
+        id: build_ios
         if: ${{ inputs.platform == 'all' || inputs.platform == 'ios' }}
         working-directory: expo-client
         env:
@@ -74,25 +106,49 @@ jobs:
             printf '%s' "$APPLE_ASC_API_KEY_P8" > /tmp/AuthKey.p8
             export EXPO_ASC_API_KEY_PATH=/tmp/AuthKey.p8
           fi
-          npx eas-cli build --platform ios --profile ${{ inputs.profile }} --non-interactive --no-wait
+          BUILD_JSON=$(npx eas-cli build --platform ios --profile ${{ inputs.profile }} --non-interactive --json)
           rm -f /tmp/AuthKey.p8
+          BUILD_ID=$(echo "$BUILD_JSON" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log((Array.isArray(d) ? d[0] : d)?.id || '');")
+          if [ -z "$BUILD_ID" ]; then echo "ERROR: Empty iOS EAS Build ID"; exit 1; fi
+          echo "build_id=$BUILD_ID" >> "$GITHUB_OUTPUT"
+          echo "Built exact iOS EAS Build ID: $BUILD_ID"
 
-      - name: Submit latest Android build to Google Play
-        if: ${{ inputs.auto_submit && inputs.profile == 'production' && (inputs.platform == 'all' || inputs.platform == 'android') }}
+  eas-submit:
+    needs: eas-build
+    if: ${{ inputs.auto_submit == true && inputs.profile == 'production' }}
+    runs-on: ubuntu-latest
+    # Requires an explicit human approval gate configured in GitHub Environments.
+    environment: store-release-approval
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Expo & EAS CLI
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Submit EXACT Android build ID to Google Play
+        if: ${{ inputs.platform == 'all' || inputs.platform == 'android' }}
         working-directory: expo-client
         env:
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          ANDROID_BUILD_ID: ${{ needs.eas-build.outputs.android_build_id }}
         run: |
-          if [ -z "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" ]; then
-            echo "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON secret not set — skipping Android auto-submit."
-            exit 0
-          fi
+          if [ -z "$ANDROID_BUILD_ID" ]; then echo "ERROR: Missing Android Build ID for requested submit."; exit 1; fi
+          if [ -z "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" ]; then echo "ERROR: GOOGLE_PLAY_SERVICE_ACCOUNT_JSON secret missing."; exit 1; fi
           printf '%s' "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" > /tmp/google-play-sa.json
-          npx eas-cli submit --platform android --profile production --latest --non-interactive --key /tmp/google-play-sa.json
+          npx eas-cli submit --platform android --profile production --id "$ANDROID_BUILD_ID" --non-interactive --key /tmp/google-play-sa.json
           rm -f /tmp/google-play-sa.json
 
-      - name: Submit latest iOS build to App Store Connect
-        if: ${{ inputs.auto_submit && inputs.profile == 'production' && (inputs.platform == 'all' || inputs.platform == 'ios') }}
+      - name: Submit EXACT iOS build ID to App Store Connect
+        if: ${{ inputs.platform == 'all' || inputs.platform == 'ios' }}
         working-directory: expo-client
         env:
           APPLE_ASC_API_KEY_P8: ${{ secrets.APPLE_ASC_API_KEY_P8 }}
@@ -100,16 +156,14 @@ jobs:
           APPLE_ASC_API_KEY_ISSUER_ID: ${{ secrets.APPLE_ASC_API_KEY_ISSUER_ID }}
           APPLE_ASC_APP_ID: ${{ secrets.APPLE_ASC_APP_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          IOS_BUILD_ID: ${{ needs.eas-build.outputs.ios_build_id }}
         run: |
+          if [ -z "$IOS_BUILD_ID" ]; then echo "ERROR: Missing iOS Build ID for requested submit."; exit 1; fi
           if [ -z "$APPLE_ASC_API_KEY_P8" ] || [ -z "$APPLE_ASC_API_KEY_ID" ] || [ -z "$APPLE_ASC_API_KEY_ISSUER_ID" ] || [ -z "$APPLE_ASC_APP_ID" ]; then
-            echo "Apple App Store Connect API secrets not set — skipping iOS auto-submit."
-            exit 0
+            echo "ERROR: Apple App Store Connect API secrets missing."
+            exit 1
           fi
           printf '%s' "$APPLE_ASC_API_KEY_P8" > /tmp/AuthKey.p8
-          npx eas-cli submit --platform ios --profile production --latest --non-interactive \
-            --asc-app-id "$APPLE_ASC_APP_ID" \
-            --apple-team-id "$APPLE_TEAM_ID" \
-            --asc-api-key-path /tmp/AuthKey.p8 \
-            --asc-api-key-id "$APPLE_ASC_API_KEY_ID" \
-            --asc-api-key-issuer-id "$APPLE_ASC_API_KEY_ISSUER_ID"
+          node -e "const fs=require('fs'); const p='eas.json'; const o=JSON.parse(fs.readFileSync(p,'utf8')); o.submit.production.ios.ascAppId=process.env.APPLE_ASC_APP_ID; o.submit.production.ios.appleTeamId=process.env.APPLE_TEAM_ID; o.submit.production.ios.ascApiKeyPath='/tmp/AuthKey.p8'; o.submit.production.ios.ascApiKeyId=process.env.APPLE_ASC_API_KEY_ID; o.submit.production.ios.ascApiKeyIssuerId=process.env.APPLE_ASC_API_KEY_ISSUER_ID; fs.writeFileSync(p, JSON.stringify(o,null,2)+'\n');"
+          npx eas-cli submit --platform ios --profile production --id "$IOS_BUILD_ID" --non-interactive
           rm -f /tmp/AuthKey.p8

@@ -37,7 +37,7 @@ export function RoyalParallaxHero({ source, height = 430, scrollY, children, sty
       <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY }, { scale }] }]}>
         <ImageBackground source={source} resizeMode="cover" style={StyleSheet.absoluteFill} imageStyle={styles.image} />
       </Animated.View>
-      <LinearGradient colors={['rgba(0,0,0,0.08)', 'rgba(0,18,15,0.98)']} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={['#03191477','transparent','#03191412','#031914fa']} locations={[0,.29,.45,1]} style={StyleSheet.absoluteFill} />
       {children}
     </View>
   );

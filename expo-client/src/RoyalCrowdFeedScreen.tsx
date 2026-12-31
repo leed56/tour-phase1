@@ -22,15 +22,20 @@ import { matchPoiIdFromText } from './conciergeUtils';
 import {
   addCrowdCommentRemote,
   createCrowdFeedPost,
+  fetchBlockedAuthorsRemote,
   fetchCrowdFeedPosts,
   fetchPostEngagementRemote,
   fetchUserFollowsRemote,
   getAuthenticatedCrowdUser,
   mergeSampleAndLive,
+  reportCrowdContentRemote,
+  toggleBlockAuthorRemote,
   toggleCrowdLikeRemote,
   toggleUserFollowRemote,
   type CrowdFeedPost,
+  type CrowdReportReason,
 } from './crowdFeedService';
+import { trackEvent } from './analytics';
 import { royalHaptics } from './royalHaptics';
 import { MobileFadeIn, MobilePressableScale } from './MobileAnimated';
 import { MobileSkeletonFeed } from './MobileSkeleton';
@@ -252,15 +257,47 @@ export function RoyalCrowdFeedScreen({ onOpenPoi, highlightPostId, onHighlightHa
         /* ignore */
       }
     });
+    fetchBlockedAuthorsRemote().then((res) => {
+      if (res.ok && res.targetIds.length) {
+        setBlockedAuthorIds((prev) => Array.from(new Set([...prev, ...res.targetIds])));
+      }
+    }).catch(() => undefined);
   }, []);
 
-  const handleReportPost = (post: FeedPost) => {
-    royalHaptics.light();
+  const submitReport = (post: FeedPost, reason: CrowdReportReason) => {
     const isFr = language === 'fr';
     const next = Array.from(new Set([...reportedPostIds, post.id]));
     setReportedPostIds(next);
     AsyncStorage.setItem(REPORTED_POSTS_KEY, JSON.stringify(next)).catch(() => undefined);
-    showToast(isFr ? 'Publication signalée et masquée de votre fil.' : 'Post reported and hidden from your feed.');
+    void reportCrowdContentRemote({
+      targetType: 'post',
+      targetId: post.id,
+      reason,
+      details: `Reported post by ${post.username}`,
+    }).then((res) => {
+      trackEvent('ugc_report_submitted', { reason, synced: res.ok });
+    });
+    showToast(
+      isFr
+        ? 'Signalement envoyé à la modération et publication masquée.'
+        : 'Report sent to moderation team and post hidden from your feed.',
+    );
+  };
+
+  const handleReportPost = (post: FeedPost) => {
+    royalHaptics.light();
+    const isFr = language === 'fr';
+    Alert.alert(
+      isFr ? 'Signaler cette publication' : 'Report post',
+      isFr ? 'Sélectionnez un motif de signalement :' : 'Choose a reason for our moderation team:',
+      [
+        { text: isFr ? 'Spam' : 'Spam', onPress: () => submitReport(post, 'spam') },
+        { text: isFr ? 'Arnaque' : 'Scam / Fraud', onPress: () => submitReport(post, 'scam') },
+        { text: isFr ? 'Contenu inapproprié' : 'Inappropriate content', onPress: () => submitReport(post, 'inappropriate') },
+        { text: isFr ? 'Harcèlement' : 'Harassment', onPress: () => submitReport(post, 'harassment') },
+        { text: isFr ? 'Annuler' : 'Cancel', style: 'cancel' },
+      ],
+    );
   };
 
   const handleBlockAuthor = (post: FeedPost) => {
@@ -269,7 +306,14 @@ export function RoyalCrowdFeedScreen({ onOpenPoi, highlightPostId, onHighlightHa
     const next = Array.from(new Set([...blockedAuthorIds, post.authorId]));
     setBlockedAuthorIds(next);
     AsyncStorage.setItem(BLOCKED_AUTHORS_KEY, JSON.stringify(next)).catch(() => undefined);
-    showToast(isFr ? `${post.username} a été bloqué.` : `${post.username} has been blocked.`);
+    void toggleBlockAuthorRemote(post.authorId, true).then((res) => {
+      trackEvent('ugc_user_blocked', { synced: res.ok });
+    });
+    showToast(
+      isFr
+        ? `${post.username} a été bloqué sur vos appareils.`
+        : `${post.username} has been blocked across your account.`,
+    );
   };
 
   const persistAccountState = useCallback(async (userId: string, next: CrowdAccountState) => {
@@ -656,7 +700,7 @@ export function RoyalCrowdFeedScreen({ onOpenPoi, highlightPostId, onHighlightHa
     <View style={styles.root}>
       <RoyalScreenHeader
         title={tMain('crowd.title')}
-        subtitle={tMain('crowd.subtitle')}
+
         rightSlot={
           <View style={styles.headerActions}>
             <Pressable
@@ -833,7 +877,7 @@ function FeedPostCard({
               onPress={onToggleFollow}
               accessibilityRole="button"
               accessibilityState={{ selected: isFollowing }}
-              style={[styles.followPill, isFollowing && styles.followPillActive]}
+              hitSlop={7} style={[styles.followPill, isFollowing && styles.followPillActive]}
             >
               <Text style={[styles.followPillText, isFollowing && styles.followPillTextActive]}>
                 {isFollowing ? (isFr ? 'Suivi' : 'Following') : (isFr ? 'Suivre' : 'Follow')}
@@ -850,15 +894,17 @@ function FeedPostCard({
             {poiId && onOpenPoi ? <Ionicons name="chevron-forward" size={11} color={royalTheme.colors.goldSoft} /> : null}
           </Pressable>
         </View>
+      </View>
+
+      <ImageBackground source={post.image} style={styles.feedImage} imageStyle={styles.feedImageRadius}>
+        <LinearGradient colors={['rgba(0,0,0,0.04)', 'rgba(0,18,15,0.55)']} style={StyleSheet.absoluteFill} />
+        <View style={{position:'absolute',right:12,top:12,backgroundColor:'#041c18e8',borderRadius:16}}>
         {post.source === 'live' ? (
           <View style={styles.livePill}><Text style={styles.livePillText}>{tMain('crowd.postLive')}</Text></View>
         ) : (
           <View style={styles.curatedPill}><Text style={styles.curatedPillText}>{isFr ? 'Exemple' : 'Curated'}</Text></View>
         )}
-      </View>
-
-      <ImageBackground source={post.image} style={styles.feedImage} imageStyle={styles.feedImageRadius}>
-        <LinearGradient colors={['rgba(0,0,0,0.04)', 'rgba(0,18,15,0.55)']} style={StyleSheet.absoluteFill} />
+        </View>
         <View style={styles.imageLocation}>
           <Ionicons name="navigate" size={12} color={royalTheme.colors.gold} />
           <Text style={styles.imageLocationText}>{post.location.split(',')[0]}</Text>
@@ -875,15 +921,15 @@ function FeedPostCard({
       </View>
 
       <View style={styles.feedActions}>
-        <MobilePressableScale onPress={onLike} style={styles.actionItem}>
+        <MobilePressableScale onPress={onLike} style={styles.actionItem} pressableStyle={{flexDirection:'row',alignItems:'center',justifyContent:'center'}}>
           <Ionicons name={post.isLiked ? 'heart' : 'heart-outline'} size={18} color={post.isLiked ? '#e74c3c' : '#fff'} />
           <Text style={[styles.feedAction, post.isLiked && styles.feedActionLiked]}>{post.likes}</Text>
         </MobilePressableScale>
-        <MobilePressableScale onPress={onComment} style={styles.actionItem}>
+        <MobilePressableScale onPress={onComment} style={styles.actionItem} pressableStyle={{flexDirection:'row',alignItems:'center',justifyContent:'center'}}>
           <Ionicons name="chatbubble-outline" size={17} color="#fff" />
           <Text style={styles.feedAction}>{post.commentsCount}</Text>
         </MobilePressableScale>
-        <MobilePressableScale onPress={onShare} style={styles.actionItem}>
+        <MobilePressableScale onPress={onShare} style={styles.actionItem} pressableStyle={{flexDirection:'row',alignItems:'center',justifyContent:'center'}}>
           <Ionicons name="share-social-outline" size={17} color="#fff" />
           <Text style={styles.feedAction}>{tMain('crowd.share')}</Text>
         </MobilePressableScale>
@@ -965,7 +1011,7 @@ const webScrollStyle: ViewStyle | undefined = Platform.OS === 'web'
   : undefined;
 
 const styles = StyleSheet.create({
-  root: { flex: 1, paddingHorizontal: 18, paddingTop: 12 },
+  root: { flex: 1, width:'100%',maxWidth:680,alignSelf:'center',paddingHorizontal: 16, paddingTop: 12 },
   previewBanner: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -1050,14 +1096,14 @@ const styles = StyleSheet.create({
   feedCardInner: { padding: 14, gap: 10 },
   feedUser: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  feedName: { color: royalTheme.colors.text, fontFamily: royalFonts.uiExtraBold, fontSize: 14 },
+  feedName: { flexShrink:1, color: royalTheme.colors.text, fontFamily: royalFonts.uiExtraBold, fontSize: 14 },
   followPill: {
     borderRadius: 999,
     borderWidth: 1,
     borderColor: 'rgba(244,183,68,0.34)',
     backgroundColor: 'rgba(244,183,68,0.08)',
     paddingHorizontal: 9,
-    paddingVertical: 3,
+    paddingVertical: 6,
   },
   followPillActive: {
     borderColor: royalTheme.colors.gold,
@@ -1075,24 +1121,12 @@ const styles = StyleSheet.create({
     marginLeft: 6,
   },
   curatedPillText: { color: royalTheme.colors.goldSoft, fontSize: 9, fontFamily: royalFonts.uiBold, letterSpacing: 0.6 },
-  locationPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    alignSelf: 'flex-start',
-    marginTop: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: royalTheme.radius.pill,
-    borderWidth: 1,
-    borderColor: royalTheme.colors.border,
-    backgroundColor: royalTheme.colors.goldSurface,
-  },
-  feedMeta: { color: royalTheme.colors.textMuted, fontSize: 10, fontFamily: royalFonts.uiSemiBold },
+  locationPill: {flexDirection:'row',alignItems:'center',gap:4,minHeight:28},
+  feedMeta: { flexShrink:1, color: royalTheme.colors.textMuted, fontSize: 12, fontFamily: royalFonts.uiSemiBold },
   feedTime: { color: royalTheme.colors.gold, fontSize: 11, fontFamily: royalFonts.uiBold },
   livePill: { borderRadius: 999, borderWidth: 1, borderColor: 'rgba(74,222,128,0.35)', backgroundColor: 'rgba(74,222,128,0.12)', paddingHorizontal: 8, paddingVertical: 3, marginLeft: 6 },
   livePillText: { color: '#4ade80', fontSize: 9, fontFamily: royalFonts.uiBlack, letterSpacing: 1 },
-  feedImage: { height: 220, borderRadius: 16, overflow: 'hidden' },
+  feedImage: { aspectRatio: 1.36, width:'100%', borderRadius: 16, overflow: 'hidden' },
   feedImageRadius: { width: '100%', height: '100%', borderRadius: 16 },
   imageLocation: {
     position: 'absolute',
@@ -1120,11 +1154,11 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   tagChipText: { color: royalTheme.colors.gold, fontSize: 10, fontFamily: royalFonts.uiExtraBold },
-  feedActions: { flexDirection: 'row', gap: 18, marginTop: 4 },
+  feedActions: { flexDirection: 'row',alignItems:'center',flexWrap:'wrap', gap: 3, marginTop: 4 },
   feedAction: { color: 'rgba(255,255,255,0.78)', fontSize: 12, marginLeft: 6, fontFamily: royalFonts.uiBold },
   feedActionLiked: { color: '#e74c3c', fontFamily: royalFonts.uiExtraBold },
-  actionItem: { flexDirection: 'row', alignItems: 'center' },
-  modActionBtn: { padding: 6, borderRadius: 12 },
+  actionItem: { minWidth:44, minHeight:44 },
+  modActionBtn: { width:44,height:44,alignItems:'center',justifyContent:'center',padding: 6, borderRadius: 12 },
   commentsSection: { marginTop: 6, borderTopWidth: 1, borderTopColor: royalTheme.colors.border, paddingTop: 12 },
   commentList: { gap: 10, marginBottom: 12 },
   commentRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },

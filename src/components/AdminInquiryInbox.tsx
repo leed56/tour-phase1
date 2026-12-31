@@ -15,6 +15,7 @@ function statusClass(status: BookingInquiryStatus) {
 export default function AdminInquiryInbox() {
   const [items, setItems] = useState<BookingInquiry[]>([]);
   const [activeStatus, setActiveStatus] = useState<BookingInquiryStatus | 'all'>('all');
+  const [searchRef, setSearchRef] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
@@ -36,9 +37,18 @@ export default function AdminInquiryInbox() {
   }, []);
 
   const filteredItems = useMemo(() => {
-    if (activeStatus === 'all') return items;
-    return items.filter((item) => item.status === activeStatus);
-  }, [activeStatus, items]);
+    const q = searchRef.trim().toLowerCase();
+    return items.filter((item) => {
+      if (activeStatus !== 'all' && item.status !== activeStatus) return false;
+      if (!q) return true;
+      return (
+        (item.referenceNumber || '').toLowerCase().includes(q) ||
+        item.id.toLowerCase().includes(q) ||
+        item.customerName.toLowerCase().includes(q) ||
+        (item.itemTitle || '').toLowerCase().includes(q)
+      );
+    });
+  }, [activeStatus, items, searchRef]);
 
   const counts = useMemo(() => {
     return statusLabels.reduce<Record<BookingInquiryStatus, number>>((acc, status) => {
@@ -98,6 +108,15 @@ export default function AdminInquiryInbox() {
         ))}
       </div>
 
+      <div className="mt-4">
+        <input
+          value={searchRef}
+          onChange={(e) => setSearchRef(e.target.value)}
+          placeholder="Search by reference (CRT-...), guest, or item..."
+          className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-gold/40 focus:outline-none"
+        />
+      </div>
+
       <div className="mt-5 space-y-3">
         {!isLoading && filteredItems.length === 0 && (
           <div className="rounded-2xl border border-white/10 bg-white/5 p-5 text-sm text-white/50">
@@ -111,6 +130,7 @@ export default function AdminInquiryInbox() {
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-semibold text-white">{item.customerName || 'Guest Inquiry'}</h3>
+                  {item.referenceNumber && <span className="rounded-full border border-gold/40 bg-black/30 px-2 py-1 font-mono text-[10px] tracking-wide text-gold">{item.referenceNumber}</span>}
                   <span className={`rounded-full border px-2 py-1 text-[10px] uppercase tracking-widest ${statusClass(item.status)}`}>{item.status}</span>
                   <span className="rounded-full border border-white/10 bg-black/20 px-2 py-1 text-[10px] uppercase tracking-widest text-white/40">{item.source}</span>
                 </div>

@@ -10,12 +10,12 @@ type RoyalIconButtonProps = {
   accessibilityLabel?: string;
 };
 
-export function RoyalIconButton({ icon, onPress, size = 38, style, accessibilityLabel }: RoyalIconButtonProps) {
+export function RoyalIconButton({ icon, onPress, size = 44, style, accessibilityLabel }: RoyalIconButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel || icon.replace(/-/g, ' ')}
-      onPress={onPress}
+      hitSlop={4} onPress={onPress}
       style={[styles.button, { width: size, height: size, borderRadius: size / 2 }, style]}
     >
       <Ionicons name={icon} size={20} color={royalTheme.colors.text} />
@@ -25,7 +25,7 @@ export function RoyalIconButton({ icon, onPress, size = 38, style, accessibility
 
 const styles = StyleSheet.create({
   button: {
-    backgroundColor: royalTheme.colors.surfaceStrong,
+    backgroundColor: 'rgba(20,49,43,.85)',
     alignItems: 'center',
     justifyContent: 'center',
   },

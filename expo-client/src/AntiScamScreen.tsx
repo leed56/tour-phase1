@@ -48,12 +48,12 @@ export function AntiScamScreen({ onBack }: { onBack: () => void }) {
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
         
         <View style={s.headerBox}>
-          <Ionicons name="shield-checkmark" size={32} color="#f4b744" />
+          <Ionicons name="shield-checkmark" size={32} color="#f1c575" />
           <Text style={[s.headerTitle, { textAlign }]}>{tAnti('antiscam.title')}</Text>
           <Text style={[s.headerSub, { textAlign }]}>{tAnti('antiscam.subtitle')}</Text>
         </View>
 
-        <Text style={[s.h2, { textAlign }]}>🛺 {tAnti('antiscam.tukTuk.title')}</Text>
+        <Text style={[s.h2, { textAlign }]}>{tAnti('antiscam.tukTuk.title')}</Text>
         <View style={s.card}>
           <Text style={[s.p, { textAlign }]}>{tAnti('antiscam.tukTuk.desc')}</Text>
           <View style={[s.inputRow, { flexDirection: rowDirection }]}>
@@ -152,7 +152,7 @@ function TrapCard({ title, desc, icon, rowDirection, textAlign }: { title: strin
   return (
     <View style={s.card}>
       <View style={[s.trapHeader, { flexDirection: rowDirection }]}>
-        <Ionicons name={icon} size={22} color="#f4b744" />
+        <Ionicons name={icon} size={22} color="#f1c575" />
         <Text style={[s.trapTitle, { textAlign }]}>{title}</Text>
       </View>
       <Text style={[s.p, { textAlign }]}>{desc}</Text>
@@ -166,38 +166,38 @@ function Top({ title, onBack, textAlign, rowDirection }: { title: string; onBack
       <Pressable onPress={onBack} style={s.backBtn} accessibilityRole="button" accessibilityLabel="Back">
         <Ionicons name={rowDirection === 'row-reverse' ? 'chevron-forward' : 'chevron-back'} size={24} color="#fff" />
       </Pressable>
-      <Text style={[s.topTitle, { textAlign }]}>{title}</Text>
-      <View style={{ width: 40 }} />
+      <Text style={s.topTitle}>{title}</Text>
+      <View style={{ width: 44 }} />
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#00120f' },
-  top: { height: 60, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)' },
-  backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
-  topTitle: { flex: 1, textAlign: 'center', color: '#fff', fontSize: 17, fontFamily: royalFonts.uiBold },
-  content: { padding: 16, paddingBottom: 120 },
-  headerBox: { alignItems: 'center', paddingVertical: 24, marginBottom: 4 },
-  headerTitle: { color: '#fff', fontSize: 26, fontFamily: royalFonts.uiBlack, marginTop: 12 },
-  headerSub: { color: '#f4b744', fontSize: 13, marginTop: 4, letterSpacing: 0.5 },
+  page: { flex: 1, width:'100%',maxWidth:700,alignSelf:'center',backgroundColor:'#041c18' },
+  top: { minHeight: 60, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)' },
+  backBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
+  topTitle: { flex: 1, textAlign: 'center', color: '#fff', fontSize: 20, fontFamily: royalFonts.uiBold },
+  content: { padding: 16, paddingBottom: 48 },
+  headerBox: { alignItems: 'center', paddingVertical: 20, marginBottom: 8,backgroundColor:'#103830',borderRadius:20 },
+  headerTitle: { color: '#fff', fontSize: 26, fontFamily: royalFonts.display, marginTop: 12 },
+  headerSub: { color: '#f1c575', fontSize: 13, marginTop: 4, letterSpacing: 0.5 },
   h2: { color: '#fff', fontSize: 18, fontFamily: royalFonts.uiBlack, marginBottom: 12, marginTop: 28 },
   card: { backgroundColor: 'rgba(255,255,255,0.04)', borderRadius: 18, padding: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)', marginBottom: 12 },
   p: { color: 'rgba(255,255,255,0.7)', fontSize: 14, lineHeight: 22 },
   inputRow: { flexDirection: 'row', alignItems: 'center', marginTop: 16, marginBottom: 14 },
-  input: { flex: 1, height: 52, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 12, paddingHorizontal: 16, color: '#fff', fontSize: 18, fontFamily: royalFonts.uiSemiBold, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
-  inputLabel: { color: '#aaa', fontSize: 16, marginLeft: 12 },
+  input: { flex: 1, minWidth:0, height: 52, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 12, paddingHorizontal: 16, color: '#fff', fontSize: 18, fontFamily: royalFonts.uiSemiBold, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
+  inputLabel: { flexShrink:1,maxWidth:'40%',color:'#c6d9d4', fontSize: 16, marginLeft: 12 },
   currencyRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: 14 },
-  currChip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: 'rgba(255,255,255,0.05)' },
-  currChipActive: { borderColor: '#f4b744', backgroundColor: 'rgba(244,183,68,0.15)' },
+  currChip: { minHeight:44,justifyContent:'center',paddingHorizontal:14, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: 'rgba(255,255,255,0.05)' },
+  currChipActive: { borderColor: '#f1c575', backgroundColor: 'rgba(244,183,68,0.15)' },
   currText: { color: 'rgba(255,255,255,0.7)', fontSize: 12, fontFamily: royalFonts.uiExtraBold },
-  currTextActive: { color: '#f4b744' },
+  currTextActive: { color: '#f1c575' },
   resultBox: { backgroundColor: 'rgba(244,183,68,0.08)', borderRadius: 12, padding: 16, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(244,183,68,0.28)' },
-  resultLabel: { color: '#f4b744', fontSize: 11, fontFamily: royalFonts.uiBlack, letterSpacing: 1.2, marginBottom: 6 },
-  resultValue: { color: '#fff', fontSize: 28, fontFamily: royalFonts.uiBlack },
-  resultSub: { color: 'rgba(255,255,255,0.5)', fontSize: 16, fontFamily: royalFonts.uiSemiBold },
+  resultLabel: { color: '#f1c575', fontSize: 11, fontFamily: royalFonts.uiBlack, letterSpacing: 1.2, marginBottom: 6 },
+  resultValue: { textAlign:'center',color: '#fff', fontSize: 24, fontFamily: royalFonts.uiBlack },
+  resultSub: { color: '#c6d9d4', fontSize: 16, fontFamily: royalFonts.uiSemiBold },
   trapHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
-  trapTitle: { color: '#f4b744', fontSize: 15, fontFamily: royalFonts.uiExtraBold, flex: 1 },
+  trapTitle: { color: '#f1c575', fontSize: 15, fontFamily: royalFonts.uiExtraBold, flex: 1 },
   safetyBox: { marginTop: 28, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(74,222,128,0.25)', backgroundColor: 'rgba(74,222,128,0.07)', padding: 16, gap: 8 },
   safetyTitle: { color: '#4ade80', fontSize: 15, fontFamily: royalFonts.uiBlack },
   safetyText: { color: 'rgba(255,255,255,0.7)', fontSize: 13, lineHeight: 20 },

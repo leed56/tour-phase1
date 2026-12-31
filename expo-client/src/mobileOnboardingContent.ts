@@ -101,7 +101,7 @@ const makeContent = (
       ...slides[3],
       features: slides[3].features || [
         { icon: icons.smartPlan, label: 'Smart Plan' },
-        { icon: icons.realTime, label: 'Real-time Suggestions' },
+        { icon: icons.realTime, label: 'Curated Suggestions' },
         { icon: icons.deals, label: 'Best Deals' },
       ],
     },
@@ -110,11 +110,11 @@ const makeContent = (
 });
 
 const enLogin: MobileLoginContent = {
-  kicker: 'Welcome Back',
+  kicker: 'Welcome back',
   title: 'Your royal travel companion',
   text: 'Preview as guest now. Later we can connect Firebase login, saved trips and booking history.',
   demo: 'Demo access',
-  continue: 'Continue as Guest',
+  continue: 'Continue as guest',
   firebase: 'Firebase Auth',
   signIn: 'Sign in',
   createAccount: 'Create account',
@@ -129,24 +129,24 @@ const content: Record<MobileLanguage, IntroContent> = {
   en: makeContent(
     {
       badge: 'Traveller Safety',
-      title: 'Travel confidently across Sri Lanka',
-      text: 'The app helps you notice weather, floods, landslides and crowded places before you travel.',
+      title: 'Before you set out',
+      text: 'Check local conditions and official travel advice before you leave.',
       crowdTitle: 'CrowdFeed keeps the island visible',
       crowdText: 'Travelers can share road crowding, weather changes and place conditions so everyone plans smarter.',
       button: 'Continue safely',
     },
     [
-      { title: 'Weather alerts', text: 'Check heavy rain, storms and route changes before leaving.' },
+      { title: 'Weather', text: 'Check heavy rain, storms and route changes before leaving.' },
       { title: 'Landslide zones', text: 'Hill-country warnings help you choose safer roads and times.' },
-      { title: 'Flood updates', text: 'Avoid flooded streets, river crossings and delayed routes.' },
-      { title: 'Live crowd reports', text: 'CrowdFeed highlights busy places, delays and local tips.' },
+      { title: 'Flooding', text: 'Avoid flooded streets, river crossings and delayed routes.' },
+      { title: 'Traveler reports', text: 'CrowdFeed highlights busy places, delays and local tips.' },
     ],
     [
-      { title: 'Welcome to Ceylon Royal Travels', text: 'Explore the beauty of Sri Lanka with premium care.' },
-      { title: 'Discover Amazing Places', text: 'Handpicked POIs, attractions and hidden gems.' },
+      { title: 'Welcome to Sri Lanka', text: 'Find quiet coves, ancient cities and misty tea country with Ceylon Royal.' },
+      { title: 'Find your next stop', text: 'Explore by region and save the places you want to visit.' },
       {
-        title: 'Stay, Ride & Experience',
-        text: 'Verified stays, private vehicles and curated packages in one premium app.',
+        title: 'Make the journey yours',
+        text: 'Browse stays, request a private driver and compare regional tours.',
         experienceCards: [
           { icon: icons.hotel, title: 'Premium Stays', text: 'Verified hotels & unique stays' },
           { icon: icons.car, title: 'Private Vehicles', text: 'Reliable cars with professional drivers' },
@@ -154,11 +154,11 @@ const content: Record<MobileLanguage, IntroContent> = {
         ],
       },
       {
-        title: 'AI-Powered Itineraries',
-        text: 'Plan smarter, travel better with AI recommendations.',
+        title: 'Plan day by day',
+        text: 'Tell the concierge what you love and shape a route around your time and interests.',
         features: [
           { icon: icons.smartPlan, label: 'Smart Plan' },
-          { icon: icons.realTime, label: 'Real-time Suggestions' },
+          { icon: icons.realTime, label: 'Curated Suggestions' },
           { icon: icons.deals, label: 'Best Deals' },
         ],
       },
@@ -168,17 +168,17 @@ const content: Record<MobileLanguage, IntroContent> = {
   fr: makeContent(
     {
       badge: 'Securite voyageur',
-      title: 'Voyagez sereinement au Sri Lanka',
-      text: 'L app vous aide a suivre meteo, inondations, glissements de terrain et lieux bondes.',
-      crowdTitle: 'CrowdFeed rend l ile plus visible',
-      crowdText: 'Les voyageurs partagent foule, meteo et conditions locales pour mieux planifier.',
+      title: 'Avant de partir',
+      text: 'Consultez les conditions locales et les avis officiels avant de prendre la route.',
+      crowdTitle: 'Notes voyageurs CrowdFeed',
+      crowdText: 'Les voyageurs partagent leurs retours recents sur les lieux et les routes pour mieux planifier.',
       button: 'Continuer en securite',
     },
     [
-      { title: 'Alertes meteo', text: 'Verifiez fortes pluies, orages et changements de route.' },
-      { title: 'Zones de glissement', text: 'Les alertes en montagne aident a choisir des routes plus sures.' },
-      { title: 'Inondations', text: 'Evitez rues inondees, passages de riviere et retards.' },
-      { title: 'CrowdFeed en direct', text: 'Voyez les lieux charges, delais et conseils locaux.' },
+      { title: 'Meteo locale', text: 'Verifiez les previsions officielles avant un trajet en montagne ou sur la cote.' },
+      { title: 'Zones de glissement', text: 'Suivez les avis officiels en region montagneuse lors de fortes pluies.' },
+      { title: 'Inondations', text: 'Renseignez-vous localement avant de traverser des routes basses.' },
+      { title: 'Retours voyageurs', text: 'CrowdFeed partage des notes publiees par des voyageurs sur les lieux visites.' },
     ],
     [
       { title: 'Bienvenue chez Ceylon Royal Travels', text: 'Explorez la beaute du Sri Lanka avec un service premium.' },
@@ -197,7 +197,7 @@ const content: Record<MobileLanguage, IntroContent> = {
         text: 'Planifiez plus intelligemment avec des recommandations IA.',
         features: [
           { icon: icons.smartPlan, label: 'Plan malin' },
-          { icon: icons.realTime, label: 'Suggestions directes' },
+          { icon: icons.realTime, label: 'Suggestions locales' },
           { icon: icons.deals, label: 'Meilleures offres' },
         ],
       },
@@ -250,7 +250,7 @@ const content: Record<MobileLanguage, IntroContent> = {
         text: 'Planen Sie smarter mit KI-Empfehlungen.',
         features: [
           { icon: icons.smartPlan, label: 'Smart Plan' },
-          { icon: icons.realTime, label: 'Live Tipps' },
+          { icon: icons.realTime, label: 'Kuratierte Tipps' },
           { icon: icons.deals, label: 'Beste Deals' },
         ],
       },
@@ -303,7 +303,7 @@ const content: Record<MobileLanguage, IntroContent> = {
         text: 'Планируйте умнее с рекомендациями AI.',
         features: [
           { icon: icons.smartPlan, label: 'Умный план' },
-          { icon: icons.realTime, label: 'Live советы' },
+          { icon: icons.realTime, label: 'Подобранные советы' },
           { icon: icons.deals, label: 'Лучшие цены' },
         ],
       },
@@ -356,7 +356,7 @@ const content: Record<MobileLanguage, IntroContent> = {
         text: 'خطط بذكاء وسافر أفضل مع توصيات AI.',
         features: [
           { icon: icons.smartPlan, label: 'خطة ذكية' },
-          { icon: icons.realTime, label: 'اقتراحات مباشرة' },
+          { icon: icons.realTime, label: 'اقتراحات مختارة' },
           { icon: icons.deals, label: 'أفضل عروض' },
         ],
       },
@@ -409,7 +409,7 @@ const content: Record<MobileLanguage, IntroContent> = {
         text: 'AIのおすすめで賢く旅を計画。',
         features: [
           { icon: icons.smartPlan, label: 'スマートプラン' },
-          { icon: icons.realTime, label: 'リアルタイム提案' },
+          { icon: icons.realTime, label: '厳選された提案' },
           { icon: icons.deals, label: 'お得情報' },
         ],
       },
@@ -462,7 +462,7 @@ const content: Record<MobileLanguage, IntroContent> = {
         text: '用AI推荐更聪明地旅行。',
         features: [
           { icon: icons.smartPlan, label: '智能计划' },
-          { icon: icons.realTime, label: '实时建议' },
+          { icon: icons.realTime, label: '精选建议' },
           { icon: icons.deals, label: '优惠' },
         ],
       },
@@ -515,7 +515,7 @@ const content: Record<MobileLanguage, IntroContent> = {
         text: 'AI 추천으로 더 스마트하게 여행하세요.',
         features: [
           { icon: icons.smartPlan, label: '스마트 플랜' },
-          { icon: icons.realTime, label: '실시간 추천' },
+          { icon: icons.realTime, label: '엄선된 추천' },
           { icon: icons.deals, label: '최고 혜택' },
         ],
       },
@@ -568,7 +568,7 @@ const content: Record<MobileLanguage, IntroContent> = {
         text: 'Pianifica meglio con raccomandazioni AI.',
         features: [
           { icon: icons.smartPlan, label: 'Piano smart' },
-          { icon: icons.realTime, label: 'Suggerimenti live' },
+          { icon: icons.realTime, label: 'Suggerimenti curati' },
           { icon: icons.deals, label: 'Migliori offerte' },
         ],
       },
@@ -621,7 +621,7 @@ const content: Record<MobileLanguage, IntroContent> = {
         text: 'Planuj madrzej z rekomendacjami AI.',
         features: [
           { icon: icons.smartPlan, label: 'Smart plan' },
-          { icon: icons.realTime, label: 'Sugestie live' },
+          { icon: icons.realTime, label: 'Sugestie wybrane' },
           { icon: icons.deals, label: 'Najlepsze oferty' },
         ],
       },
@@ -674,7 +674,7 @@ const content: Record<MobileLanguage, IntroContent> = {
         text: 'AI सुझावों से बेहतर यात्रा करें।',
         features: [
           { icon: icons.smartPlan, label: 'स्मार्ट प्लान' },
-          { icon: icons.realTime, label: 'रीयल-टाइम सुझाव' },
+          { icon: icons.realTime, label: 'चुनिंदा सुझाव' },
           { icon: icons.deals, label: 'बेस्ट डील्स' },
         ],
       },
@@ -727,7 +727,7 @@ const content: Record<MobileLanguage, IntroContent> = {
         text: 'AI பரிந்துரைகளுடன் சிறப்பாக திட்டமிடுங்கள்.',
         features: [
           { icon: icons.smartPlan, label: 'ஸ்மார்ட் திட்டம்' },
-          { icon: icons.realTime, label: 'நேரடி பரிந்துரைகள்' },
+          { icon: icons.realTime, label: 'தேர்ந்தெடுக்கப்பட்ட பரிந்துரைகள்' },
           { icon: icons.deals, label: 'சிறந்த சலுகைகள்' },
         ],
       },
@@ -780,7 +780,7 @@ const content: Record<MobileLanguage, IntroContent> = {
         text: 'AI නිර්දේශ සමඟ හොඳින් සැලසුම් කරන්න.',
         features: [
           { icon: icons.smartPlan, label: 'ස්මාර්ට් සැලසුම' },
-          { icon: icons.realTime, label: 'සජීවී යෝජනා' },
+          { icon: icons.realTime, label: 'තෝරාගත් යෝජනා' },
           { icon: icons.deals, label: 'හොඳම දීමනා' },
         ],
       },
@@ -833,7 +833,7 @@ const content: Record<MobileLanguage, IntroContent> = {
         text: 'Plan slimmer met AI-aanbevelingen.',
         features: [
           { icon: icons.smartPlan, label: 'Slim plan' },
-          { icon: icons.realTime, label: 'Live suggesties' },
+          { icon: icons.realTime, label: 'Geselecteerde tips' },
           { icon: icons.deals, label: 'Beste deals' },
         ],
       },

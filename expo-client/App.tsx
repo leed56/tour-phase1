@@ -154,7 +154,7 @@ export default function App() {
 
   const introShell = (child: ReactNode) => (
     <SafeAreaProvider>
-      <SafeAreaView style={[styles.introSafe, Platform.OS === 'web' && styles.webRoot]} edges={['top', 'left', 'right']}>
+      <SafeAreaView style={[styles.introSafe, Platform.OS === 'web' && styles.webRoot]} edges={['top', 'left', 'right', 'bottom']}>
         <StatusBar style="light" />
         {child}
       </SafeAreaView>
@@ -276,13 +276,9 @@ const styles = StyleSheet.create({
     height: '100dvh' as unknown as number,
     maxHeight: '100dvh' as unknown as number,
     overflow: 'hidden' as const,
-    // Without a width cap, wide desktop browsers stretch mobile-designed
-    // layouts across the full window. Fixed-height image cells (like the
-    // onboarding collage) then get cropped by `cover` on a much wider/shorter
-    // box than intended, clipping subjects positioned toward the top of the
-    // source photo. Cap to a phone-like width and center on wider screens.
+    // Use the same tablet breakpoints as the mobile screens in browser previews.
     width: '100%' as unknown as number,
-    maxWidth: 480,
+    maxWidth: 1024,
     marginLeft: 'auto' as unknown as number,
     marginRight: 'auto' as unknown as number,
   } as const) : {},

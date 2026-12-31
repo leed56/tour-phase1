@@ -1,8 +1,10 @@
+import { ImageBackground } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { matchPoiIdFromText } from './conciergeUtils';
-import { FREE_TIER_DAILY_LIMIT, getItineraryUsageCount, incrementItineraryUsageCount } from './freeTierLimits';
+import { FREE_TIER_DAILY_LIMIT, getItineraryUsageCount, incrementItineraryUsageCount, setItineraryUsageCount } from './freeTierLimits';
 import { buildMobileWhatsAppUrl, loadMobileBookingSettings, type MobileBookingSettings } from './mobileBookingSettings';
 import { MobileSkeletonPanel } from './MobileSkeleton';
 import { MobileFavorite } from './favorites';
@@ -33,12 +35,14 @@ import {
   routeTitleSuffix,
 } from './itineraryDayContent';
 import { saveGeneratedItinerary } from './savedItineraries';
+import { convertGeneratedItineraryToTrip, loadScopedTrips, saveScopedTrips, syncTripToCloud } from './tripPlannerService';
+import { getAuthenticatedCrowdUser } from './crowdFeedService';
 import { getSubscriptionStatus, purchaseRoyalSubscription, restoreRoyalSubscription, type SubStatus } from './SubscriptionState';
 import { SubscriptionPaywallScreen } from './SubscriptionPaywallScreen';
 import { buildLuxuryRouteSuggestions } from './TravelRecommendation';
-import { createTourismBookingInquiry, GeneratedItinerary, generateTourismItinerary } from './tourismApi';
+import { generateTourismItineraryDetailed, type GeneratedItinerary } from './tourismApi';
 import { loadMobileUser } from './AuthStorage';
-import { saveBookingRequest } from './BookingStorage';
+import { submitBookingInquiryOnce } from './BookingStorage';
 import { REGIONAL_FILTER_OPTIONS, getHotelsForRegion, getRegionalTourByKey, type RegionalTourKey } from './regionalToursData';
 import { getExtraCopy, getLocalizedRegionOptions } from './extraI18n';
 import { hotels as allHotels, pois as allPois } from './PoiHotelVehicleData';
@@ -156,6 +160,12 @@ export function ItineraryGeneratorPreview({
   const [generated, setGenerated] = useState(false);
   const [quoteOpen, setQuoteOpen] = useState(false);
   const [quoteSent, setQuoteSent] = useState(false);
+  const [quoteSubmitting, setQuoteSubmitting] = useState(false);
+  const [quoteReference, setQuoteReference] = useState<string | null>(null);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [quoteNotice, setQuoteNotice] = useState<string | null>(null);
+  const [quoteEmail, setQuoteEmail] = useState('');
+  const [quotePhone, setQuotePhone] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saved' | 'failed'>('idle');
@@ -224,6 +234,9 @@ export function ItineraryGeneratorPreview({
     setGenerated(false);
     setQuoteOpen(false);
     setQuoteSent(false);
+    setQuoteReference(null);
+    setQuoteError(null);
+    setQuoteNotice(null);
     setApiItinerary(null);
     setApiStatus('idle');
     setSaveStatus('idle');
@@ -241,7 +254,7 @@ export function ItineraryGeneratorPreview({
       const regionInterests = activeRegionalTour
         ? [`${activeRegionalTour.title}`, `Sri Lanka ${activeRegionalTour.region} region`, activeRegionalTour.routeSummary]
         : [];
-      result = await generateTourismItinerary({
+      const apiRes = await generateTourismItineraryDetailed({
         language,
         days: tripDays,
         travelers,
@@ -251,8 +264,26 @@ export function ItineraryGeneratorPreview({
         halalFriendly,
         familyFriendly,
       });
-      if (result) {
-        status = isRealGeminiResult(result, 'live') ? 'live' : 'fallback';
+      if (apiRes.ok) {
+        result = apiRes.data;
+        // Preserve exact server source: never disguise curated_fallback as live Gemini AI.
+        status = apiRes.source === 'gemini' ? 'live' : 'fallback';
+        const quotaConsumed = apiRes.quota?.consumed ?? (status === 'live');
+        if (subStatus === 'free') {
+          if (apiRes.quota && apiRes.quota.limit > 0 && apiRes.quota.remaining >= 0) {
+            const used = Math.max(0, apiRes.quota.limit - apiRes.quota.remaining);
+            setGenerationCount(used);
+            await setItineraryUsageCount(used);
+          } else if (status === 'live' && quotaConsumed) {
+            const newCount = await incrementItineraryUsageCount();
+            setGenerationCount(newCount);
+          }
+        }
+      } else if (apiRes.code === 'QUOTA_EXCEEDED' || apiRes.code === 'ANON_QUOTA_EXCEEDED') {
+        if (apiRes.quota?.limit && apiRes.quota.limit > 0) setGenerationCount(apiRes.quota.limit);
+        setShowPaywall(true);
+        setIsGenerating(false);
+        return;
       }
     }
 
@@ -260,11 +291,6 @@ export function ItineraryGeneratorPreview({
       result = localItineraryFromStyle(style, days, savedBoost, tDay, regionKey, tripDays, selectedHotels);
       status = 'fallback';
       setUsedLocalFallback(true);
-    }
-
-    if (subStatus === 'free' && status === 'live') {
-      const newCount = await incrementItineraryUsageCount();
-      setGenerationCount(newCount);
     }
 
     setApiItinerary(result);
@@ -277,7 +303,23 @@ export function ItineraryGeneratorPreview({
     if (!generated || isSaving) return;
     setIsSaving(true);
     const itinerary = apiItinerary || localItineraryFromStyle(style, days, savedBoost, tDay, regionKey, tripDays, selectedHotels);
-    const saved = await saveGeneratedItinerary({ itinerary, language, style: `${travelStyleLabel(t, style)} · ${tripDays} days · ${budgetLabel(t, budgetLevel)} · ${startLocation}`, source: isRealGeminiResult(apiItinerary, apiStatus) ? 'gemini' : 'fallback' });
+    const exactSource = apiStatus === 'live' ? 'gemini' : usedLocalFallback ? 'local' : 'curated_fallback';
+    const saved = await saveGeneratedItinerary({ itinerary, language, style: `${travelStyleLabel(t, style)} · ${tripDays} days · ${budgetLabel(t, budgetLevel)} · ${startLocation}`, source: exactSource });
+    if (saved) {
+      const uid = getAuthenticatedCrowdUser()?.uid || 'guest';
+      const existing = await loadScopedTrips(uid);
+      const newTrip = convertGeneratedItineraryToTrip({
+        itinerary,
+        scopeId: uid,
+        travelers,
+        startLocation,
+        budget: budgetLevel,
+        regions: activeRegionalTour ? [activeRegionalTour.shortName] : [],
+        source: exactSource,
+      });
+      await saveScopedTrips(uid, [newTrip, ...existing]);
+      if (uid !== 'guest') void syncTripToCloud(uid, newTrip);
+    }
     setSaveStatus(saved ? 'saved' : 'failed');
     setIsSaving(false);
   };
@@ -287,36 +329,60 @@ export function ItineraryGeneratorPreview({
       void runGenerate();
       return;
     }
+    loadMobileUser()
+      .then((u) => {
+        if (u?.contact && !quoteEmail) setQuoteEmail(u.contact);
+        if (u?.phone && !quotePhone) setQuotePhone(u.phone);
+      })
+      .catch(() => undefined);
     setQuoteOpen(true);
   };
 
   const sendQuote = async () => {
+    if (quoteSubmitting || quoteSent) return;
     const user = await loadMobileUser().catch(() => null);
-    const summaryMsg = buildQuoteMessage();
-    await saveBookingRequest({
-      itemId: activeRegionalTour?.id || `itinerary-${style.toLowerCase().replace(/\s+/g, '-')}`,
-      itemTitle: proposalTitle,
-      category: 'itinerary',
-      price: totalRange[budgetLevel],
-      name: user?.name || 'Guest Traveler',
-      date: travelMonthLabel(t, travelMonth),
-      travelers: String(travelers),
-      phone: user?.phone || '',
-      note: summaryMsg,
-    }).catch(() => undefined);
-    await createTourismBookingInquiry({
-      customerName: user?.name || 'Guest Traveler',
-      phone: '',
-      preferredDate: travelMonthLabel(t, travelMonth),
-      message: summaryMsg,
-      source: 'mobile-itinerary-quote',
-      itemId: activeRegionalTour?.id || 'ai-itinerary',
-      itemTitle: proposalTitle,
-      userId: user?.id || '',
-      userEmail: user?.contact || '',
-      authMode: user?.memberTier === 'Premium' ? 'firebase' : 'guest',
-    }).catch(() => undefined);
-    setQuoteSent(true);
+    const email = quoteEmail.trim();
+    const phone = quotePhone.trim();
+    if (!email && !phone) {
+      setQuoteError(
+        language === 'fr'
+          ? 'Veuillez saisir votre e-mail ou téléphone pour recevoir le devis.'
+          : 'Please enter your email or phone/WhatsApp number so our team can respond.',
+      );
+      return;
+    }
+    setQuoteSubmitting(true);
+    setQuoteError(null);
+    setQuoteNotice(null);
+    try {
+      const uid = getAuthenticatedCrowdUser()?.uid || 'guest';
+      const itemId = activeRegionalTour?.id || `itinerary-${style.toLowerCase().replace(/\s+/g, '-')}`;
+      const res = await submitBookingInquiryOnce(
+        {
+          intentKey: `itinerary_quote_${itemId}_${tripDays}_${budgetLevel}_${travelMonth}`,
+          itemId,
+          itemTitle: proposalTitle,
+          category: 'itinerary',
+          source: 'mobile-itinerary-quote',
+          price: totalRange[budgetLevel],
+          name: user?.name || 'Guest Traveler',
+          email,
+          phone,
+          date: travelMonthLabel(t, travelMonth),
+          travelers: String(travelers),
+          note: buildQuoteMessage(),
+        },
+        uid,
+      );
+      if (!res.ok) {
+        setQuoteError(res.error || 'Could not confirm receipt. Your draft is saved so you can retry safely.');
+        return;
+      }
+      setQuoteSent(true);
+      setQuoteReference(res.referenceNumber);
+    } finally {
+      setQuoteSubmitting(false);
+    }
   };
 
   const buildQuoteMessage = () =>
@@ -324,35 +390,34 @@ export function ItineraryGeneratorPreview({
 
   const openWhatsApp = () => {
     const number = bookingSettings?.whatsappNumber || '94714938118';
-    Linking.openURL(buildMobileWhatsAppUrl(number, buildQuoteMessage())).catch(() => setQuoteSent(true));
+    Linking.openURL(buildMobileWhatsAppUrl(number, buildQuoteMessage()))
+      .then(() => setQuoteNotice(language === 'fr' ? 'Brouillon WhatsApp ouvert — non envoyé tant que vous ne confirmez pas.' : 'WhatsApp draft opened — not submitted or booked until you send it.'))
+      .catch(() => setQuoteError(language === 'fr' ? 'Impossible d’ouvrir WhatsApp.' : 'Could not open WhatsApp on this device.'));
   };
 
   const openEmail = () => {
     const email = bookingSettings?.contactEmail || 'inquiry@disruptive.lk';
     const subject = encodeURIComponent(`Quote request: ${proposalTitle}`);
     const body = encodeURIComponent(buildQuoteMessage());
-    Linking.openURL(`mailto:${email}?subject=${subject}&body=${body}`).catch(() => setQuoteSent(true));
+    Linking.openURL(`mailto:${email}?subject=${subject}&body=${body}`)
+      .then(() => setQuoteNotice(language === 'fr' ? 'Brouillon e-mail ouvert — non envoyé tant que vous ne confirmez pas.' : 'Email draft opened — not submitted or booked until you send it.'))
+      .catch(() => setQuoteError(language === 'fr' ? 'Impossible d’ouvrir la messagerie.' : 'Could not open your email app on this device.'));
   };
 
   if (showPaywall) return <SubscriptionPaywallScreen language={language} onSubscribe={() => { setSubStatus('royal'); setShowPaywall(false); }} onSkip={() => setShowPaywall(false)} onRestore={() => { setSubStatus('royal'); setShowPaywall(false); }} />;
 
   return (
     <View style={screenStyles.panel}>
-      <RoyalCard variant="emerald" style={screenStyles.heroCard} contentStyle={screenStyles.heroContent}>
-        <View style={[screenStyles.topRow, { flexDirection: rowDirection }]}>
-          <View style={screenStyles.iconCircle}><Ionicons name="map" size={28} color={royalTheme.colors.gold} /></View>
-          <View style={{ flex: 1 }}>
-            <Text style={[screenStyles.routeKicker, { textAlign }]}>{t('itinerary.kicker')}</Text>
-            <Text style={[screenStyles.title, { textAlign }]}>{copy.title}</Text>
-            <Text style={[screenStyles.text, { textAlign }]}>{t('itinerary.heroText')}</Text>
-          </View>
-        </View>
+      <ImageBackground source={require('../assets/home/ella.png')} style={screenStyles.heroCard} imageStyle={{width:'100%',height:'100%'}}>
+        <LinearGradient colors={['#00181416','#001814e8']} style={StyleSheet.absoluteFill}/>
+        <Text style={[screenStyles.routeKicker,{textAlign}]}>{t('itinerary.kicker')}</Text>
+        <Text style={[screenStyles.title,{textAlign}]}>{language==='en'?'Design your journey':copy.title}</Text>
         <View style={[screenStyles.metaGrid, { flexDirection: rowDirection }]}>
           <MetaPill icon="calendar" label={t('itinerary.metaDays', { count: tripDays })} />
           <MetaPill icon="people" label={t('itinerary.metaTravelers', { count: travelers })} />
           <MetaPill icon="diamond" label={budgetLabel(t, budgetLevel)} />
         </View>
-      </RoyalCard>
+      </ImageBackground>
 
       {subStatus === 'free' && (
         <View style={screenStyles.gatingBanner}>
@@ -463,8 +528,34 @@ export function ItineraryGeneratorPreview({
         <Text style={[screenStyles.quotePanelText, { textAlign }]}>{t('itinerary.quoteText')}</Text>
         <ControlGroup label={t('itinerary.travelWindow')} values={monthOptions.map((item) => travelMonthLabel(t, item))} active={travelMonthLabel(t, travelMonth)} onPick={(value) => { const next = monthOptions.find((item) => travelMonthLabel(t, item) === value) || 'Flexible'; setTravelMonth(next); }} rowDirection={rowDirection} textAlign={textAlign} />
         <View style={screenStyles.leadSummary}><QuoteLine label={t('itinerary.labelProposal')} value={proposalTitle} /><QuoteLine label={t('itinerary.labelTravelers')} value={t('itinerary.metaTravelers', { count: travelers })} /><QuoteLine label={t('itinerary.labelBudget')} value={totalRange[budgetLevel]} /><QuoteLine label={t('itinerary.labelHotels')} value={selectedHotels.slice(0, 2).join(' · ')} /></View>
+        <TextInput
+          value={quoteEmail}
+          onChangeText={setQuoteEmail}
+          placeholder={language === 'fr' ? 'Votre e-mail' : 'Your email (e.g. name@example.com)'}
+          placeholderTextColor="rgba(255,255,255,0.45)"
+          keyboardType="email-address"
+          autoCapitalize="none"
+          editable={!quoteSent && !quoteSubmitting}
+          style={screenStyles.quoteInput}
+        />
+        <TextInput
+          value={quotePhone}
+          onChangeText={setQuotePhone}
+          placeholder={language === 'fr' ? 'Téléphone / WhatsApp (optionnel si e-mail fourni)' : 'Phone / WhatsApp (optional if email provided)'}
+          placeholderTextColor="rgba(255,255,255,0.45)"
+          keyboardType="phone-pad"
+          editable={!quoteSent && !quoteSubmitting}
+          style={screenStyles.quoteInput}
+        />
+        {quoteError ? <Text style={screenStyles.quoteErrorText}>{quoteError}</Text> : null}
+        {quoteNotice ? <Text style={screenStyles.quoteNoticeText}>{quoteNotice}</Text> : null}
+        {quoteSent && quoteReference ? (
+          <Text style={screenStyles.quoteConfirmedText}>
+            {language === 'fr' ? `Réf. : ${quoteReference} — En attente de confirmation.` : `Ref: ${quoteReference} — Pending team confirmation.`}
+          </Text>
+        ) : null}
         <View style={[screenStyles.quoteActions, { flexDirection: rowDirection }]}><Pressable onPress={openWhatsApp} style={screenStyles.whatsappButton}><Ionicons name="logo-whatsapp" color="#07140f" size={18} /><Text style={screenStyles.whatsappText}>{t('itinerary.whatsApp')}</Text></Pressable><Pressable onPress={openEmail} style={screenStyles.emailButton}><Ionicons name="mail" color="#ffd275" size={18} /><Text style={screenStyles.emailText}>{t('itinerary.email')}</Text></Pressable></View>
-        <Pressable onPress={sendQuote} style={screenStyles.submitLeadButton}><Text style={screenStyles.submitLeadText}>{quoteSent ? t('itinerary.quotePrepared') : t('itinerary.markQuotePrepared')}</Text></Pressable>
+        <Pressable disabled={quoteSubmitting || quoteSent} onPress={() => void sendQuote()} style={[screenStyles.submitLeadButton, (quoteSubmitting || quoteSent) && { opacity: 0.7 }]}><Text style={screenStyles.submitLeadText}>{quoteSubmitting ? (language === 'fr' ? 'Envoi...' : 'Sending...') : quoteSent ? (quoteReference ? `Confirmed (${quoteReference})` : t('itinerary.quotePrepared')) : (language === 'fr' ? 'Envoyer la demande de devis' : 'Send quote request')}</Text></Pressable>
       </View>}
 
       <Text style={[screenStyles.sectionTitle, { textAlign }]}>{copy.smartRoutes}</Text>
@@ -550,7 +641,7 @@ function ControlChip({ label, active, onPress }: { label: string; active: boolea
 function TogglePill({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) { return <Pressable onPress={onPress} style={[screenStyles.togglePill, active && screenStyles.togglePillActive]}><Ionicons name={active ? 'checkmark-circle' : 'ellipse-outline'} size={15} color={active ? '#080705' : '#d4af37'} /><Text style={[screenStyles.toggleText, active && screenStyles.toggleTextActive]}>{label}</Text></Pressable>; }
 
 const screenStyles = StyleSheet.create({
-  panel: { gap: 15, paddingBottom: 42 }, heroCard: { borderRadius: 30 }, heroContent: { padding: 18 }, topRow: { gap: 14, alignItems: 'flex-start' }, iconCircle: { width: 58, height: 58, borderRadius: 29, borderWidth: 1, borderColor: 'rgba(212,175,55,0.28)', backgroundColor: 'rgba(212,175,55,0.08)', alignItems: 'center', justifyContent: 'center' }, title: { color: '#fff', fontSize: 26, fontFamily: royalFonts.display },
+  panel: { gap: 15, paddingBottom: 42 }, heroCard: { borderRadius:22,overflow:'hidden',padding:17,minHeight:185,justifyContent:'flex-end',gap:5 }, heroContent: { padding: 18 }, topRow: { gap: 14, alignItems: 'flex-start' }, iconCircle: { width: 58, height: 58, borderRadius: 29, borderWidth: 1, borderColor: 'rgba(212,175,55,0.28)', backgroundColor: 'rgba(212,175,55,0.08)', alignItems: 'center', justifyContent: 'center' }, title: { color: '#fff', fontSize: 26, fontFamily: royalFonts.display },
   exportCard: { borderRadius: 22, borderWidth: 1, borderColor: '#d8b45a', backgroundColor: '#fff8eb', padding: 16, marginBottom: 4 },
   exportMeta: { marginTop: 12, gap: 4 },
   exportMetaText: { color: '#2d1f0b', fontSize: 12, fontFamily: royalFonts.uiSemiBold },
@@ -560,5 +651,9 @@ const screenStyles = StyleSheet.create({
   poiLink: { marginTop: 10, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, borderWidth: 1, borderColor: '#d8b45a', backgroundColor: '#fff3d7', paddingHorizontal: 10, paddingVertical: 6 },
   poiLinkText: { color: '#8a5b10', fontSize: 11, fontFamily: royalFonts.uiExtraBold },
   fallbackBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 14, borderWidth: 1, borderColor: '#d8b45a', backgroundColor: '#fff3d7', padding: 10, marginBottom: 10 },
-  fallbackBannerText: { color: '#8a5b10', fontSize: 11, lineHeight: 16, flex: 1, fontFamily: royalFonts.uiSemiBold }, text: { color: 'rgba(255,255,255,0.66)', fontSize: 13, lineHeight: 21, marginTop: 8 }, metaGrid: { flexWrap: 'wrap', gap: 8, marginTop: 16 }, metaPill: { borderRadius: 999, borderWidth: 1, borderColor: 'rgba(244,183,68,0.18)', backgroundColor: 'rgba(244,183,68,0.08)', paddingHorizontal: 10, paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 5 }, metaText: { color: royalTheme.colors.goldSoft, fontSize: 11, fontWeight: '900' }, sectionTitle: { color: '#fff', fontSize: 18, fontWeight: '900', marginTop: 6 }, sectionTitleSmall: { color: '#fff', fontSize: 15, fontWeight: '900' }, chips: { flexWrap: 'wrap', gap: 8, marginTop: 10 }, chip: { borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: 'rgba(255,255,255,0.05)', paddingHorizontal: 12, paddingVertical: 9 }, chipActive: { borderColor: 'rgba(212,175,55,0.70)', backgroundColor: 'rgba(212,175,55,0.14)' }, chipText: { color: 'rgba(255,255,255,0.60)', fontSize: 11, fontWeight: '900' }, chipTextActive: { color: '#d4af37' }, controlPanel: { borderRadius: 24 }, controlContent: { padding: 16 }, controlLabel: { color: 'rgba(255,255,255,0.72)', fontSize: 11, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 1, marginTop: 13 }, controlChip: { borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', backgroundColor: 'rgba(255,255,255,0.05)', paddingHorizontal: 11, paddingVertical: 8 }, controlChipActive: { borderColor: 'rgba(212,175,55,0.70)', backgroundColor: 'rgba(212,175,55,0.16)' }, controlChipText: { color: 'rgba(255,255,255,0.58)', fontSize: 11, fontWeight: '900' }, controlChipTextActive: { color: '#d4af37' }, toggleRow: { flexWrap: 'wrap', gap: 8, marginTop: 16 }, togglePill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(212,175,55,0.22)', backgroundColor: 'rgba(212,175,55,0.08)', paddingHorizontal: 12, paddingVertical: 9 }, togglePillActive: { backgroundColor: '#d4af37', borderColor: '#d4af37' }, toggleText: { color: '#d4af37', fontSize: 11, fontWeight: '900' }, toggleTextActive: { color: '#080705' }, disabledButton: { opacity: 0.72 }, generatedBox: { marginTop: 4, borderRadius: 28, borderWidth: 1, borderColor: '#e4b94e', backgroundColor: '#fff0cf', padding: 18, shadowColor: '#000', shadowOffset: { width: 0, height: 14 }, shadowOpacity: 0.22, shadowRadius: 24, elevation: 10 }, routeKicker: { color: '#d4af37', fontSize: 10, letterSpacing: 2, textTransform: 'uppercase', fontWeight: '900' }, routeKickerDark: { color: '#8a5b10', fontSize: 10, letterSpacing: 2, textTransform: 'uppercase', fontWeight: '900' }, routeTitle: { color: '#fff', fontSize: 19, fontWeight: '900', marginTop: 8 }, routeText: { color: 'rgba(255,255,255,0.62)', fontSize: 13, lineHeight: 20, marginTop: 5 }, proposalTitle: { color: '#120d05', fontSize: 23, fontWeight: '900', marginTop: 8 }, proposalText: { color: '#2d1f0b', fontSize: 13, lineHeight: 20, marginTop: 5, fontWeight: '800' }, proposalStats: { flexWrap: 'wrap', gap: 8, marginTop: 14 }, proposalStat: { flexGrow: 1, borderRadius: 16, backgroundColor: '#ead8b7', padding: 10 }, proposalStatLabel: { color: '#7a5316', fontSize: 9, fontWeight: '900', textTransform: 'uppercase' }, proposalStatValue: { color: '#120d05', fontSize: 12, fontWeight: '900', marginTop: 3 }, overviewCard: { marginTop: 14, borderRadius: 18, borderWidth: 1, borderColor: '#d8b45a', backgroundColor: '#fff8eb', padding: 13 }, overviewKicker: { color: '#8a5b10', fontSize: 10, fontWeight: '900', letterSpacing: 1.6 }, overviewText: { color: '#120d05', fontSize: 12, lineHeight: 18, marginTop: 6, fontWeight: '800' }, goldText: { color: '#d4af37', fontSize: 12, fontWeight: '900', marginTop: 9 }, dayCard: { marginTop: 14, borderRadius: 22, backgroundColor: '#fff8eb', padding: 14, flexDirection: 'row', gap: 12, borderWidth: 1, borderColor: '#ead8b7' }, dayNumber: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#120d05', alignItems: 'center', justifyContent: 'center' }, dayNumberText: { color: '#ffd275', fontWeight: '900', fontSize: 13 }, day: { color: '#8a5b10', fontSize: 10, letterSpacing: 2, textTransform: 'uppercase', fontWeight: '900' }, dayTitle: { color: '#120d05', fontSize: 16, fontWeight: '900', marginTop: 5 }, timeLabel: { color: '#8a5b10', fontSize: 9, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 1, marginTop: 10 }, timeText: { color: '#120d05', fontSize: 12, lineHeight: 18, marginTop: 3, fontWeight: '800' }, actionRow: { gap: 10, marginTop: 16 }, saveButton: { flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 16, borderWidth: 1, borderColor: '#cfa749', backgroundColor: '#fff3d7', flexDirection: 'row' }, saveText: { color: '#120d05', fontWeight: '900', fontSize: 12 }, quoteButton: { flex: 1.3, minHeight: 50, alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 16, backgroundColor: '#120d05', flexDirection: 'row' }, quoteText: { color: '#ffd275', fontWeight: '900', fontSize: 12 }, quotePanel: { borderRadius: 26, borderWidth: 1, borderColor: 'rgba(244,183,68,0.38)', backgroundColor: '#06241e', padding: 16 }, quoteHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 }, quotePanelKicker: { color: '#d4af37', fontSize: 10, fontWeight: '900', letterSpacing: 1.8 }, quotePanelTitle: { color: '#fff', fontSize: 18, fontWeight: '900', marginTop: 3 }, quotePanelText: { color: 'rgba(255,255,255,0.68)', fontSize: 12, lineHeight: 18, marginTop: 10 }, leadSummary: { marginTop: 14, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.06)', padding: 12, gap: 10 }, quoteLine: { gap: 3 }, quoteLineLabel: { color: '#d4af37', fontSize: 9, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 1 }, quoteLineValue: { color: '#fff', fontSize: 12, fontWeight: '800', lineHeight: 17 }, quoteActions: { flexDirection: 'row', gap: 10, marginTop: 14 }, whatsappButton: { flex: 1, minHeight: 48, borderRadius: 16, backgroundColor: '#d4af37', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }, whatsappText: { color: '#07140f', fontSize: 13, fontWeight: '900' }, emailButton: { flex: 1, minHeight: 48, borderRadius: 16, backgroundColor: '#120d05', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }, emailText: { color: '#ffd275', fontSize: 13, fontWeight: '900' }, submitLeadButton: { marginTop: 10, minHeight: 42, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(244,183,68,0.28)', alignItems: 'center', justifyContent: 'center' }, submitLeadText: { color: '#ffd275', fontSize: 12, fontWeight: '900' }, suggestionCard: { marginTop: 12, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(212,175,55,0.16)', backgroundColor: 'rgba(255,255,255,0.05)', padding: 15 }, gatingBanner: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(244,183,68,0.12)', borderWidth: 1, borderColor: 'rgba(244,183,68,0.3)', borderRadius: 12, padding: 10, gap: 6, flexWrap: 'wrap' }, gatingBannerText: { color: '#fff', fontSize: 12, fontWeight: '700' }, gatingBannerLink: { color: '#f4b744', fontSize: 12, fontWeight: '900', textDecorationLine: 'underline' },
+  fallbackBannerText: { color: '#8a5b10', fontSize: 11, lineHeight: 16, flex: 1, fontFamily: royalFonts.uiSemiBold },
+  quoteInput: { marginTop: 10, minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(244,183,68,0.28)', backgroundColor: 'rgba(255,255,255,0.06)', color: '#fff', paddingHorizontal: 12, fontSize: 13 },
+  quoteErrorText: { color: '#ffb4a2', fontSize: 12, fontWeight: '700', marginTop: 8 },
+  quoteNoticeText: { color: '#ffd275', fontSize: 12, fontWeight: '600', marginTop: 8 },
+  quoteConfirmedText: { color: '#20efe3', fontSize: 12, fontWeight: '800', marginTop: 8 }, text: { color: 'rgba(255,255,255,0.66)', fontSize: 13, lineHeight: 21, marginTop: 8 }, metaGrid: { flexWrap: 'wrap', gap: 8, marginTop: 16 }, metaPill: { borderRadius: 999, borderWidth: 1, borderColor: 'rgba(244,183,68,0.18)', backgroundColor: 'rgba(244,183,68,0.08)', paddingHorizontal: 10, paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 5 }, metaText: { color: royalTheme.colors.goldSoft, fontSize: 11, fontWeight: '900' }, sectionTitle: { color: '#fff', fontSize: 18, fontWeight: '900', marginTop: 6 }, sectionTitleSmall: { color: '#fff', fontSize: 15, fontWeight: '900' }, chips: { flexWrap: 'wrap', gap: 8, marginTop: 10 }, chip: { minHeight:44,justifyContent:'center',borderRadius:999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: 'rgba(255,255,255,0.05)', paddingHorizontal: 12, paddingVertical: 9 }, chipActive: { borderColor: 'rgba(212,175,55,0.70)', backgroundColor: 'rgba(212,175,55,0.14)' }, chipText: { color: 'rgba(255,255,255,0.60)', fontSize: 11, fontWeight: '900' }, chipTextActive: { color: '#d4af37' }, controlPanel: { borderRadius: 24 }, controlContent: { padding: 16 }, controlLabel: { color: 'rgba(255,255,255,0.72)', fontSize: 11, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 1, marginTop: 13 }, controlChip: { minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center',borderRadius:999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', backgroundColor: 'rgba(255,255,255,0.05)', paddingHorizontal: 11, paddingVertical: 8 }, controlChipActive: { borderColor: 'rgba(212,175,55,0.70)', backgroundColor: 'rgba(212,175,55,0.16)' }, controlChipText: { color: 'rgba(255,255,255,0.58)', fontSize: 11, fontWeight: '900' }, controlChipTextActive: { color: '#d4af37' }, toggleRow: { flexWrap: 'wrap', gap: 8, marginTop: 16 }, togglePill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(212,175,55,0.22)', backgroundColor: 'rgba(212,175,55,0.08)', paddingHorizontal: 12, paddingVertical: 9 }, togglePillActive: { backgroundColor: '#d4af37', borderColor: '#d4af37' }, toggleText: { color: '#d4af37', fontSize: 11, fontWeight: '900' }, toggleTextActive: { color: '#080705' }, disabledButton: { opacity: 0.72 }, generatedBox: { marginTop: 4, borderRadius: 28, borderWidth: 1, borderColor: '#e4b94e', backgroundColor: '#fff0cf', padding: 18, shadowColor: '#000', shadowOffset: { width: 0, height: 14 }, shadowOpacity: 0.22, shadowRadius: 24, elevation: 10 }, routeKicker: { color: '#d4af37', fontSize: 10, letterSpacing: 2, textTransform: 'uppercase', fontWeight: '900' }, routeKickerDark: { color: '#8a5b10', fontSize: 10, letterSpacing: 2, textTransform: 'uppercase', fontWeight: '900' }, routeTitle: { color: '#fff', fontSize: 19, fontWeight: '900', marginTop: 8 }, routeText: { color: 'rgba(255,255,255,0.62)', fontSize: 13, lineHeight: 20, marginTop: 5 }, proposalTitle: { color: '#120d05', fontSize: 23, fontWeight: '900', marginTop: 8 }, proposalText: { color: '#2d1f0b', fontSize: 13, lineHeight: 20, marginTop: 5, fontWeight: '800' }, proposalStats: { flexWrap: 'wrap', gap: 8, marginTop: 14 }, proposalStat: { flexGrow: 1, borderRadius: 16, backgroundColor: '#ead8b7', padding: 10 }, proposalStatLabel: { color: '#7a5316', fontSize: 9, fontWeight: '900', textTransform: 'uppercase' }, proposalStatValue: { color: '#120d05', fontSize: 12, fontWeight: '900', marginTop: 3 }, overviewCard: { marginTop: 14, borderRadius: 18, borderWidth: 1, borderColor: '#d8b45a', backgroundColor: '#fff8eb', padding: 13 }, overviewKicker: { color: '#8a5b10', fontSize: 10, fontWeight: '900', letterSpacing: 1.6 }, overviewText: { color: '#120d05', fontSize: 12, lineHeight: 18, marginTop: 6, fontWeight: '800' }, goldText: { color: '#d4af37', fontSize: 12, fontWeight: '900', marginTop: 9 }, dayCard: { marginTop: 14, borderRadius: 22, backgroundColor: '#fff8eb', padding: 14, flexDirection: 'row', gap: 12, borderWidth: 1, borderColor: '#ead8b7' }, dayNumber: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#120d05', alignItems: 'center', justifyContent: 'center' }, dayNumberText: { color: '#ffd275', fontWeight: '900', fontSize: 13 }, day: { color: '#8a5b10', fontSize: 10, letterSpacing: 2, textTransform: 'uppercase', fontWeight: '900' }, dayTitle: { color: '#120d05', fontSize: 16, fontWeight: '900', marginTop: 5 }, timeLabel: { color: '#8a5b10', fontSize: 9, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 1, marginTop: 10 }, timeText: { color: '#120d05', fontSize: 12, lineHeight: 18, marginTop: 3, fontWeight: '800' }, actionRow: { gap: 10, marginTop: 16 }, saveButton: { flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 16, borderWidth: 1, borderColor: '#cfa749', backgroundColor: '#fff3d7', flexDirection: 'row' }, saveText: { color: '#120d05', fontWeight: '900', fontSize: 12 }, quoteButton: { flex: 1.3, minHeight: 50, alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 16, backgroundColor: '#120d05', flexDirection: 'row' }, quoteText: { color: '#ffd275', fontWeight: '900', fontSize: 12 }, quotePanel: { borderRadius: 26, borderWidth: 1, borderColor: 'rgba(244,183,68,0.38)', backgroundColor: '#06241e', padding: 16 }, quoteHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 }, quotePanelKicker: { color: '#d4af37', fontSize: 10, fontWeight: '900', letterSpacing: 1.8 }, quotePanelTitle: { color: '#fff', fontSize: 18, fontWeight: '900', marginTop: 3 }, quotePanelText: { color: 'rgba(255,255,255,0.68)', fontSize: 12, lineHeight: 18, marginTop: 10 }, leadSummary: { marginTop: 14, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.06)', padding: 12, gap: 10 }, quoteLine: { gap: 3 }, quoteLineLabel: { color: '#d4af37', fontSize: 9, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 1 }, quoteLineValue: { color: '#fff', fontSize: 12, fontWeight: '800', lineHeight: 17 }, quoteActions: { flexDirection: 'row', gap: 10, marginTop: 14 }, whatsappButton: { flex: 1, minHeight: 48, borderRadius: 16, backgroundColor: '#d4af37', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }, whatsappText: { color: '#07140f', fontSize: 13, fontWeight: '900' }, emailButton: { flex: 1, minHeight: 48, borderRadius: 16, backgroundColor: '#120d05', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }, emailText: { color: '#ffd275', fontSize: 13, fontWeight: '900' }, submitLeadButton: { marginTop: 10, minHeight: 42, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(244,183,68,0.28)', alignItems: 'center', justifyContent: 'center' }, submitLeadText: { color: '#ffd275', fontSize: 12, fontWeight: '900' }, suggestionCard: { marginTop: 12, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(212,175,55,0.16)', backgroundColor: 'rgba(255,255,255,0.05)', padding: 15 }, gatingBanner: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(244,183,68,0.12)', borderWidth: 1, borderColor: 'rgba(244,183,68,0.3)', borderRadius: 12, padding: 10, gap: 6, flexWrap: 'wrap' }, gatingBannerText: { color: '#fff', fontSize: 12, fontWeight: '700' }, gatingBannerLink: { color: '#f4b744', fontSize: 12, fontWeight: '900', textDecorationLine: 'underline' },
 });

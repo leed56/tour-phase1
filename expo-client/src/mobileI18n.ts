@@ -61,8 +61,8 @@ export function getMobileLanguageMeta(code: MobileLanguage) {
 
 const en: Record<MobileTranslationKey, string> = {
   'language.kicker': 'Select Language',
-  'language.title': 'Choose your travel language',
-  'language.subtitle': 'Your choice will be saved for this mobile preview.',
+  'language.title': 'Choose your language',
+  'language.subtitle': 'You can change this later in Settings.',
   'onboarding.skip': 'Skip',
   'onboarding.next': 'Next',
   'onboarding.start': 'Start Journey',

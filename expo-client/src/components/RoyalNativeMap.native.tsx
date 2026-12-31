@@ -1,52 +1,47 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRef } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
-import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
-import type { MapPoiPin } from '../mapTypes';
+import { useRef, useState } from 'react';
+import { Platform, StyleSheet, Text, View } from 'react-native';
+import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
+import { cluster, type CanvasProps } from './mapClusters';
 import { royalMapDarkStyle, sriLankaMapRegion } from '../mapDarkStyle';
 import { royalTheme } from '../theme/royalTheme';
 
-type RoyalNativeMapProps = {
-  pois: MapPoiPin[];
-  activeId?: string | null;
-  onSelect: (poi: MapPoiPin) => void;
-};
-
-export function RoyalNativeMap({ pois, activeId, onSelect }: RoyalNativeMapProps) {
-  const mapRef = useRef<MapView | null>(null);
-
+export function RoyalNativeMap({pois,activeId,onSelect,route=[]}:CanvasProps) {
+  const mapRef=useRef<MapView | null>(null);
+  const [region,setRegion]=useState(sriLankaMapRegion);
+  const [width,setWidth]=useState(345);
+  const groups=cluster(pois.map(pin=>({
+    pin,x:pin.lng*width/Math.max(.00001,region.longitudeDelta),
+    y:pin.lat*395/Math.max(.00001,region.latitudeDelta),
+  })));
   return (
-    <View style={styles.frame}>
+    <View style={styles.frame} onLayout={event=>setWidth(event.nativeEvent.layout.width)}>
       <MapView
         ref={mapRef}
         style={StyleSheet.absoluteFill}
         provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
         initialRegion={sriLankaMapRegion}
+        onRegionChangeComplete={setRegion}
         customMapStyle={royalMapDarkStyle}
         showsCompass={false}
         showsPointsOfInterest={false}
         showsBuildings={false}
         toolbarEnabled={false}
       >
-        {pois.map((poi) => {
-          const active = poi.id === activeId;
-          const locked = Boolean(poi.locked);
-          return (
-            <Marker
-              key={poi.id}
-              coordinate={{ latitude: poi.lat, longitude: poi.lng }}
-              onPress={() => onSelect(poi)}
-              tracksViewChanges={false}
-            >
-              <View style={[styles.pin, active && styles.pinActive, locked && styles.pinLocked]}>
-                <Ionicons
-                  name={locked ? 'lock-closed' : 'location'}
-                  size={active ? 15 : 12}
-                  color={active ? '#080705' : locked ? royalTheme.colors.goldSoft : royalTheme.colors.gold}
-                />
-              </View>
-            </Marker>
-          );
+        {route.length>1 && <Polyline coordinates={route.map(p=>({latitude:p.lat,longitude:p.lng}))} strokeWidth={4} strokeColor="#e8a438"/>}
+        {groups.map(({pin,members})=>{
+          const active=members.some(p=>p.id===activeId);
+          const target=members.find(p=>p.id===activeId)||pin;
+          const n=route.findIndex(p=>p.id===target.id);
+          const count=members.length;
+          return <Marker key={pin.id+'-'+count+'-'+active+'-'+n} coordinate={{latitude:pin.lat,longitude:pin.lng}}
+            accessibilityLabel={count>1?count+' places near '+pin.name:pin.name}
+            onPress={()=>onSelect(target,members)}>
+            <View style={[styles.pin,active && styles.pinActive]}>
+              {count>1 || n>=0 ? <Text style={{fontWeight:'700',color:active?'#07251b':'#fcd990'}}>{count>1?count:n+1}</Text>
+                : <Ionicons name="location" size={18} color={active?'#03251e':royalTheme.colors.gold}/>}
+            </View>
+          </Marker>;
         })}
       </MapView>
     </View>
@@ -55,7 +50,7 @@ export function RoyalNativeMap({ pois, activeId, onSelect }: RoyalNativeMapProps
 
 const styles = StyleSheet.create({
   frame: {
-    height: 360,
+    height: 395,
     borderRadius: 24,
     borderWidth: 1,
     borderColor: royalTheme.colors.border,
@@ -64,9 +59,9 @@ const styles = StyleSheet.create({
     ...royalTheme.shadow,
   },
   pin: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: 'rgba(0,26,22,0.92)',
     borderWidth: 1,
     borderColor: royalTheme.colors.borderStrong,

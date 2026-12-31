@@ -9,6 +9,7 @@ import {
   GoogleAuthProvider,
   linkWithCredential,
   onAuthStateChanged,
+  sendPasswordResetEmail,
   signInAnonymously,
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -186,27 +187,93 @@ export async function getFirebaseIdToken(): Promise<string | null> {
   }
 }
 
+export async function mobileSendPasswordReset(email: string): Promise<void> {
+  const cleanEmail = email.trim();
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw new Error('Please enter a valid email address first.');
+  }
+  if (!hasMobileFirebaseConfig()) {
+    throw new Error('Password reset requires a configured Firebase account.');
+  }
+  await sendPasswordResetEmail(getFirebaseAuth(), cleanEmail);
+}
+
 export async function mobileSignOut() {
   await AsyncStorage.removeItem(PREVIEW_USER_KEY);
+  await AsyncStorage.removeItem('ceylon_mobile_user_v1').catch(() => undefined);
   void syncSubscriptionUser(null);
   if (hasMobileFirebaseConfig()) await signOut(getFirebaseAuth());
 }
 
-export async function mobileDeleteAccount(): Promise<void> {
-  await AsyncStorage.removeItem(PREVIEW_USER_KEY);
-  void syncSubscriptionUser(null);
-  if (!hasMobileFirebaseConfig()) return;
-  const auth = getFirebaseAuth();
-  if (auth.currentUser) {
-    try {
-      await deleteUser(auth.currentUser);
-    } catch (error: any) {
-      if (error?.code === 'auth/requires-recent-login') {
+export const RECENT_LOGIN_MAX_AGE_MS = 5 * 60 * 1000;
+
+export function isSessionRecent(lastSignInTime?: string | null, nowMs = Date.now()): boolean {
+  if (!lastSignInTime) return false;
+  const ts = Date.parse(lastSignInTime);
+  if (!Number.isFinite(ts)) return false;
+  return nowMs - ts <= RECENT_LOGIN_MAX_AGE_MS;
+}
+
+export async function mobileDeleteAccount(options?: {
+  skipCloudCleanupIfGuest?: boolean;
+}): Promise<{ subscriptionNotice: string }> {
+  const defaultNotice =
+    'Deleting your Ceylon Royal Travels account does not automatically cancel an active Apple App Store or Google Play subscription. Manage or cancel subscriptions in your device store settings.';
+  let currentUid: string | null = null;
+  let subscriptionNotice = defaultNotice;
+
+  if (hasMobileFirebaseConfig()) {
+    const auth = getFirebaseAuth();
+    const user = auth.currentUser;
+    currentUid = user?.uid || null;
+    if (user) {
+      // 1. Check recent login FIRST so we NEVER wipe cloud data only to fail with `auth/requires-recent-login`.
+      if (!user.isAnonymous && !isSessionRecent(user.metadata?.lastSignInTime)) {
         throw new Error('For security, please sign out and sign in again before deleting your account.');
       }
-      throw error;
+
+      // 2. Delete/anonymize server-side cloud data and REQUIRE success before deleting Auth account.
+      const { deleteCloudAccountData } = await import('./tourismApi');
+      const cloudRes = await deleteCloudAccountData();
+      if (!cloudRes.ok) {
+        throw new Error(cloudRes.error || 'Could not delete your cloud account data. Please try again.');
+      }
+      if (cloudRes.subscriptionNotice) subscriptionNotice = cloudRes.subscriptionNotice;
+
+      // 3. Delete the Firebase Auth user.
+      try {
+        await deleteUser(user);
+      } catch (error: any) {
+        if (error?.code === 'auth/requires-recent-login') {
+          throw new Error('For security, please sign out and sign in again before deleting your account.');
+        }
+        throw error;
+      }
     }
   }
+
+  // 4. Scrub ALL local account-scoped storage keys ONLY after cloud + auth deletion succeed.
+  // NOTE: Uses the real AuthStorage key (`ceylon_mobile_user_v1`) plus legacy key cleanup.
+  const keysToRemove = [PREVIEW_USER_KEY, 'ceylon_mobile_user_v1', 'crt_mobile_user_v1'];
+  if (currentUid) {
+    keysToRemove.push(
+      `crt_trips_v2_${currentUid}`,
+      `crt_trip_queue_v1_${currentUid}`,
+      `ceylon_royal_travels_saved_itineraries_v2_${currentUid}`,
+      `ceylon_royal_travels_booking_requests_v2_${currentUid}`,
+      `ceylon_royal_travels_inquiry_drafts_v1_${currentUid}`,
+      `ceylon_royal_travels_favorites_v2_${currentUid}`,
+      `ceylon_royal_travels_favorites_migrated_v1_${currentUid}`,
+      `ceylon_free_concierge_count_v2_${currentUid}`,
+      `ceylon_free_concierge_day_v2_${currentUid}`,
+      `ceylon_free_itinerary_count_v2_${currentUid}`,
+      `ceylon_free_itinerary_day_v2_${currentUid}`,
+      `ceylon_crowd_account_v2_${currentUid}`,
+    );
+  }
+  await AsyncStorage.multiRemove(keysToRemove).catch(() => undefined);
+  void syncSubscriptionUser(null);
+  return { subscriptionNotice };
 }
 
 export function subscribeMobileAuth(callback: (user: MobileAuthUser | null) => void) {

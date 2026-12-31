@@ -653,11 +653,12 @@ export async function processRevenueCatWebhook(
 }
 
 /**
- * Atomically checks and increments daily AI quota inside a Firestore transaction.
- * For anonymous users, also enforces an atomic per-IP-hash daily ceiling
- * (`ANON_IP_DAILY_AI_LIMIT`) to prevent infinite anonymous-UID farming.
+ * Checks daily live AI quota + anonymous IP abuse ceiling WITHOUT consuming a generation.
+ * Live AI endpoints call this before calling Gemini, then call `commitDailyAiQuota()`
+ * ONLY when a real live AI response (`source === "gemini"`) succeeds so fallbacks and
+ * transient errors never burn a traveler's advertised live AI allowance.
  */
-export async function consumeDailyAiQuota(
+export async function checkDailyAiQuota(
   db: MinimalFirestoreDb,
   uid: string,
   kind: AiQuotaKind,
@@ -673,6 +674,92 @@ export async function consumeDailyAiQuota(
     : null;
 
   return db.runTransaction(async (tx) => {
+    const userSnap = await tx.get(userDocRef);
+    const userData = userSnap.exists ? userSnap.data() || {} : {};
+    const current = Number(userData[field]) || 0;
+
+    let ipCurrent = 0;
+    if (ipDocRef) {
+      const ipSnap = await tx.get(ipDocRef);
+      const ipData = ipSnap.exists ? ipSnap.data() || {} : {};
+      ipCurrent = Number(ipData.totalAnonCount) || 0;
+    }
+
+    if (!isRoyal && current >= FREE_DAILY_AI_LIMIT) {
+      return {
+        allowed: false,
+        used: current,
+        remaining: 0,
+        limit: FREE_DAILY_AI_LIMIT,
+        isRoyal: false,
+        reason: "USER_QUOTA_EXCEEDED",
+      };
+    }
+
+    if (ipDocRef && ipCurrent >= ANON_IP_DAILY_AI_LIMIT) {
+      return {
+        allowed: false,
+        used: current,
+        remaining: 0,
+        limit: FREE_DAILY_AI_LIMIT,
+        isRoyal: false,
+        reason: "ANON_IP_QUOTA_EXCEEDED",
+      };
+    }
+
+    return {
+      allowed: true,
+      used: current,
+      remaining: isRoyal ? -1 : Math.max(0, FREE_DAILY_AI_LIMIT - current),
+      limit: isRoyal ? -1 : FREE_DAILY_AI_LIMIT,
+      isRoyal,
+    };
+  });
+}
+
+/**
+ * Atomically checks and increments daily AI quota inside a Firestore transaction.
+ * For anonymous users, also enforces an atomic per-IP-hash daily ceiling
+ * (`ANON_IP_DAILY_AI_LIMIT`) to prevent infinite anonymous-UID farming.
+ * Pass `requestId` to prevent retries of the same live generation from double-counting.
+ */
+export async function consumeDailyAiQuota(
+  db: MinimalFirestoreDb,
+  uid: string,
+  kind: AiQuotaKind,
+  isRoyal: boolean,
+  dayKey = utcDayKey(),
+  options?: { isAnonymous?: boolean; ipHash?: string; requestId?: string },
+): Promise<QuotaDecision> {
+  const field = kind === "concierge" ? "conciergeCount" : "itineraryCount";
+  const userDocRef = db.collection("ai_usage_daily").doc(`${uid}_${dayKey}`);
+  const enforceAnonIpCap = !isRoyal && Boolean(options?.isAnonymous) && Boolean(options?.ipHash);
+  const ipDocRef = enforceAnonIpCap
+    ? db.collection("ai_usage_ip_daily").doc(`${options!.ipHash}_${dayKey}`)
+    : null;
+  const reqId = options?.requestId?.trim();
+  const receiptRef = reqId
+    ? db.collection("ai_usage_receipts").doc(
+        crypto.createHash("sha256").update(`crt_ai:${uid}:${kind}:${reqId}`).digest("hex").slice(0, 40),
+      )
+    : null;
+
+  return db.runTransaction(async (tx) => {
+    if (receiptRef) {
+      const rSnap = await tx.get(receiptRef);
+      if (rSnap.exists) {
+        const existingUser = await tx.get(userDocRef);
+        const cur = Number((existingUser.exists ? existingUser.data() || {} : {})[field]) || 0;
+        return {
+          allowed: true,
+          used: cur,
+          remaining: isRoyal ? -1 : Math.max(0, FREE_DAILY_AI_LIMIT - cur),
+          limit: isRoyal ? -1 : FREE_DAILY_AI_LIMIT,
+          isRoyal,
+        };
+      }
+    }
+
     const userSnap = await tx.get(userDocRef);
     const userData = userSnap.exists ? userSnap.data() || {} : {};
     const current = Number(userData[field]) || 0;
@@ -729,6 +816,10 @@ export async function consumeDailyAiQuota(
         },
         { merge: true },
       );
+    }
+
+    if (receiptRef) {
+      tx.set(receiptRef, { uid, kind, dayKey, createdAt: new Date().toISOString() });
     }
 
     return {

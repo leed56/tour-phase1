@@ -12,6 +12,12 @@ interface ImportMetaEnv {
   readonly VITE_FIREBASE_APP_ID?: string;
   readonly VITE_IMAGE_STORAGE_BACKEND?: string;
   readonly VITE_ADMIN_URL?: string;
+  readonly VITE_APP_ENV?: string;
+  readonly VITE_FUNCTIONS_BASE_URL?: string;
+  readonly VITE_FIREBASE_EMULATOR_HOST?: string;
+  readonly VITE_AUTH_EMULATOR_PORT?: string;
+  readonly VITE_FIRESTORE_EMULATOR_PORT?: string;
+  readonly VITE_STORAGE_EMULATOR_PORT?: string;
 }
 
 interface ImportMeta {

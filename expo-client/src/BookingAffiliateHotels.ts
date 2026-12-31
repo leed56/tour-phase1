@@ -4,17 +4,20 @@ export type AffiliateHotel = {
   id: string;
   name: string;
   city: string;
-  rating: number;
   image: string;
   affiliateUrl: string;
 };
 
+/**
+ * Curated Booking.com affiliate hotel shortcuts (AID 962717).
+ * Synthetic numeric star ratings were intentionally removed so travelers
+ * only see live ratings directly on the partner property page.
+ */
 export const affiliateHotels: AffiliateHotel[] = [
   {
     id: 'shangri-la-colombo',
     name: 'Shangri-La Colombo',
     city: 'Colombo',
-    rating: 4.9,
     image: 'booking-hotel-colombo',
     affiliateUrl: bookingAffiliateUrl('Shangri-La Colombo Sri Lanka'),
   },
@@ -22,7 +25,6 @@ export const affiliateHotels: AffiliateHotel[] = [
     id: 'heritance-kandalama',
     name: 'Heritance Kandalama',
     city: 'Dambulla',
-    rating: 4.8,
     image: 'booking-hotel-kandalama',
     affiliateUrl: bookingAffiliateUrl('Heritance Kandalama Dambulla Sri Lanka'),
   },
@@ -30,7 +32,6 @@ export const affiliateHotels: AffiliateHotel[] = [
     id: 'cape-weligama',
     name: 'Cape Weligama',
     city: 'Weligama',
-    rating: 4.8,
     image: 'booking-hotel-weligama',
     affiliateUrl: bookingAffiliateUrl('Cape Weligama Sri Lanka'),
   },

@@ -6,15 +6,11 @@ service firebase.storage {
       return request.auth != null;
     }
 
-    function adminEmail() {
-      return signedIn() && request.auth.token.email in [
-        'admin@ceylonroyaltravels.com',
-        'qa-admin@ceylonroyaltravels.com',
-      ];
-    }
-
-    function adminUser() {
-      return signedIn() && (request.auth.token.admin == true || adminEmail());
+    // Strict server-issued custom claim only — hardcoded email bypass removed.
+    function isVerifiedAdmin() {
+      return signedIn()
+        && request.auth.token.admin == true
+        && request.auth.token.email_verified == true;
     }
 
     function isImage() {
@@ -23,7 +19,7 @@ service firebase.storage {
 
     match /admin-uploads/{folder}/{fileName} {
       allow read: if true;
-      allow write: if adminUser() && isImage() && request.resource.size < 8 * 1024 * 1024;
+      allow write: if isVerifiedAdmin() && isImage() && request.resource.size < 8 * 1024 * 1024;
     }
 
     match /{allPaths=**} {

@@ -1,5 +1,6 @@
-const firebaseProjectId = 'torism-8b895';
-const firestoreBaseUrl = `https://firestore.googleapis.com/v1/projects/${firebaseProjectId}/databases/(default)/documents`;
+import { getAuth } from 'firebase/auth';
+import { collection, doc, getDocs, getFirestore, setDoc } from 'firebase/firestore';
+import { getMobileFirebaseApp, hasMobileFirebaseConfig } from './mobileFirebaseApp';
 
 export type FirebaseItineraryStop = {
   id: string;
@@ -23,114 +24,29 @@ export type FirebaseItineraryDraft = {
   updatedAt?: string;
 };
 
-type FirestoreValue = {
-  stringValue?: string;
-  integerValue?: string;
-  doubleValue?: number;
-  booleanValue?: boolean;
-  arrayValue?: { values?: FirestoreValue[] };
-  mapValue?: { fields?: Record<string, FirestoreValue> };
-};
-
-type FirestoreDocument = {
-  name: string;
-  fields?: Record<string, FirestoreValue>;
-};
-
-function getDocId(name: string): string {
-  return name.split('/').pop() || String(Date.now());
-}
-
-function stringValue(value = ''): FirestoreValue {
-  return { stringValue: value };
-}
-
-function integerValue(value = 0): FirestoreValue {
-  return { integerValue: String(value) };
-}
-
-function mapValue(fields: Record<string, FirestoreValue>): FirestoreValue {
-  return { mapValue: { fields } };
-}
-
-function arrayValue(values: FirestoreValue[]): FirestoreValue {
-  return { arrayValue: { values } };
-}
-
-function readString(fields: Record<string, FirestoreValue> | undefined, key: string, fallback = ''): string {
-  const value = fields?.[key];
-  return value?.stringValue || value?.integerValue || String(value?.doubleValue || '') || fallback;
-}
-
-function readNumber(fields: Record<string, FirestoreValue> | undefined, key: string, fallback = 0): number {
-  const value = fields?.[key];
-  if (value?.integerValue) return Number(value.integerValue);
-  if (typeof value?.doubleValue === 'number') return value.doubleValue;
-  return fallback;
-}
-
-function toFirestoreFields(draft: FirebaseItineraryDraft): Record<string, FirestoreValue> {
-  const now = new Date().toISOString();
-  return {
-    userId: stringValue(draft.userId || 'guest'),
-    title: stringValue(draft.title),
-    language: stringValue(draft.language || 'en'),
-    days: integerValue(draft.days),
-    theme: stringValue(draft.theme || 'Luxury Sri Lanka'),
-    status: stringValue(draft.status || 'draft'),
-    createdAt: stringValue(draft.createdAt || now),
-    updatedAt: stringValue(now),
-    stops: arrayValue(
-      draft.stops.map((stop, index) => mapValue({
-        id: stringValue(stop.id || `stop-${index + 1}`),
-        title: stringValue(stop.title),
-        location: stringValue(stop.location),
-        category: stringValue(stop.category || ''),
-        day: integerValue(stop.day || 1),
-        notes: stringValue(stop.notes || ''),
-      }))
-    ),
-  };
-}
-
-function fromFirestoreDoc(doc: FirestoreDocument): FirebaseItineraryDraft {
-  const fields = doc.fields;
-  const stopsValues = fields?.stops?.arrayValue?.values || [];
-  const stops = stopsValues.map((value, index) => {
-    const stopFields = value.mapValue?.fields;
-    return {
-      id: readString(stopFields, 'id', `stop-${index + 1}`),
-      title: readString(stopFields, 'title', 'Premium stop'),
-      location: readString(stopFields, 'location', 'Sri Lanka'),
-      category: readString(stopFields, 'category'),
-      day: readNumber(stopFields, 'day', 1),
-      notes: readString(stopFields, 'notes'),
-    };
-  });
-
-  return {
-    id: getDocId(doc.name),
-    userId: readString(fields, 'userId', 'guest'),
-    title: readString(fields, 'title', 'Luxury Sri Lanka itinerary'),
-    language: readString(fields, 'language', 'en'),
-    days: readNumber(fields, 'days', 1),
-    theme: readString(fields, 'theme', 'Luxury Sri Lanka'),
-    status: readString(fields, 'status', 'draft') as FirebaseItineraryDraft['status'],
-    createdAt: readString(fields, 'createdAt'),
-    updatedAt: readString(fields, 'updatedAt'),
-    stops,
-  };
-}
-
+/**
+ * Authenticated, UID-scoped Firestore trip persistence using `user_trips/{uid}/trips/{tripId}`.
+ * Replaces the previous unauthenticated REST calls to `/itineraries`.
+ */
 export async function saveFirebaseItineraryDraft(draft: FirebaseItineraryDraft): Promise<string | null> {
+  if (!hasMobileFirebaseConfig()) return null;
   try {
-    const id = draft.id || `itinerary-${Date.now()}`;
-    const response = await fetch(`${firestoreBaseUrl}/itineraries/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fields: toFirestoreFields({ ...draft, id }) }),
+    const app = getMobileFirebaseApp();
+    const uid = getAuth(app).currentUser?.uid;
+    if (!uid) return null;
+    const id = (draft.id || `itinerary-${Date.now()}`).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 128);
+    const now = new Date().toISOString();
+    const db = getFirestore(app);
+    await setDoc(doc(db, 'user_trips', uid, 'trips', id), {
+      userId: uid,
+      title: draft.title.slice(0, 160),
+      language: draft.language || 'en',
+      days: [{ day: 1, title: draft.title, stops: draft.stops }],
+      theme: draft.theme || 'Luxury Sri Lanka',
+      status: draft.status || 'draft',
+      createdAt: draft.createdAt || now,
+      updatedAt: now,
     });
-    if (!response.ok) return null;
     return id;
   } catch (error) {
     console.warn('Firebase itinerary save failed', error);
@@ -138,13 +54,30 @@ export async function saveFirebaseItineraryDraft(draft: FirebaseItineraryDraft):
   }
 }
 
-export async function loadFirebaseItineraries(userId = 'guest'): Promise<FirebaseItineraryDraft[]> {
+export async function loadFirebaseItineraries(): Promise<FirebaseItineraryDraft[]> {
+  if (!hasMobileFirebaseConfig()) return [];
   try {
-    const response = await fetch(`${firestoreBaseUrl}/itineraries`);
-    if (!response.ok) return [];
-    const data = await response.json();
-    const documents = Array.isArray(data.documents) ? data.documents as FirestoreDocument[] : [];
-    return documents.map(fromFirestoreDoc).filter((item) => item.userId === userId);
+    const app = getMobileFirebaseApp();
+    const uid = getAuth(app).currentUser?.uid;
+    if (!uid) return [];
+    const db = getFirestore(app);
+    const snap = await getDocs(collection(db, 'user_trips', uid, 'trips'));
+    return snap.docs.map((d) => {
+      const data = d.data() as any;
+      const firstDayStops = Array.isArray(data.days) ? data.days.flatMap((day: any) => day?.stops || []) : [];
+      return {
+        id: d.id,
+        userId: uid,
+        title: String(data.title || 'Saved Sri Lanka trip'),
+        language: String(data.language || 'en'),
+        days: Array.isArray(data.days) ? data.days.length : 1,
+        theme: String(data.theme || 'Luxury Sri Lanka'),
+        status: (data.status || 'saved') as FirebaseItineraryDraft['status'],
+        stops: firstDayStops,
+        createdAt: String(data.createdAt || ''),
+        updatedAt: String(data.updatedAt || ''),
+      };
+    });
   } catch (error) {
     console.warn('Firebase itinerary load failed', error);
     return [];

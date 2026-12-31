@@ -28,6 +28,8 @@ export function RoyalButton({ label, onPress, icon = 'arrow-forward', variant = 
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel || label}
+      accessibilityState={{ disabled: Boolean(disabled) }}
+      disabled={Boolean(disabled)}
       onPress={disabled ? undefined : () => {
         royalHaptics.light();
         onPress();
@@ -35,12 +37,12 @@ export function RoyalButton({ label, onPress, icon = 'arrow-forward', variant = 
       style={({ pressed }) => [styles.wrap, pressed && !disabled && styles.pressed, disabled && styles.disabled, style]}
     >
       {isGold ? (
-        <LinearGradient colors={[royalTheme.colors.goldSoft, royalTheme.colors.gold, royalTheme.colors.goldDark]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={[royalTheme.colors.goldSoft, royalTheme.colors.gold]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       ) : null}
       <View style={[styles.inner, !isGold && styles.glass, isOutline && styles.outline]}>
-        <Text style={[styles.label, useDarkLabel ? styles.labelDark : styles.labelLight, disabled && styles.labelDisabled]}>{label}</Text>
+        <Text style={[styles.label, useDarkLabel ? styles.labelDark : styles.labelLight, disabled && isGold && styles.labelDisabled]}>{label}</Text>
         <View style={[styles.icon, useDarkLabel ? styles.iconDark : styles.iconLight]}>
-          <Ionicons name={icon} size={17} color={useDarkLabel ? royalTheme.colors.goldSoft : royalTheme.colors.gold} />
+          <Ionicons name={icon} size={17} color={useDarkLabel ? royalTheme.colors.goldOnDark : royalTheme.colors.gold} />
         </View>
       </View>
     </Pressable>
@@ -64,11 +66,12 @@ const styles = StyleSheet.create({
   },
   inner: {
     minHeight: 52,
+    paddingVertical: 6,
     paddingLeft: 18,
-    paddingRight: 7,
+    paddingRight: 18,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
     gap: 12,
   },
   glass: {
@@ -78,8 +81,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   label: {
+    flexShrink: 1, textAlign: "center",
     fontSize: 15,
-    fontFamily: royalFonts.uiBlack,
+    fontFamily: royalFonts.uiBold,
     letterSpacing: 0.2,
   },
   labelDark: {
@@ -92,14 +96,14 @@ const styles = StyleSheet.create({
     color: royalTheme.colors.text,
   },
   icon: {
-    width: 38,
+    width: 24,
     height: 38,
     borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
   },
   iconDark: {
-    backgroundColor: '#082019',
+    backgroundColor: 'transparent',
   },
   iconLight: {
     backgroundColor: 'rgba(244,183,68,0.12)',

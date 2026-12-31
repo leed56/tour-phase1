@@ -1,17 +1,18 @@
-import { StrictMode, useEffect, useState } from 'react';
+import { StrictMode, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import AdminDashboardScreen from './components/AdminDashboardScreen.tsx';
 import AdminLoginScreen from './components/AdminLoginScreen.tsx';
+import { evaluateAdminTokenClaims } from './services/adminAuth';
 import { getFirebaseAuth } from './services/firebase';
-import { getIdTokenResult, onAuthStateChanged } from 'firebase/auth';
+import { getIdTokenResult, onAuthStateChanged, signOut } from 'firebase/auth';
 import './index.css';
-
-// Mirrors the admin allowlist enforced server-side in firestore.rules / storage.rules.
-const ADMIN_EMAILS = ['admin@ceylonroyaltravels.com', 'qa-admin@ceylonroyaltravels.com'];
 
 function AdminAuthRouter() {
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const verifiedUidRef = useRef<string | null>(null);
+  const activeRunRef = useRef(0);
 
   useEffect(() => {
     const auth = getFirebaseAuth();
@@ -19,20 +20,61 @@ function AdminAuthRouter() {
       setLoading(false);
       return;
     }
+
+    let cancelled = false;
+    // Refresh the claims once per sign-in, outside the token refresh event.
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      const runId = ++activeRunRef.current;
+
       if (!currentUser) {
-        setIsAdmin(false);
-        setLoading(false);
+        verifiedUidRef.current = null;
+        if (!cancelled && runId === activeRunRef.current) {
+          setIsAdmin(false);
+          // Preserve denial banner set right before programmatic signOut().
+          setLoading(false);
+        }
         return;
       }
 
-      const tokenResult = await getIdTokenResult(currentUser);
-      const hasAdminClaim = tokenResult.claims.admin === true;
-      const hasAdminEmail = Boolean(currentUser.email && ADMIN_EMAILS.includes(currentUser.email));
-      setIsAdmin(hasAdminClaim || hasAdminEmail);
-      setLoading(false);
+      // Skip redundant forced refresh if this exact UID was already checked in this session mount.
+      const shouldForceRefresh = verifiedUidRef.current !== currentUser.uid;
+      if (shouldForceRefresh && !cancelled) {
+        setLoading(true);
+        setIsAdmin(false);
+      }
+      try {
+        const tokenResult = await getIdTokenResult(currentUser, shouldForceRefresh);
+        if (cancelled || runId !== activeRunRef.current) return;
+        const check = evaluateAdminTokenClaims(tokenResult.claims);
+        if (check.allowed) {
+          verifiedUidRef.current = currentUser.uid;
+          setIsAdmin(true);
+          setAuthError(null);
+        } else {
+          verifiedUidRef.current = null;
+          setIsAdmin(false);
+          setAuthError(
+            check.reason === 'EMAIL_UNVERIFIED'
+              ? 'Your admin email address must be verified before accessing the CMS.'
+              : 'This account does not have administrator access. Choose an approved account.',
+          );
+          await signOut(auth).catch(() => undefined);
+        }
+      } catch {
+        if (!cancelled && runId === activeRunRef.current) {
+          verifiedUidRef.current = null;
+          setIsAdmin(false);
+          setAuthError('Could not verify your administrator session. Please sign in again.');
+        }
+      } finally {
+        if (!cancelled && runId === activeRunRef.current) setLoading(false);
+      }
     });
-    return () => unsubscribe();
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
   }, []);
 
   if (loading) {
@@ -50,7 +92,7 @@ function AdminAuthRouter() {
   return isAdmin ? (
     <AdminDashboardScreen onBack={() => { window.location.href = '/'; }} />
   ) : (
-    <AdminLoginScreen onLogin={() => {}} />
+    <AdminLoginScreen authError={authError} />
   );
 }
 

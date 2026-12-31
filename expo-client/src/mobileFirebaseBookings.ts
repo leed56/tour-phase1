@@ -1,9 +1,5 @@
 import type { BookingRequest } from './BookingStorage';
-import { getAuth } from 'firebase/auth';
-import { doc, getFirestore, serverTimestamp, setDoc, Timestamp } from 'firebase/firestore';
-import { getMobileFirebaseApp, hasMobileFirebaseConfig } from './mobileFirebaseApp';
-
-const BOOKING_INQUIRIES_COLLECTION = 'booking_inquiries';
+import { createTourismBookingInquiry } from './tourismApi';
 
 function sourceForCategory(category: string) {
   if (category === 'hotels') return 'hotel-detail';
@@ -14,46 +10,29 @@ function sourceForCategory(category: string) {
 
 function parseGuestCount(travelers: string) {
   const match = travelers.match(/\d+/);
-  return match ? Number(match[0]) : null;
+  return match ? Number(match[0]) : 1;
 }
 
+/**
+ * Routes booking inquiries exclusively through the verified `createBookingInquiry`
+ * Cloud Function (never direct unauthenticated Firestore writes) so identity,
+ * contact validation, distributed rate limits, and idempotency are enforced server-side.
+ */
 export async function saveFirebaseBookingRequest(request: BookingRequest): Promise<boolean> {
-  if (!hasMobileFirebaseConfig()) return false;
-
-  try {
-    const app = getMobileFirebaseApp();
-    const authUser = getAuth(app).currentUser;
-    const guestCount = parseGuestCount(request.travelers);
-    const message = request.note || `${request.category} booking request for ${request.itemTitle}`;
-
-    await setDoc(doc(getFirestore(app), BOOKING_INQUIRIES_COLLECTION, request.id), {
-      customerName: request.name,
-      phone: request.phone,
-      email: authUser?.email || '',
-      message,
-      source: sourceForCategory(request.category),
-      status: 'new',
-      preferredDate: request.date,
-      guestCount,
-      budget: request.price || '',
-      itemId: request.itemId,
-      itemTitle: request.itemTitle,
-      mobileBookingId: request.id,
-      category: request.category,
-      price: request.price || '',
-      travelers: request.travelers,
-      note: request.note,
-      mobileStatus: request.status,
-      createdAt: Timestamp.fromDate(new Date(request.createdAt)),
-      updatedAt: serverTimestamp(),
-      userId: authUser?.uid || 'device_guest',
-      userEmail: authUser?.email || '',
-      sourceApp: 'expo-client',
-    }, { merge: false });
-
-    return true;
-  } catch (error) {
-    console.warn('Failed to save Firebase booking request', error);
-    return false;
-  }
+  const clientRequestId = (request.clientRequestId || request.id).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 128);
+  const res = await createTourismBookingInquiry({
+    clientRequestId,
+    customerName: request.name,
+    phone: request.phone,
+    email: request.email || '',
+    message: request.note || `${request.category} booking request for ${request.itemTitle}`,
+    source: sourceForCategory(request.category),
+    preferredDate: request.date,
+    travelers: parseGuestCount(request.travelers),
+    budget: request.price || '',
+    itemId: request.itemId,
+    itemTitle: request.itemTitle,
+    category: request.category,
+  });
+  return Boolean(res?.ok);
 }

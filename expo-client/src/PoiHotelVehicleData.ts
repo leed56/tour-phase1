@@ -20,11 +20,30 @@ export type HotelRecord = {
   name: string;
   area: string;
   nearestPoiIds: string[];
-  nightlyPriceUsd: number;
-  rating: number;
+  /** Omitted unless backed by a verified live partner rate. */
+  nightlyPriceUsd?: number;
+  /** Omitted unless backed by a verified partner review score. */
+  rating?: number;
   bookingUrl: string;
   images: string[];
 };
+
+/**
+ * Legacy hotel IDs merged into canonical entries so saved favorites and trips
+ * continue opening the merged property without breaking.
+ */
+export const HOTEL_ID_ALIASES: Record<string, string> = {
+  'hotel-40': 'hotel-36',
+};
+
+export function resolveHotelId(id: string): string {
+  return HOTEL_ID_ALIASES[id] || id;
+}
+
+export function findHotelById(id: string): HotelRecord | undefined {
+  const canonicalId = resolveHotelId(id);
+  return hotels.find((hotel) => hotel.id === canonicalId);
+}
 
 export type VehicleRecord = {
   id: string;
@@ -109,50 +128,35 @@ export const hotels: HotelRecord[] = [
     id: 'hotel-01',
     name: 'Heritance Kandalama',
     area: 'Sigiriya',
-    nearestPoiIds: ['sigiriya-rock', 'dambulla-cave-temple'],
-    nightlyPriceUsd: 280,
-    rating: 4.8,
-    bookingUrl: bookingAffiliateUrl('Heritance Kandalama Sri Lanka'),
+    nearestPoiIds: ['sigiriya-rock', 'dambulla-cave-temple'],    bookingUrl: bookingAffiliateUrl('Heritance Kandalama Sri Lanka'),
     images: ['hotel-1-1', 'hotel-1-2', 'hotel-1-3']
   },
   {
     id: 'hotel-02',
     name: 'Jetwing Vil Uyana',
     area: 'Sigiriya',
-    nearestPoiIds: ['sigiriya-rock'],
-    nightlyPriceUsd: 320,
-    rating: 4.9,
-    bookingUrl: bookingAffiliateUrl('Jetwing Vil Uyana Sri Lanka'),
+    nearestPoiIds: ['sigiriya-rock'],    bookingUrl: bookingAffiliateUrl('Jetwing Vil Uyana Sri Lanka'),
     images: ['hotel-2-1', 'hotel-2-2', 'hotel-2-3']
   },
   {
     id: 'hotel-03',
     name: 'Aliya Resort',
     area: 'Sigiriya',
-    nearestPoiIds: ['sigiriya-rock', 'pidurangala-rock'],
-    nightlyPriceUsd: 140,
-    rating: 4.5,
-    bookingUrl: bookingAffiliateUrl('Aliya Resort Sri Lanka'),
+    nearestPoiIds: ['sigiriya-rock', 'pidurangala-rock'],    bookingUrl: bookingAffiliateUrl('Aliya Resort Sri Lanka'),
     images: ['hotel-3-1', 'hotel-3-2', 'hotel-3-3']
   },
   {
     id: 'hotel-04',
     name: 'Water Garden Sigiriya',
     area: 'Sigiriya',
-    nearestPoiIds: ['sigiriya-rock'],
-    nightlyPriceUsd: 340,
-    rating: 4.9,
-    bookingUrl: bookingAffiliateUrl('Water Garden Sigiriya Sri Lanka'),
+    nearestPoiIds: ['sigiriya-rock'],    bookingUrl: bookingAffiliateUrl('Water Garden Sigiriya Sri Lanka'),
     images: ['hotel-4-1', 'hotel-4-2', 'hotel-4-3']
   },
   {
     id: 'hotel-05',
     name: 'Hotel & Chalet & Restaurant Sigiriya',
     area: 'Sigiriya',
-    nearestPoiIds: ['sigiriya-rock', 'pidurangala-rock'],
-    nightlyPriceUsd: 85,
-    rating: 4.2,
-    bookingUrl: bookingAffiliateUrl('Hotel Sigiriya Sri Lanka'),
+    nearestPoiIds: ['sigiriya-rock', 'pidurangala-rock'],    bookingUrl: bookingAffiliateUrl('Hotel Sigiriya Sri Lanka'),
     images: ['hotel-5-1', 'hotel-5-2', 'hotel-5-3']
   },
   // KANDY AREA (5)
@@ -160,50 +164,35 @@ export const hotels: HotelRecord[] = [
     id: 'hotel-06',
     name: 'The Golden Crown Hotel',
     area: 'Kandy',
-    nearestPoiIds: ['temple-tooth', 'peradeniya-gardens'],
-    nightlyPriceUsd: 160,
-    rating: 4.7,
-    bookingUrl: bookingAffiliateUrl('The Golden Crown Hotel Kandy Sri Lanka'),
+    nearestPoiIds: ['temple-tooth', 'peradeniya-gardens'],    bookingUrl: bookingAffiliateUrl('The Golden Crown Hotel Kandy Sri Lanka'),
     images: ['hotel-6-1', 'hotel-6-2', 'hotel-6-3']
   },
   {
     id: 'hotel-07',
     name: 'Earls Regency',
     area: 'Kandy',
-    nearestPoiIds: ['temple-tooth'],
-    nightlyPriceUsd: 120,
-    rating: 4.4,
-    bookingUrl: bookingAffiliateUrl('Earls Regency Kandy Sri Lanka'),
+    nearestPoiIds: ['temple-tooth'],    bookingUrl: bookingAffiliateUrl('Earls Regency Kandy Sri Lanka'),
     images: ['hotel-7-1', 'hotel-7-2', 'hotel-7-3']
   },
   {
     id: 'hotel-08',
     name: 'Mahaweli Reach Hotel',
     area: 'Kandy',
-    nearestPoiIds: ['temple-tooth', 'peradeniya-gardens'],
-    nightlyPriceUsd: 110,
-    rating: 4.3,
-    bookingUrl: bookingAffiliateUrl('Mahaweli Reach Hotel Kandy Sri Lanka'),
+    nearestPoiIds: ['temple-tooth', 'peradeniya-gardens'],    bookingUrl: bookingAffiliateUrl('Mahaweli Reach Hotel Kandy Sri Lanka'),
     images: ['hotel-8-1', 'hotel-8-2', 'hotel-8-3']
   },
   {
     id: 'hotel-09',
     name: 'Kings Pavilion Kandy',
     area: 'Kandy',
-    nearestPoiIds: ['temple-tooth'],
-    nightlyPriceUsd: 220,
-    rating: 4.8,
-    bookingUrl: bookingAffiliateUrl('Kings Pavilion Kandy Sri Lanka'),
+    nearestPoiIds: ['temple-tooth'],    bookingUrl: bookingAffiliateUrl('Kings Pavilion Kandy Sri Lanka'),
     images: ['hotel-9-1', 'hotel-9-2', 'hotel-9-3']
   },
   {
     id: 'hotel-10',
     name: 'Cinnamon Citadel Kandy',
     area: 'Kandy',
-    nearestPoiIds: ['temple-tooth', 'peradeniya-gardens'],
-    nightlyPriceUsd: 95,
-    rating: 4.5,
-    bookingUrl: bookingAffiliateUrl('Cinnamon Citadel Kandy Sri Lanka'),
+    nearestPoiIds: ['temple-tooth', 'peradeniya-gardens'],    bookingUrl: bookingAffiliateUrl('Cinnamon Citadel Kandy Sri Lanka'),
     images: ['hotel-10-1', 'hotel-10-2', 'hotel-10-3']
   },
   // GALLE AREA (5)
@@ -211,101 +200,72 @@ export const hotels: HotelRecord[] = [
     id: 'hotel-11',
     name: 'Jetwing Lighthouse',
     area: 'Galle',
-    nearestPoiIds: ['galle-fort', 'unawatuna-beach'],
-    nightlyPriceUsd: 200,
-    rating: 4.7,
-    bookingUrl: bookingAffiliateUrl('Jetwing Lighthouse Galle Sri Lanka'),
+    nearestPoiIds: ['galle-fort', 'unawatuna-beach'],    bookingUrl: bookingAffiliateUrl('Jetwing Lighthouse Galle Sri Lanka'),
     images: ['hotel-11-1', 'hotel-11-2', 'hotel-11-3']
   },
   {
     id: 'hotel-12',
     name: 'Amangalla',
     area: 'Galle',
-    nearestPoiIds: ['galle-fort'],
-    nightlyPriceUsd: 350,
-    rating: 4.9,
-    bookingUrl: bookingAffiliateUrl('Amangalla Galle Sri Lanka'),
+    nearestPoiIds: ['galle-fort'],    bookingUrl: bookingAffiliateUrl('Amangalla Galle Sri Lanka'),
     images: ['hotel-12-1', 'hotel-12-2', 'hotel-12-3']
   },
   {
     id: 'hotel-13',
     name: 'Fort Bazaar',
     area: 'Galle',
-    nearestPoiIds: ['galle-fort'],
-    nightlyPriceUsd: 180,
-    rating: 4.6,
-    bookingUrl: bookingAffiliateUrl('Fort Bazaar Galle Sri Lanka'),
+    nearestPoiIds: ['galle-fort'],    bookingUrl: bookingAffiliateUrl('Fort Bazaar Galle Sri Lanka'),
     images: ['hotel-13-1', 'hotel-13-2', 'hotel-13-3']
   },
   {
     id: 'hotel-14',
     name: 'The Bartizan',
     area: 'Galle',
-    nearestPoiIds: ['galle-fort'],
-    nightlyPriceUsd: 130,
-    rating: 4.4,
-    bookingUrl: bookingAffiliateUrl('The Bartizan Galle Sri Lanka'),
+    nearestPoiIds: ['galle-fort'],    bookingUrl: bookingAffiliateUrl('The Bartizan Galle Sri Lanka'),
     images: ['hotel-14-1', 'hotel-14-2', 'hotel-14-3']
   },
   {
     id: 'hotel-15',
     name: 'Le Grand Galle',
     area: 'Galle',
-    nearestPoiIds: ['galle-fort', 'unawatuna-beach'],
-    nightlyPriceUsd: 240,
-    rating: 4.8,
-    bookingUrl: bookingAffiliateUrl('Le Grand Galle Sri Lanka'),
+    nearestPoiIds: ['galle-fort', 'unawatuna-beach'],    bookingUrl: bookingAffiliateUrl('Le Grand Galle Sri Lanka'),
     images: ['hotel-15-1', 'hotel-15-2', 'hotel-15-3']
   },
   // MIRISSA AREA (5)
   {
     id: 'hotel-16',
     name: 'Cape Weligama',
-    area: 'Mirissa',
+    area: 'Weligama',
     nearestPoiIds: ['mirissa-beach'],
-    nightlyPriceUsd: 380,
-    rating: 4.9,
-    bookingUrl: bookingAffiliateUrl('Cape Weligama Mirissa Sri Lanka'),
+    bookingUrl: bookingAffiliateUrl('Cape Weligama Weligama Sri Lanka'),
     images: ['hotel-16-1', 'hotel-16-2', 'hotel-16-3']
   },
   {
     id: 'hotel-17',
     name: 'Mirissa Hills',
     area: 'Mirissa',
-    nearestPoiIds: ['mirissa-beach'],
-    nightlyPriceUsd: 120,
-    rating: 4.3,
-    bookingUrl: bookingAffiliateUrl('Mirissa Hills Sri Lanka'),
+    nearestPoiIds: ['mirissa-beach'],    bookingUrl: bookingAffiliateUrl('Mirissa Hills Sri Lanka'),
     images: ['hotel-17-1', 'hotel-17-2', 'hotel-17-3']
   },
   {
     id: 'hotel-18',
     name: 'Sea Spirit Mirissa',
     area: 'Mirissa',
-    nearestPoiIds: ['mirissa-beach'],
-    nightlyPriceUsd: 65,
-    rating: 4.2,
-    bookingUrl: bookingAffiliateUrl('Sea Spirit Mirissa Sri Lanka'),
+    nearestPoiIds: ['mirissa-beach'],    bookingUrl: bookingAffiliateUrl('Sea Spirit Mirissa Sri Lanka'),
     images: ['hotel-18-1', 'hotel-18-2', 'hotel-18-3']
   },
   {
     id: 'hotel-19',
     name: 'Palm Villa Mirissa',
     area: 'Mirissa',
-    nearestPoiIds: ['mirissa-beach'],
-    nightlyPriceUsd: 70,
-    rating: 4.4,
-    bookingUrl: bookingAffiliateUrl('Palm Villa Mirissa Sri Lanka'),
+    nearestPoiIds: ['mirissa-beach'],    bookingUrl: bookingAffiliateUrl('Palm Villa Mirissa Sri Lanka'),
     images: ['hotel-19-1', 'hotel-19-2', 'hotel-19-3']
   },
   {
     id: 'hotel-20',
     name: 'The Lighthouse Mirissa',
     area: 'Mirissa',
-    nearestPoiIds: ['mirissa-beach'],
-    nightlyPriceUsd: 110,
-    rating: 4.5,
-    bookingUrl: bookingAffiliateUrl('The Lighthouse Mirissa Sri Lanka'),
+    nearestPoiIds: ['mirissa-beach'],    bookingUrl: bookingAffiliateUrl('The Lighthouse Mirissa Sri Lanka'),
     images: ['hotel-20-1', 'hotel-20-2', 'hotel-20-3']
   },
   // ELLA AREA (5)
@@ -313,50 +273,35 @@ export const hotels: HotelRecord[] = [
     id: 'hotel-21',
     name: '98 Acres Resort',
     area: 'Ella',
-    nearestPoiIds: ['ella-nine-arch', 'little-adams-peak'],
-    nightlyPriceUsd: 290,
-    rating: 4.9,
-    bookingUrl: bookingAffiliateUrl('98 Acres Resort Ella Sri Lanka'),
+    nearestPoiIds: ['ella-nine-arch', 'little-adams-peak'],    bookingUrl: bookingAffiliateUrl('98 Acres Resort Ella Sri Lanka'),
     images: ['hotel-21-1', 'hotel-21-2', 'hotel-21-3']
   },
   {
     id: 'hotel-22',
     name: 'Ella Jungle Resort',
     area: 'Ella',
-    nearestPoiIds: ['ravana-falls'],
-    nightlyPriceUsd: 90,
-    rating: 4.1,
-    bookingUrl: bookingAffiliateUrl('Ella Jungle Resort Sri Lanka'),
+    nearestPoiIds: ['ravana-falls'],    bookingUrl: bookingAffiliateUrl('Ella Jungle Resort Sri Lanka'),
     images: ['hotel-22-1', 'hotel-22-2', 'hotel-22-3']
   },
   {
     id: 'hotel-23',
     name: 'Zion View Ella',
     area: 'Ella',
-    nearestPoiIds: ['ella-nine-arch', 'little-adams-peak'],
-    nightlyPriceUsd: 75,
-    rating: 4.4,
-    bookingUrl: bookingAffiliateUrl('Zion View Ella Sri Lanka'),
+    nearestPoiIds: ['ella-nine-arch', 'little-adams-peak'],    bookingUrl: bookingAffiliateUrl('Zion View Ella Sri Lanka'),
     images: ['hotel-23-1', 'hotel-23-2', 'hotel-23-3']
   },
   {
     id: 'hotel-24',
     name: 'Ravana Heights',
     area: 'Ella',
-    nearestPoiIds: ['ravana-falls'],
-    nightlyPriceUsd: 80,
-    rating: 4.5,
-    bookingUrl: bookingAffiliateUrl('Ravana Heights Ella Sri Lanka'),
+    nearestPoiIds: ['ravana-falls'],    bookingUrl: bookingAffiliateUrl('Ravana Heights Ella Sri Lanka'),
     images: ['hotel-24-1', 'hotel-24-2', 'hotel-24-3']
   },
   {
     id: 'hotel-25',
     name: 'Dream Cliff Mountain Resort',
     area: 'Ella',
-    nearestPoiIds: ['ella-nine-arch', 'little-adams-peak'],
-    nightlyPriceUsd: 150,
-    rating: 4.7,
-    bookingUrl: bookingAffiliateUrl('Dream Cliff Mountain Resort Sri Lanka'),
+    nearestPoiIds: ['ella-nine-arch', 'little-adams-peak'],    bookingUrl: bookingAffiliateUrl('Dream Cliff Mountain Resort Sri Lanka'),
     images: ['hotel-25-1', 'hotel-25-2', 'hotel-25-3']
   },
   // COLOMBO AREA (5)
@@ -364,50 +309,35 @@ export const hotels: HotelRecord[] = [
     id: 'hotel-26',
     name: 'Shangri-La Colombo',
     area: 'Colombo',
-    nearestPoiIds: ['colombo-galle-face', 'colombo-lotus-tower'],
-    nightlyPriceUsd: 220,
-    rating: 4.9,
-    bookingUrl: bookingAffiliateUrl('Shangri-La Colombo Sri Lanka'),
+    nearestPoiIds: ['colombo-galle-face', 'colombo-lotus-tower'],    bookingUrl: bookingAffiliateUrl('Shangri-La Colombo Sri Lanka'),
     images: ['hotel-26-1', 'hotel-26-2', 'hotel-26-3']
   },
   {
     id: 'hotel-27',
     name: 'Cinnamon Grand',
     area: 'Colombo',
-    nearestPoiIds: ['colombo-galle-face'],
-    nightlyPriceUsd: 150,
-    rating: 4.7,
-    bookingUrl: bookingAffiliateUrl('Cinnamon Grand Colombo Sri Lanka'),
+    nearestPoiIds: ['colombo-galle-face'],    bookingUrl: bookingAffiliateUrl('Cinnamon Grand Colombo Sri Lanka'),
     images: ['hotel-27-1', 'hotel-27-2', 'hotel-27-3']
   },
   {
     id: 'hotel-28',
     name: 'Galle Face Hotel',
     area: 'Colombo',
-    nearestPoiIds: ['colombo-galle-face', 'pettah-market'],
-    nightlyPriceUsd: 160,
-    rating: 4.8,
-    bookingUrl: bookingAffiliateUrl('Galle Face Hotel Colombo Sri Lanka'),
+    nearestPoiIds: ['colombo-galle-face', 'pettah-market'],    bookingUrl: bookingAffiliateUrl('Galle Face Hotel Colombo Sri Lanka'),
     images: ['hotel-28-1', 'hotel-28-2', 'hotel-28-3']
   },
   {
     id: 'hotel-29',
     name: 'Taj Samudra',
     area: 'Colombo',
-    nearestPoiIds: ['colombo-galle-face'],
-    nightlyPriceUsd: 140,
-    rating: 4.6,
-    bookingUrl: bookingAffiliateUrl('Taj Samudra Colombo Sri Lanka'),
+    nearestPoiIds: ['colombo-galle-face'],    bookingUrl: bookingAffiliateUrl('Taj Samudra Colombo Sri Lanka'),
     images: ['hotel-29-1', 'hotel-29-2', 'hotel-29-3']
   },
   {
     id: 'hotel-30',
     name: 'Hilton Colombo',
     area: 'Colombo',
-    nearestPoiIds: ['colombo-lotus-tower', 'pettah-market'],
-    nightlyPriceUsd: 155,
-    rating: 4.6,
-    bookingUrl: bookingAffiliateUrl('Hilton Colombo Sri Lanka'),
+    nearestPoiIds: ['colombo-lotus-tower', 'pettah-market'],    bookingUrl: bookingAffiliateUrl('Hilton Colombo Sri Lanka'),
     images: ['hotel-30-1', 'hotel-30-2', 'hotel-30-3']
   },
   // NUWARA ELIYA AREA (5)
@@ -415,50 +345,35 @@ export const hotels: HotelRecord[] = [
     id: 'hotel-31',
     name: 'Grand Hotel',
     area: 'Nuwara Eliya',
-    nearestPoiIds: ['nuwara-eliya-lake'],
-    nightlyPriceUsd: 180,
-    rating: 4.8,
-    bookingUrl: bookingAffiliateUrl('Grand Hotel Nuwara Eliya Sri Lanka'),
+    nearestPoiIds: ['nuwara-eliya-lake'],    bookingUrl: bookingAffiliateUrl('Grand Hotel Nuwara Eliya Sri Lanka'),
     images: ['hotel-31-1', 'hotel-31-2', 'hotel-31-3']
   },
   {
     id: 'hotel-32',
     name: 'Heritance Tea Factory',
     area: 'Nuwara Eliya',
-    nearestPoiIds: ['horton-plains'],
-    nightlyPriceUsd: 210,
-    rating: 4.8,
-    bookingUrl: bookingAffiliateUrl('Heritance Tea Factory Nuwara Eliya Sri Lanka'),
+    nearestPoiIds: ['horton-plains'],    bookingUrl: bookingAffiliateUrl('Heritance Tea Factory Nuwara Eliya Sri Lanka'),
     images: ['hotel-32-1', 'hotel-32-2', 'hotel-32-3']
   },
   {
     id: 'hotel-33',
     name: 'Araliya Green Hills',
     area: 'Nuwara Eliya',
-    nearestPoiIds: ['nuwara-eliya-lake'],
-    nightlyPriceUsd: 110,
-    rating: 4.5,
-    bookingUrl: bookingAffiliateUrl('Araliya Green Hills Nuwara Eliya Sri Lanka'),
+    nearestPoiIds: ['nuwara-eliya-lake'],    bookingUrl: bookingAffiliateUrl('Araliya Green Hills Nuwara Eliya Sri Lanka'),
     images: ['hotel-33-1', 'hotel-33-2', 'hotel-33-3']
   },
   {
     id: 'hotel-34',
     name: 'Jetwing St Andrews',
     area: 'Nuwara Eliya',
-    nearestPoiIds: ['nuwara-eliya-lake', 'horton-plains'],
-    nightlyPriceUsd: 130,
-    rating: 4.6,
-    bookingUrl: bookingAffiliateUrl('Jetwing St Andrews Nuwara Eliya Sri Lanka'),
+    nearestPoiIds: ['nuwara-eliya-lake', 'horton-plains'],    bookingUrl: bookingAffiliateUrl('Jetwing St Andrews Nuwara Eliya Sri Lanka'),
     images: ['hotel-34-1', 'hotel-34-2', 'hotel-34-3']
   },
   {
     id: 'hotel-35',
     name: 'The Hill Club',
     area: 'Nuwara Eliya',
-    nearestPoiIds: ['nuwara-eliya-lake'],
-    nightlyPriceUsd: 90,
-    rating: 4.3,
-    bookingUrl: bookingAffiliateUrl('The Hill Club Nuwara Eliya Sri Lanka'),
+    nearestPoiIds: ['nuwara-eliya-lake'],    bookingUrl: bookingAffiliateUrl('The Hill Club Nuwara Eliya Sri Lanka'),
     images: ['hotel-35-1', 'hotel-35-2', 'hotel-35-3']
   },
   // YALA AREA (5)
@@ -466,30 +381,21 @@ export const hotels: HotelRecord[] = [
     id: 'hotel-36',
     name: 'Cinnamon Wild Yala',
     area: 'Yala',
-    nearestPoiIds: ['yala-national-park'],
-    nightlyPriceUsd: 190,
-    rating: 4.6,
-    bookingUrl: bookingAffiliateUrl('Cinnamon Wild Yala Sri Lanka'),
+    nearestPoiIds: ['yala-national-park'],    bookingUrl: bookingAffiliateUrl('Cinnamon Wild Yala Sri Lanka'),
     images: ['hotel-36-1', 'hotel-36-2', 'hotel-36-3']
   },
   {
     id: 'hotel-37',
     name: 'Chena Huts',
     area: 'Yala',
-    nearestPoiIds: ['yala-national-park'],
-    nightlyPriceUsd: 350,
-    rating: 4.9,
-    bookingUrl: bookingAffiliateUrl('Chena Huts by Uga Escapes Yala Sri Lanka'),
+    nearestPoiIds: ['yala-national-park'],    bookingUrl: bookingAffiliateUrl('Chena Huts by Uga Escapes Yala Sri Lanka'),
     images: ['hotel-37-1', 'hotel-37-2', 'hotel-37-3']
   },
   {
     id: 'hotel-38',
     name: 'Kulu Safaris Camp',
     area: 'Yala',
-    nearestPoiIds: ['yala-national-park'],
-    nightlyPriceUsd: 280,
-    rating: 4.7,
-    bookingUrl: bookingAffiliateUrl('Kulu Safaris Sri Lanka'),
+    nearestPoiIds: ['yala-national-park'],    bookingUrl: bookingAffiliateUrl('Kulu Safaris Sri Lanka'),
     images: ['hotel-38-1', 'hotel-38-2', 'hotel-38-3']
   },
   {
@@ -497,70 +403,43 @@ export const hotels: HotelRecord[] = [
     name: 'Jetwing Yala',
     area: 'Yala',
     nearestPoiIds: ['yala-national-park'],
-    nightlyPriceUsd: 170,
-    rating: 4.5,
     bookingUrl: bookingAffiliateUrl('Jetwing Yala Sri Lanka'),
     images: ['hotel-39-1', 'hotel-39-2', 'hotel-39-3']
-  },
-  {
-    id: 'hotel-40',
-    name: 'Cinnamon Wild Yala',
-    area: 'Yala',
-    nearestPoiIds: ['yala-national-park'],
-    nightlyPriceUsd: 220,
-    rating: 4.7,
-    bookingUrl: bookingAffiliateUrl('Cinnamon Wild Yala Sri Lanka'),
-    images: ['hotel-40-1', 'hotel-40-2', 'hotel-40-3']
   },
   // TRINCOMALEE AREA (5)
   {
     id: 'hotel-41',
     name: 'Trinco Blu by Cinnamon',
     area: 'Trincomalee',
-    nearestPoiIds: ['trincomalee-beach', 'pigeon-island'],
-    nightlyPriceUsd: 110,
-    rating: 4.5,
-    bookingUrl: bookingAffiliateUrl('Trinco Blu by Cinnamon Trincomalee Sri Lanka'),
+    nearestPoiIds: ['trincomalee-beach', 'pigeon-island'],    bookingUrl: bookingAffiliateUrl('Trinco Blu by Cinnamon Trincomalee Sri Lanka'),
     images: ['hotel-41-1', 'hotel-41-2', 'hotel-41-3']
   },
   {
     id: 'hotel-42',
     name: 'Jungle Beach Resort',
     area: 'Trincomalee',
-    nearestPoiIds: ['nilaveli-beach', 'pigeon-island'],
-    nightlyPriceUsd: 230,
-    rating: 4.8,
-    bookingUrl: bookingAffiliateUrl('Jungle Beach by Uga Escapes Trincomalee Sri Lanka'),
+    nearestPoiIds: ['nilaveli-beach', 'pigeon-island'],    bookingUrl: bookingAffiliateUrl('Jungle Beach by Uga Escapes Trincomalee Sri Lanka'),
     images: ['hotel-42-1', 'hotel-42-2', 'hotel-42-3']
   },
   {
     id: 'hotel-43',
     name: 'Anilana Nilaveli',
     area: 'Trincomalee',
-    nearestPoiIds: ['nilaveli-beach'],
-    nightlyPriceUsd: 95,
-    rating: 4.2,
-    bookingUrl: bookingAffiliateUrl('Anilana Nilaveli Trincomalee Sri Lanka'),
+    nearestPoiIds: ['nilaveli-beach'],    bookingUrl: bookingAffiliateUrl('Anilana Nilaveli Trincomalee Sri Lanka'),
     images: ['hotel-43-1', 'hotel-43-2', 'hotel-43-3']
   },
   {
     id: 'hotel-44',
     name: 'Pigeon Island Beach Resort',
     area: 'Trincomalee',
-    nearestPoiIds: ['pigeon-island', 'nilaveli-beach'],
-    nightlyPriceUsd: 85,
-    rating: 4.1,
-    bookingUrl: bookingAffiliateUrl('Pigeon Island Beach Resort Trincomalee Sri Lanka'),
+    nearestPoiIds: ['pigeon-island', 'nilaveli-beach'],    bookingUrl: bookingAffiliateUrl('Pigeon Island Beach Resort Trincomalee Sri Lanka'),
     images: ['hotel-44-1', 'hotel-44-2', 'hotel-44-3']
   },
   {
     id: 'hotel-45',
     name: 'Marble Beach Air Force Resort',
     area: 'Trincomalee',
-    nearestPoiIds: ['trincomalee-beach'],
-    nightlyPriceUsd: 75,
-    rating: 4.3,
-    bookingUrl: bookingAffiliateUrl('Marble Beach Resort Trincomalee Sri Lanka'),
+    nearestPoiIds: ['trincomalee-beach'],    bookingUrl: bookingAffiliateUrl('Marble Beach Resort Trincomalee Sri Lanka'),
     images: ['hotel-45-1', 'hotel-45-2', 'hotel-45-3']
   },
   // JAFFNA AREA (5)
@@ -568,50 +447,35 @@ export const hotels: HotelRecord[] = [
     id: 'hotel-46',
     name: 'Jetwing Jaffna',
     area: 'Jaffna',
-    nearestPoiIds: ['jaffna-fort', 'nallur-temple'],
-    nightlyPriceUsd: 110,
-    rating: 4.6,
-    bookingUrl: bookingAffiliateUrl('Jetwing Jaffna Sri Lanka'),
+    nearestPoiIds: ['jaffna-fort', 'nallur-temple'],    bookingUrl: bookingAffiliateUrl('Jetwing Jaffna Sri Lanka'),
     images: ['hotel-46-1', 'hotel-46-2', 'hotel-46-3']
   },
   {
     id: 'hotel-47',
     name: 'Thinnai Hotel',
     area: 'Jaffna',
-    nearestPoiIds: ['jaffna-fort', 'nallur-temple'],
-    nightlyPriceUsd: 95,
-    rating: 4.5,
-    bookingUrl: bookingAffiliateUrl('The Thinnai Jaffna Sri Lanka'),
+    nearestPoiIds: ['jaffna-fort', 'nallur-temple'],    bookingUrl: bookingAffiliateUrl('The Thinnai Jaffna Sri Lanka'),
     images: ['hotel-47-1', 'hotel-47-2', 'hotel-47-3']
   },
   {
     id: 'hotel-48',
     name: 'The Tilko Jaffna',
     area: 'Jaffna',
-    nearestPoiIds: ['jaffna-fort'],
-    nightlyPriceUsd: 60,
-    rating: 4.1,
-    bookingUrl: bookingAffiliateUrl('Tilko Jaffna City Hotel Sri Lanka'),
+    nearestPoiIds: ['jaffna-fort'],    bookingUrl: bookingAffiliateUrl('Tilko Jaffna City Hotel Sri Lanka'),
     images: ['hotel-48-1', 'hotel-48-2', 'hotel-48-3']
   },
   {
     id: 'hotel-49',
     name: 'Fox Jaffna',
     area: 'Jaffna',
-    nearestPoiIds: ['nallur-temple', 'delft-island'],
-    nightlyPriceUsd: 140,
-    rating: 4.7,
-    bookingUrl: bookingAffiliateUrl('Fox Jaffna Sri Lanka'),
+    nearestPoiIds: ['nallur-temple', 'delft-island'],    bookingUrl: bookingAffiliateUrl('Fox Jaffna Sri Lanka'),
     images: ['hotel-49-1', 'hotel-49-2', 'hotel-49-3']
   },
   {
     id: 'hotel-50',
     name: 'North Gate by Jetwing',
     area: 'Jaffna',
-    nearestPoiIds: ['jaffna-fort', 'nallur-temple'],
-    nightlyPriceUsd: 120,
-    rating: 4.6,
-    bookingUrl: bookingAffiliateUrl('North Gate by Jetwing Jaffna Sri Lanka'),
+    nearestPoiIds: ['jaffna-fort', 'nallur-temple'],    bookingUrl: bookingAffiliateUrl('North Gate by Jetwing Jaffna Sri Lanka'),
     images: ['hotel-50-1', 'hotel-50-2', 'hotel-50-3']
   }
 ];
@@ -806,7 +670,6 @@ export const vehicles: VehicleRecord[] = [
 export function findCheapestHotelsNearPoi(poiId: string, limit = 5, isSubscriber = false) {
   const result = hotels
     .filter((hotel) => hotel.nearestPoiIds.includes(poiId))
-    .sort((a, b) => a.nightlyPriceUsd - b.nightlyPriceUsd)
     .slice(0, isSubscriber ? limit : Math.min(limit, 2));
   return result;
 }

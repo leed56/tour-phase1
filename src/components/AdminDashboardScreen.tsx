@@ -16,6 +16,7 @@ import AdminVehicleManager from './AdminVehicleManager';
 import AdminInquiryInbox from './AdminInquiryInbox';
 import AdminAffiliateManager from './AdminAffiliateManager';
 import AdminBookingSettings from './AdminBookingSettings';
+import AdminModerationQueue from './AdminModerationQueue';
 
 interface Props {
   onBack: () => void;
@@ -108,15 +109,15 @@ export default function AdminDashboardScreen({ onBack }: Props) {
     return () => window.removeEventListener(ADMIN_STORE_CHANGED_EVENT, refreshStats);
   }, []);
 
-  const logout = () => {
+  const logout = async () => {
     try {
-      void getFirebaseAuth()?.signOut();
+      await getFirebaseAuth()?.signOut();
     } catch (e) {
-      console.error('Firebase signout error', e);
+      setSyncMessage('Could not sign out. Please try again.');
+      return;
     }
     sessionStorage.removeItem('crt_admin_logged_in');
     sessionStorage.removeItem('crt_firebase_admin_logged_in_v2');
-    window.location.href = '/admin';
   };
 
   const syncToFirebase = async () => {
@@ -224,6 +225,8 @@ export default function AdminDashboardScreen({ onBack }: Props) {
         </div>
 
         <AdminInquiryInbox />
+
+        <AdminModerationQueue />
 
         <div className="grid gap-6 xl:grid-cols-2">
           <AdminHotelManager />

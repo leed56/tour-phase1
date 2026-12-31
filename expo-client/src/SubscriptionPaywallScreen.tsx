@@ -27,7 +27,7 @@ import {
 import { royalFonts } from './theme/royalFonts';
 import { royalTheme } from './theme/royalTheme';
 
-const heroSigiriya = require('../assets/home/hero-sigiriya.png');
+const heroSigiriya = require('../assets/home/ai-itinerary.png');
 const PRIVACY_URL = 'https://torism-8b895.web.app/admin/privacy.html';
 const TERMS_URL = 'https://torism-8b895.web.app/admin/terms.html';
 
@@ -200,32 +200,32 @@ export function SubscriptionPaywallScreen({ language, onSubscribe, onSkip, onRes
   const comparisonRows = useMemo(
     () => [
       {
-        label: isFr ? 'Destinations, circuits, hôtels & véhicules' : 'Destinations, tours, hotels & vehicles',
+        label: isFr ? 'Destinations, circuits, hôtels & véhicules' : 'Explore Sri Lanka',
         free: isFr ? 'Inclus' : 'Included',
         royal: isFr ? 'Inclus' : 'Included',
       },
       {
-        label: isFr ? 'Concierge IA Royal' : 'AI Royal Concierge',
+        label: isFr ? 'Concierge IA Royal' : 'Concierge chats',
         free: isFr ? '5 / jour' : '5 / day',
         royal: isFr ? 'Illimité' : 'Unlimited',
       },
       {
-        label: isFr ? 'Générateur d’itinéraires IA' : 'AI Itinerary Generator',
+        label: isFr ? 'Générateur d’itinéraires IA' : 'AI itineraries',
         free: isFr ? '5 / jour' : '5 / day',
         royal: isFr ? 'Illimité' : 'Unlimited',
       },
       {
-        label: isFr ? 'Lieux secrets du Sri Lanka' : 'Secret Sri Lanka POIs',
+        label: isFr ? 'Lieux secrets du Sri Lanka' : 'Hidden places',
         free: '—',
         royal: isFr ? 'Débloqué' : 'Unlocked',
       },
       {
-        label: isFr ? 'Hôtels de luxe à proximité' : 'Nearby luxury hotel matches',
+        label: isFr ? 'Hôtels de luxe à proximité' : 'Hotel matches',
         free: isFr ? 'Top 3' : 'Top 3',
         royal: isFr ? 'Top 5' : 'Top 5',
       },
       {
-        label: isFr ? 'Itinéraires enregistrés (Mes Voyages)' : 'Saved itineraries (My Trips)',
+        label: isFr ? 'Itinéraires enregistrés (Mes Voyages)' : 'Saved trips',
         free: isFr ? 'Inclus' : 'Included',
         royal: isFr ? 'Inclus' : 'Included',
       },
@@ -247,7 +247,7 @@ export function SubscriptionPaywallScreen({ language, onSubscribe, onSkip, onRes
           <Pressable
             onPress={onSkip}
             accessibilityRole="button"
-            accessibilityLabel={tPaywall('paywall.skip')}
+            accessibilityLabel={isFr?'Fermer':'Close'}
             style={styles.closeBtn}
             hitSlop={8}
           >
@@ -259,20 +259,14 @@ export function SubscriptionPaywallScreen({ language, onSubscribe, onSkip, onRes
         <View style={styles.heroCard}>
           <Image source={heroSigiriya} style={styles.heroImage} resizeMode="cover" />
           <LinearGradient
-            colors={['rgba(0,18,15,0.22)', 'rgba(0,18,15,0.82)', 'rgba(0,18,15,0.98)']}
+            colors={['#00141114','#00141183','#001411f9']}
             locations={[0, 0.58, 1]}
             style={StyleSheet.absoluteFill}
           />
           <View style={styles.heroBody}>
-            <View style={styles.emblemCircle}>
-              <Ionicons name="ribbon-outline" size={28} color={royalTheme.colors.gold} />
-            </View>
-            <Text style={[styles.headline, { textAlign: isRTL ? 'right' : 'center' }]}>
-              {tPaywall('paywall.headline')}
-            </Text>
-            <Text style={[styles.subHeadline, { textAlign: isRTL ? 'right' : 'center' }]}>
-              {tPaywall('paywall.subHeadline')}
-            </Text>
+            <Image source={require('../assets/brand/royal-mark.png')} style={{width:52,height:52,marginBottom:6}}/>
+            <Text style={[styles.headline,{textAlign}]}>{language==='en'?'Ceylon Royal':tPaywall('paywall.headline')}</Text>
+            <Text style={[styles.subHeadline,{textAlign}]}>{language==='en'?'Plan more routes, discover hidden places and get up to five hotel matches nearby.':tPaywall('paywall.subHeadline')}</Text>
           </View>
         </View>
 
@@ -319,22 +313,10 @@ export function SubscriptionPaywallScreen({ language, onSubscribe, onSkip, onRes
             </View>
           ) : (
             <View style={styles.unavailableBox}>
-              {offering?.isDevPreview ? (
-                <View style={styles.devPreviewBadge}>
-                  <Ionicons name="flask-outline" size={13} color={royalTheme.colors.goldSoft} />
-                  <Text style={styles.devPreviewText}>
-                    {isFr ? 'APERÇU DÉVELOPPEMENT UNIQUEMENT' : 'DEVELOPMENT PREVIEW ONLY'}
-                  </Text>
-                </View>
-              ) : null}
               <Text style={styles.unavailableTitle}>
                 {offering?.state === 'network_error'
                   ? (isFr ? 'Connexion réseau indisponible' : 'Network unavailable')
-                  : offering?.state === 'no_product'
-                    ? (isFr ? 'Forfait boutique indisponible' : 'No subscription product available')
-                    : (isFr
-                        ? 'Facturation boutique non configurée sur cette plateforme'
-                        : `Store billing not configured on ${Platform.OS === 'web' ? 'Web' : Platform.OS}`)}
+                  : (isFr ? 'Abonnement indisponible ici' : 'Free Explorer is available')}
               </Text>
               <Text style={styles.unavailableText}>
                 {offering?.state === 'network_error'
@@ -342,13 +324,13 @@ export function SubscriptionPaywallScreen({ language, onSubscribe, onSkip, onRes
                       ? 'Impossible de contacter la boutique pour récupérer les tarifs localisés.'
                       : 'Unable to reach the store to fetch localized pricing. Please check your connection.')
                   : (isFr
-                      ? 'Le tarif mensuel localisé (cible 1,99 USD/mois) s’affichera automatiquement dès que la clé RevenueCat et le produit mensuel seront actifs.'
-                      : 'Localized monthly store pricing (target USD 1.99/month) appears automatically once the RevenueCat SDK key and monthly store product are configured.')}
+                      ? 'Continuez gratuitement et consultez les tarifs dans l’application iOS ou Android.'
+                      : 'Royal pricing is unavailable. You can keep planning with Free Explorer.')}
               </Text>
-              <Pressable onPress={() => void refreshState()} style={styles.retryBtn}>
+              {Platform.OS!=='web' && <Pressable onPress={() => void refreshState()} style={styles.retryBtn}>
                 <Ionicons name="refresh-outline" size={14} color={royalTheme.colors.gold} />
                 <Text style={styles.retryBtnText}>{isFr ? 'Réessayer' : 'Retry'}</Text>
-              </Pressable>
+              </Pressable>}
             </View>
           )}
         </View>
@@ -384,10 +366,65 @@ export function SubscriptionPaywallScreen({ language, onSubscribe, onSkip, onRes
           </View>
         ) : null}
 
+        {/* Primary & Secondary Actions */}
+        <View style={styles.buttonContainer}>
+          {isActiveRoyal ? (
+            <Pressable
+              onPress={handleManageSubscription}
+              accessibilityRole="button"
+              style={styles.subscribeBtnWrap}
+            >
+              <LinearGradient
+                colors={[royalTheme.colors.gold, royalTheme.colors.goldSoft]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.subscribeButton}
+              >
+                <Text style={styles.subscribeText}>
+                  {isFr ? 'Gérer mon abonnement' : 'Manage Subscription'}
+                </Text>
+              </LinearGradient>
+            </Pressable>
+          ) : offering?.state === "ready" ? (
+            <Pressable
+              onPress={() => void handleSubscribe()}
+              disabled={!canPurchase}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !canPurchase, busy: busyAction === 'subscribe' }}
+              style={[styles.subscribeBtnWrap, !canPurchase && styles.subscribeBtnDisabled]}
+            >
+              <LinearGradient
+                colors={[royalTheme.colors.gold, royalTheme.colors.goldSoft]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.subscribeButton}
+              >
+                {busyAction === 'subscribe' ? (
+                  <ActivityIndicator size="small" color="#00120f" />
+                ) : (
+                  <Text style={styles.subscribeText}>
+                    {offering?.state === 'ready' && offering.priceString
+                      ? `${tPaywall('paywall.subscribe')} · ${offering.priceString} ${periodSuffix}`
+                      : tPaywall('paywall.subscribe')}
+                  </Text>
+                )}
+              </LinearGradient>
+            </Pressable>
+          ) : null}
+
+          <Pressable
+            onPress={onSkip}
+            accessibilityRole="button"
+            style={[styles.skipButton,!isActiveRoyal && !canPurchase && {backgroundColor:royalTheme.colors.gold}]}
+          >
+            <Text style={[styles.skipText,!isActiveRoyal && !canPurchase && {color:royalTheme.colors.background}]}>{isActiveRoyal ? (isFr?'Fermer':'Close') : tPaywall('paywall.skip')}</Text>
+          </Pressable>
+        </View>
+
         {/* Free Explorer vs Ceylon Royal Comparison */}
         <View style={styles.card}>
           <Text style={[styles.cardTitle, { textAlign }]}>
-            {isFr ? 'Free Explorer vs Ceylon Royal' : 'Free Explorer vs. Ceylon Royal'}
+            {isFr ? 'Free Explorer vs Ceylon Royal' : 'Compare plans'}
           </Text>
           <View style={[styles.compHeader, { flexDirection: rowDir }]}>
             <Text style={[styles.compColLabel, { flex: 1.5, textAlign }]}>
@@ -418,61 +455,6 @@ export function SubscriptionPaywallScreen({ language, onSubscribe, onSkip, onRes
               <Text style={[styles.featureText, { textAlign }]}>{feature}</Text>
             </View>
           ))}
-        </View>
-
-        {/* Primary & Secondary Actions */}
-        <View style={styles.buttonContainer}>
-          {isActiveRoyal ? (
-            <Pressable
-              onPress={handleManageSubscription}
-              accessibilityRole="button"
-              style={styles.subscribeBtnWrap}
-            >
-              <LinearGradient
-                colors={['#f4b744', '#ffd275']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.subscribeButton}
-              >
-                <Text style={styles.subscribeText}>
-                  {isFr ? 'Gérer mon abonnement' : 'Manage Subscription'}
-                </Text>
-              </LinearGradient>
-            </Pressable>
-          ) : (
-            <Pressable
-              onPress={() => void handleSubscribe()}
-              disabled={!canPurchase}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: !canPurchase, busy: busyAction === 'subscribe' }}
-              style={[styles.subscribeBtnWrap, !canPurchase && styles.subscribeBtnDisabled]}
-            >
-              <LinearGradient
-                colors={['#f4b744', '#ffd275']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.subscribeButton}
-              >
-                {busyAction === 'subscribe' ? (
-                  <ActivityIndicator size="small" color="#00120f" />
-                ) : (
-                  <Text style={styles.subscribeText}>
-                    {offering?.state === 'ready' && offering.priceString
-                      ? `${tPaywall('paywall.subscribe')} · ${offering.priceString} ${periodSuffix}`
-                      : tPaywall('paywall.subscribe')}
-                  </Text>
-                )}
-              </LinearGradient>
-            </Pressable>
-          )}
-
-          <Pressable
-            onPress={onSkip}
-            accessibilityRole="button"
-            style={styles.skipButton}
-          >
-            <Text style={styles.skipText}>{tPaywall('paywall.skip')}</Text>
-          </Pressable>
         </View>
 
         {/* Restore Purchases */}
@@ -516,12 +498,12 @@ export function SubscriptionPaywallScreen({ language, onSubscribe, onSkip, onRes
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#00120f',
+    backgroundColor: royalTheme.colors.background,
   },
   scrollContent: {
     paddingHorizontal: 16,
     paddingTop: 14,
-    maxWidth: 540,
+    maxWidth: 620,
     width: '100%',
     alignSelf: 'center',
   },
@@ -531,15 +513,16 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   brandKicker: {
+    flexShrink: 1,
     color: '#CFA958',
     fontSize: 10,
     fontFamily: royalFonts.uiBlack,
     letterSpacing: 2,
   },
   closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: 'rgba(255,255,255,0.08)',
     borderWidth: 1,
     borderColor: 'rgba(244,183,68,0.24)',
@@ -561,9 +544,7 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   heroBody: {
-    padding: 18,
-    alignItems: 'center',
-    gap: 8,
+    minHeight:230,padding:20,justifyContent:'flex-end',gap:6,
   },
   emblemCircle: {
     width: 52,
@@ -576,14 +557,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headline: {
-    fontSize: 26,
-    lineHeight: 32,
+    fontSize: 31,
+    lineHeight: 38,
     fontFamily: royalFonts.display,
     color: '#FFFFFF',
   },
   subHeadline: {
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 14,
+    lineHeight: 21,
     color: 'rgba(232, 240, 236, 0.85)',
     fontFamily: royalFonts.ui,
   },
@@ -770,7 +751,7 @@ const styles = StyleSheet.create({
     fontFamily: royalFonts.uiBold,
   },
   compColHead: {
-    width: 66,
+    width: '26%',
     textAlign: 'center',
     color: 'rgba(255,255,255,0.65)',
     fontSize: 11,
@@ -793,14 +774,15 @@ const styles = StyleSheet.create({
     fontFamily: royalFonts.ui,
   },
   compValFree: {
-    width: 66,
+    width: '26%',
     textAlign: 'center',
     color: 'rgba(255,255,255,0.6)',
     fontSize: 11,
     fontFamily: royalFonts.uiSemiBold,
   },
   compValRoyal: {
-    width: 66,
+    paddingVertical:6,backgroundColor:'#ebc67215',borderRadius:8,
+    width: '26%',
     textAlign: 'center',
     color: royalTheme.colors.goldSoft,
     fontSize: 11,
@@ -826,6 +808,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   buttonContainer: {
+    marginBottom:16,
     gap: 10,
     marginTop: 4,
   },
@@ -852,8 +835,8 @@ const styles = StyleSheet.create({
   },
   skipButton: {
     width: '100%',
-    minHeight: 46,
-    borderRadius: 14,
+    minHeight: 52,
+    borderRadius: 26,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.16)',
     alignItems: 'center',

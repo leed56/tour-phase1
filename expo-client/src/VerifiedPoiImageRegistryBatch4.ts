@@ -194,7 +194,7 @@ export const verifiedPoiImageRegistryBatch4: Record<string, VerifiedPoiImageAsse
     { key: 'arugam-bay-gallery-2', label: 'Aerial Arugam shore boats', source: { uri: 'https://images.unsplash.com/photo-1552055568-f8c4fb8c6320?w=800&q=80' } as any },
   ],
   'pasikuda-beach': [
-    { key: 'pasikuda-beach-cover', label: 'Pasikuda shallow bay view', source: { uri: 'https://images.unsplash.com/photo-1596967829313-0fe1918d3358?w=800&q=80' } as any },
+    { key: 'pasikuda-beach-cover', label: 'Pasikuda shallow bay view', source: require('../assets/places/pasikuda.jpg') },
     { key: 'pasikuda-beach-gallery-1', label: 'Pristine calm shallow lagoon', source: { uri: 'https://plus.unsplash.com/premium_photo-1691675469394-f843e044e340?w=800&q=80' } as any },
     { key: 'pasikuda-beach-gallery-2', label: 'Aerial blue ocean bay', source: { uri: 'https://images.unsplash.com/photo-1711450470921-e055a47cd1d6?w=800&q=80' } as any },
   ],
@@ -206,7 +206,7 @@ export const verifiedPoiImageRegistryBatch4: Record<string, VerifiedPoiImageAsse
     { key: 'jaffna-fort-gallery-2', label: 'Nallur Chariot festival procession', source: { uri: 'https://images.unsplash.com/photo-1731126658364-ac14223d311d?w=800&q=80' } as any },
   ],
   'nallur-temple': [
-    { key: 'nallur-temple-cover', label: 'Nallur Kandaswamy Kovil', source: { uri: 'https://images.unsplash.com/photo-1725773682183-f0c885081ce5?w=800&q=80' } as any },
+    { key: 'nallur-temple-cover', label: 'Nallur Kandaswamy Kovil', source: require('../assets/places/nallur.jpg') },
     { key: 'nallur-temple-gallery-1', label: 'Grand Nallur Ther festival', source: { uri: 'https://images.unsplash.com/photo-1731126658364-ac14223d311d?w=800&q=80' } as any },
     { key: 'nallur-temple-gallery-2', label: 'Cliffside Kovil view', source: { uri: 'https://images.unsplash.com/photo-1693112118583-7006a44ea44e?w=800&q=80' } as any },
   ],

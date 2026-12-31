@@ -2,18 +2,43 @@ import * as admin from "firebase-admin";
 import { onRequest } from "firebase-functions/v2/https";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import {
+  executePaginatedAccountDeletion,
+  isAuthTimeRecent,
+  MINIMAL_RETENTION_POLICY_LABEL,
+} from "./accountDeletion";
+import { createBookingInquiryAtomic } from "./inquiryService";
+import {
+  completeAiGeneration,
+  hashAiPayload,
+  releaseAiReservationOnError,
+  reserveAiGeneration,
+} from "./aiQuotaService";
+import {
   buildConciergeFallback,
   buildItineraryFallback,
 } from "./aiFallback";
 import {
-  consumeDailyAiQuota,
+  claimInquiryIdempotencyAtomic,
+  completeInquiryIdempotency,
+  emitTelemetry,
+  enforceDistributedInquiryRateLimit,
+  failInquiryIdempotency,
+  generateInquiryReference,
+  hashUidForLogs,
+  isVerifiedAdminClaims,
+  MODERATION_POST_STATUSES,
+  MODERATION_REPORT_STATUSES,
+  validateAndNormalizeInquiry,
+  type ModerationPostStatus,
+  type ModerationReportStatus,
+} from "./securityHelpers";
+import {
   extractBearerToken,
   FREE_DAILY_AI_LIMIT,
   hashClientIp,
   processRevenueCatWebhook,
   resolveEntitlementWithCache,
   verifyWebhookAuthHeader,
-  type AiQuotaKind,
   type ServerEntitlement,
 } from "./entitlements";
 
@@ -30,11 +55,16 @@ function getClientIp(req: { headers: Record<string, unknown>; ip?: string }): st
   );
 }
 
-async function authorizeAndConsumeAiQuota(
+async function authorizeAiRequest(
   req: { headers: Record<string, unknown>; ip?: string },
-  kind: AiQuotaKind,
 ): Promise<
-  | { ok: true; uid: string; entitlement: ServerEntitlement; remaining: number; limit: number }
+  | {
+      ok: true;
+      uid: string;
+      isAnonymous: boolean;
+      ipHash?: string;
+      entitlement: ServerEntitlement;
+    }
   | { ok: false; status: number; body: Record<string, unknown> }
 > {
   const token = extractBearerToken(req.headers.authorization as string | string[] | undefined);
@@ -65,35 +95,9 @@ async function authorizeAndConsumeAiQuota(
     uid,
     process.env.REVENUECAT_SECRET_API_KEY,
   );
-  const quota = await consumeDailyAiQuota(
-    admin.firestore(),
-    uid,
-    kind,
-    entitlement.isRoyal,
-    undefined,
-    {
-      isAnonymous,
-      ipHash: isAnonymous ? hashClientIp(getClientIp(req)) : undefined,
-    },
-  );
-  if (!quota.allowed) {
-    const isAnonCap = quota.reason === "ANON_IP_QUOTA_EXCEEDED";
-    return {
-      ok: false,
-      status: 429,
-      body: {
-        ok: false,
-        code: isAnonCap ? "ANON_QUOTA_EXCEEDED" : "QUOTA_EXCEEDED",
-        error: isAnonCap
-          ? "Guest daily AI limit reached for this network. Please sign in to continue."
-          : `Daily Free Explorer limit (${FREE_DAILY_AI_LIMIT}/day) reached. Upgrade to Ceylon Royal for unlimited access.`,
-        remaining: 0,
-        limit: FREE_DAILY_AI_LIMIT,
-      },
-    };
-  }
-
-  return { ok: true, uid, entitlement, remaining: quota.remaining, limit: quota.limit };
+  const ipHash = isAnonymous ? hashClientIp(getClientIp(req)) : undefined;
+  // The reservation transaction checks replay receipts before enforcing the daily limit.
+  return { ok: true, uid, isAnonymous, ipHash, entitlement };
 }
 
 type ItineraryRequest = {
@@ -366,37 +370,111 @@ export const generateItinerary = onRequest(
       return;
     }
 
-    const authz = await authorizeAndConsumeAiQuota(req, "itinerary");
+    const authz = await authorizeAiRequest(req);
     if (!authz.ok) {
       res.status(authz.status).json(authz.body);
       return;
     }
 
-    const request = req.body as ItineraryRequest;
-    const prompt = buildItineraryPrompt(request);
+    const startedAt = Date.now();
+    const request = req.body as ItineraryRequest & { clientRequestId?: string };
+    const reservation = await reserveAiGeneration(admin.firestore(), {
+      uid: authz.uid,
+      kind: "itinerary",
+      isRoyal: authz.entitlement.isRoyal,
+      isAnonymous: authz.isAnonymous,
+      ipHash: authz.ipHash,
+      requestId: typeof request.clientRequestId === "string" ? request.clientRequestId : null,
+      payloadHash: hashAiPayload({
+        language: request.language || "en",
+        days: request.days || 5,
+        travelers: request.travelers || 2,
+        budgetLevel: request.budgetLevel || "luxury",
+        interests: request.interests || [],
+        startLocation: request.startLocation || "Colombo",
+        halalFriendly: Boolean(request.halalFriendly),
+        familyFriendly: request.familyFriendly !== false,
+      }),
+    });
 
+    if (reservation.state === "payload_mismatch") {
+      res.status(409).json({ ok: false, code: "IDEMPOTENCY_PAYLOAD_MISMATCH", error: "This request ID was already used for different itinerary inputs." });
+      return;
+    }
+    if (reservation.state === "in_flight") {
+      res.status(409).json({ ok: false, retryable: true, code: "AI_REQUEST_IN_PROGRESS", error: "An identical itinerary request is already running." });
+      return;
+    }
+    if (reservation.state === "quota_exceeded") {
+      res.status(429).json({
+        ok: false,
+        code: reservation.reason === "ANON_IP_QUOTA_EXCEEDED" ? "ANON_QUOTA_EXCEEDED" : "QUOTA_EXCEEDED",
+        error: `Daily Free Explorer live AI limit (${FREE_DAILY_AI_LIMIT}/day) reached.`,
+        remaining: 0,
+        limit: FREE_DAILY_AI_LIMIT,
+      });
+      return;
+    }
+    if (reservation.state === "replay") {
+      res.json({
+        ok: true,
+        replayed: true,
+        source: reservation.source,
+        providerAvailable: reservation.source === "gemini",
+        itinerary: reservation.cachedResponse.itinerary,
+        quota: {
+          isRoyal: authz.entitlement.isRoyal,
+          remaining: reservation.remaining,
+          limit: reservation.limit,
+          consumed: reservation.consumed,
+        },
+      });
+      return;
+    }
+
+    const prompt = buildItineraryPrompt(request);
     let parsed: Record<string, unknown>;
     let source: "gemini" | "curated_fallback" = "gemini";
 
     try {
-      const text = await generateWithFallback(prompt);
-      parsed = parseJsonOrFallback(text, buildItineraryFallback(request));
-    } catch (aiError) {
-      console.warn("generateItinerary falling back to curated engine:", aiError instanceof Error ? aiError.message : aiError);
-      parsed = buildItineraryFallback(request);
-      source = "curated_fallback";
-    }
+      try {
+        const text = await generateWithFallback(prompt);
+        parsed = parseJsonOrFallback(text, buildItineraryFallback(request));
+      } catch (aiError) {
+        console.warn("generateItinerary falling back to curated engine:", aiError instanceof Error ? aiError.message : aiError);
+        parsed = buildItineraryFallback(request);
+        source = "curated_fallback";
+      }
 
-    res.json({
-      ok: true,
-      source,
-      itinerary: parsed,
-      quota: {
-        isRoyal: authz.entitlement.isRoyal,
-        remaining: authz.remaining,
-        limit: authz.limit,
-      },
-    });
+      const done = await completeAiGeneration(admin.firestore(), reservation, {
+        source,
+        cachedResponse: { itinerary: parsed },
+      });
+
+      emitTelemetry({
+        name: "generate_itinerary",
+        ok: true,
+        source,
+        latencyMs: Date.now() - startedAt,
+        uidHash: hashUidForLogs(authz.uid),
+      });
+
+      res.json({
+        ok: true,
+        source,
+        providerAvailable: source === "gemini",
+        itinerary: parsed,
+        quota: {
+          isRoyal: authz.entitlement.isRoyal,
+          remaining: done.remaining,
+          limit: done.limit,
+          consumed: done.consumed,
+        },
+      });
+    } catch (err) {
+      await releaseAiReservationOnError(admin.firestore(), reservation).catch(() => undefined);
+      throw err;
+    }
   } catch (error) {
     console.error("generateItinerary failed", error);
     res.status(500).json({
@@ -420,46 +498,116 @@ export const aiConcierge = onRequest(
       return;
     }
 
-    const authz = await authorizeAndConsumeAiQuota(req, "concierge");
+    const authz = await authorizeAiRequest(req);
     if (!authz.ok) {
       res.status(authz.status).json(authz.body);
       return;
     }
 
-    const request = req.body as ConciergeRequest;
-    const prompt = buildConciergePrompt(request);
+    const startedAt = Date.now();
+    const request = req.body as ConciergeRequest & { clientRequestId?: string };
+    const reservation = await reserveAiGeneration(admin.firestore(), {
+      uid: authz.uid,
+      kind: "concierge",
+      isRoyal: authz.entitlement.isRoyal,
+      isAnonymous: authz.isAnonymous,
+      ipHash: authz.ipHash,
+      requestId: typeof request.clientRequestId === "string" ? request.clientRequestId : null,
+      payloadHash: hashAiPayload({
+        language: request.language || "en",
+        message: request.message || "",
+        messages: request.messages || [],
+      }),
+    });
 
+    if (reservation.state === "payload_mismatch") {
+      res.status(409).json({ ok: false, code: "IDEMPOTENCY_PAYLOAD_MISMATCH", error: "This request ID was already used for a different concierge message." });
+      return;
+    }
+    if (reservation.state === "in_flight") {
+      res.status(409).json({ ok: false, retryable: true, code: "AI_REQUEST_IN_PROGRESS", error: "An identical concierge request is already running." });
+      return;
+    }
+    if (reservation.state === "quota_exceeded") {
+      res.status(429).json({
+        ok: false,
+        code: reservation.reason === "ANON_IP_QUOTA_EXCEEDED" ? "ANON_QUOTA_EXCEEDED" : "QUOTA_EXCEEDED",
+        error: `Daily Free Explorer live AI limit (${FREE_DAILY_AI_LIMIT}/day) reached.`,
+        remaining: 0,
+        limit: FREE_DAILY_AI_LIMIT,
+      });
+      return;
+    }
+    if (reservation.state === "replay") {
+      res.json({
+        ok: true,
+        replayed: true,
+        source: reservation.source,
+        providerAvailable: reservation.source === "gemini",
+        message: reservation.cachedResponse.message,
+        suggestions: reservation.cachedResponse.suggestions || [],
+        quota: {
+          isRoyal: authz.entitlement.isRoyal,
+          remaining: reservation.remaining,
+          limit: reservation.limit,
+          consumed: reservation.consumed,
+        },
+      });
+      return;
+    }
+
+    const prompt = buildConciergePrompt(request);
     let message: string;
     let suggestions: string[];
     let source: "gemini" | "curated_fallback" = "gemini";
 
     try {
-      const text = await generateWithFallback(prompt);
-      const parsed = parseJsonOrFallback(text, {
-        message: text,
-        suggestions: ["Generate itinerary", "View packages", "Ask booking team"],
-      });
-      message = parsed.message || text;
-      suggestions = Array.isArray(parsed.suggestions) ? parsed.suggestions.slice(0, 4) : [];
-    } catch (aiError) {
-      console.warn("aiConcierge falling back to curated engine:", aiError instanceof Error ? aiError.message : aiError);
-      const fb = buildConciergeFallback(request);
-      message = fb.message;
-      suggestions = fb.suggestions;
-      source = "curated_fallback";
-    }
+      try {
+        const text = await generateWithFallback(prompt);
+        const parsed = parseJsonOrFallback(text, {
+          message: text,
+          suggestions: ["Generate itinerary", "View packages", "Ask booking team"],
+        });
+        message = parsed.message || text;
+        suggestions = Array.isArray(parsed.suggestions) ? parsed.suggestions.slice(0, 4) : [];
+      } catch (aiError) {
+        console.warn("aiConcierge falling back to curated engine:", aiError instanceof Error ? aiError.message : aiError);
+        const fb = buildConciergeFallback(request);
+        message = fb.message;
+        suggestions = fb.suggestions;
+        source = "curated_fallback";
+      }
 
-    res.json({
-      ok: true,
-      message,
-      suggestions,
-      source,
-      quota: {
-        isRoyal: authz.entitlement.isRoyal,
-        remaining: authz.remaining,
-        limit: authz.limit,
-      },
-    });
+      const done = await completeAiGeneration(admin.firestore(), reservation, {
+        source,
+        cachedResponse: { message, suggestions },
+      });
+
+      emitTelemetry({
+        name: "ai_concierge",
+        ok: true,
+        source,
+        latencyMs: Date.now() - startedAt,
+        uidHash: hashUidForLogs(authz.uid),
+      });
+
+      res.json({
+        ok: true,
+        message,
+        suggestions,
+        source,
+        providerAvailable: source === "gemini",
+        quota: {
+          isRoyal: authz.entitlement.isRoyal,
+          remaining: done.remaining,
+          limit: done.limit,
+          consumed: done.consumed,
+        },
+      });
+    } catch (err) {
+      await releaseAiReservationOnError(admin.firestore(), reservation).catch(() => undefined);
+      throw err;
+    }
   } catch (error) {
     console.error("aiConcierge failed", error);
     res.status(500).json({
@@ -469,48 +617,309 @@ export const aiConcierge = onRequest(
   }
 });
 
+async function verifyOptionalAppCheck(req: { headers: Record<string, unknown> }): Promise<{ ok: boolean; verified: boolean }> {
+  const enforce = process.env.APP_CHECK_ENFORCE === "true";
+  const token = req.headers["x-firebase-appcheck"];
+  const raw = Array.isArray(token) ? token[0] : (token as string | undefined);
+  if (!raw || typeof raw !== "string") {
+    return { ok: !enforce, verified: false };
+  }
+  try {
+    await admin.appCheck().verifyToken(raw);
+    return { ok: true, verified: true };
+  } catch {
+    return { ok: !enforce, verified: false };
+  }
+}
+
 export const createBookingInquiry = onRequest({ cors: ALLOWED_ORIGINS }, async (req, res) => {
   try {
     if (req.method !== "POST") {
-      res.status(405).json({ error: "Use POST" });
+      res.status(405).json({ ok: false, error: "Use POST" });
+      return;
+    }
+
+    const appCheck = await verifyOptionalAppCheck(req);
+    if (!appCheck.ok) {
+      res.status(401).json({ ok: false, code: "APP_CHECK_FAILED", error: "App Check verification required." });
       return;
     }
 
     if (isRateLimited(req)) {
-      res.status(429).json({ error: "Too many requests, please try again shortly." });
+      res.status(429).json({ ok: false, code: "RATE_LIMITED", error: "Too many requests, please try again shortly." });
       return;
     }
 
-    const body = (req.body || {}) as BookingInquiryRequest;
-    const data = {
-      customerName: cleanText(body.customerName, "Guest Traveler"),
-      phone: cleanText(body.phone, "", 40),
-      preferredDate: cleanText(body.preferredDate, "", 100),
-      message: cleanText(body.message, "Tourism inquiry", 2000),
-      source: cleanText(body.source, "mobile-detail", 100),
-      itemId: cleanText(body.itemId, "", 200),
-      itemTitle: cleanText(body.itemTitle, "", 300),
-      itemSubtitle: cleanText(body.itemSubtitle, "", 300),
-      userId: cleanText(body.userId, "", 200),
-      userEmail: cleanText(body.userEmail, "", 200),
-      authMode: cleanText(body.authMode, "guest", 40),
-      createdFrom: cleanText(body.createdFrom, "expo-client", 100),
-      status: "new",
-      createdAt: admin.firestore.FieldValue.serverTimestamp()
-    };
+    // Trusted identity extraction: NEVER trust client-supplied userId/userEmail.
+    let verifiedUid = "";
+    let verifiedEmail = "";
+    let authMode: "firebase" | "anonymous" | "guest" = "guest";
+    const bearer = extractBearerToken(req.headers.authorization as string | string[] | undefined);
+    if (bearer) {
+      try {
+        const decoded = await admin.auth().verifyIdToken(bearer);
+        verifiedUid = decoded.uid;
+        verifiedEmail = decoded.email || "";
+        authMode = decoded.firebase?.sign_in_provider === "anonymous" ? "anonymous" : "firebase";
+      } catch {
+        res.status(401).json({ ok: false, code: "UNAUTHORIZED", error: "Invalid Firebase Authorization token." });
+        return;
+      }
+    }
 
-    const doc = await admin.firestore().collection("booking_inquiries").add(data);
+    // Use verified Firebase email as fallback contact if caller omitted email/phone in body.
+    const rawBody = req.body && typeof req.body === "object" ? { ...req.body } : {};
+    if (!rawBody.email && !rawBody.userEmail && verifiedEmail) {
+      rawBody.email = verifiedEmail;
+    }
+
+    const parsed = validateAndNormalizeInquiry(rawBody);
+    if (!parsed.ok) {
+      res.status(400).json({ ok: false, code: "INVALID_INQUIRY", error: parsed.error });
+      return;
+    }
+
+    const db = admin.firestore();
+
+    // Distributed Firestore rate limiting per verified UID or client IP hash.
+    const rlKey = verifiedUid ? `uid:${verifiedUid}` : `ip:${getClientIp(req)}`;
+    const rl = await enforceDistributedInquiryRateLimit(db, rlKey);
+    if (!rl.allowed) {
+      res.status(429).json({
+        ok: false,
+        code: "INQUIRY_RATE_LIMITED",
+        error: "Too many inquiries submitted this hour. Please try again later.",
+      });
+      return;
+    }
+
+    // Single atomic Firestore transaction writes BOTH booking_inquiries/{id} AND durable
+    // inquiry_idempotency/{receiptId} together — eliminating the split-brain duplicate window.
+    const callerScope = verifiedUid ? `uid:${verifiedUid}` : `ip:${hashClientIp(getClientIp(req))}`;
+    const result = await createBookingInquiryAtomic(db, {
+      parsed: parsed.data,
+      callerScope,
+      verifiedUid,
+      verifiedEmail,
+      authMode,
+      appCheckVerified: appCheck.verified,
+      createdFrom: cleanText((req.body as BookingInquiryRequest)?.createdFrom, "expo-client", 100),
+      serverTimestampFn: () => admin.firestore.FieldValue.serverTimestamp(),
+      requireClientRequestId: Number(rawBody.clientVersion || 0) >= 2,
+    });
+
+    if (!result.ok) {
+      res.status(result.httpStatus).json({
+        ok: false,
+        code: result.code,
+        error: result.error,
+      });
+      return;
+    }
+
+    emitTelemetry({
+      name: "booking_inquiry_created",
+      ok: true,
+      source: parsed.data.category,
+      uidHash: verifiedUid ? hashUidForLogs(verifiedUid) : undefined,
+    });
 
     res.json({
       ok: true,
-      bookingId: doc.id
+      duplicate: result.duplicate || undefined,
+      bookingId: result.bookingId,
+      referenceNumber: result.referenceNumber,
+      status: result.status,
     });
   } catch (error) {
     console.error("createBookingInquiry failed", error);
+    emitTelemetry({ name: "booking_inquiry_created", ok: false, code: "SERVER_ERROR" });
     res.status(500).json({
       ok: false,
-      error: error instanceof Error ? error.message : "Unknown error"
+      error: "Unable to save inquiry right now.",
     });
+  }
+});
+
+/**
+ * Admin-only UGC moderation endpoint (requires verified `admin: true` custom claim).
+ * Updates report triage status and optionally hides/removes/restores the target crowd post
+ * with full audit trail.
+ */
+export const moderateCrowdReport = onRequest({ cors: ALLOWED_ORIGINS }, async (req, res) => {
+  try {
+    if (req.method !== "POST") {
+      res.status(405).json({ ok: false, error: "Use POST" });
+      return;
+    }
+
+    const token = extractBearerToken(req.headers.authorization as string | string[] | undefined);
+    if (!token) {
+      res.status(401).json({ ok: false, code: "UNAUTHORIZED", error: "Missing Bearer token." });
+      return;
+    }
+
+    let decoded;
+    try {
+      decoded = await admin.auth().verifyIdToken(token);
+    } catch {
+      res.status(401).json({ ok: false, code: "UNAUTHORIZED", error: "Invalid Bearer token." });
+      return;
+    }
+
+    if (!isVerifiedAdminClaims(decoded)) {
+      res.status(403).json({ ok: false, code: "FORBIDDEN", error: "Verified administrator claim required." });
+      return;
+    }
+
+    const body = (req.body || {}) as {
+      reportId?: string;
+      reportStatus?: string;
+      targetPostId?: string;
+      postStatus?: string;
+      note?: string;
+    };
+
+    const reportId = cleanText(body.reportId, "", 128);
+    const reportStatus = cleanText(body.reportStatus, "resolved", 32) as ModerationReportStatus;
+    const targetPostId = cleanText(body.targetPostId, "", 128);
+    const postStatus = body.postStatus ? (cleanText(body.postStatus, "", 32) as ModerationPostStatus) : null;
+    const note = cleanText(body.note, "", 500);
+
+    if (!reportId) {
+      res.status(400).json({ ok: false, error: "reportId is required." });
+      return;
+    }
+    if (!MODERATION_REPORT_STATUSES.includes(reportStatus)) {
+      res.status(400).json({ ok: false, error: "Invalid reportStatus." });
+      return;
+    }
+    if (postStatus && !MODERATION_POST_STATUSES.includes(postStatus)) {
+      res.status(400).json({ ok: false, error: "Invalid postStatus." });
+      return;
+    }
+
+    const db = admin.firestore();
+    const nowIso = new Date().toISOString();
+    const batch = db.batch();
+    batch.set(
+      db.collection("crowd_reports").doc(reportId),
+      {
+        status: reportStatus,
+        moderationNote: note,
+        moderatedBy: decoded.uid,
+        moderatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        moderatedAtIso: nowIso,
+      },
+      { merge: true },
+    );
+
+    if (targetPostId && postStatus) {
+      batch.set(
+        db.collection("crowd_posts").doc(targetPostId),
+        {
+          status: postStatus,
+          moderatedBy: decoded.uid,
+          moderatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          moderationNote: note,
+        },
+        { merge: true },
+      );
+    }
+
+    await batch.commit();
+    emitTelemetry({ name: "crowd_report_moderated", ok: true, source: postStatus || reportStatus });
+    res.json({ ok: true, reportId, reportStatus, targetPostId: targetPostId || null, postStatus });
+  } catch (error) {
+    console.error("moderateCrowdReport failed", error);
+    res.status(500).json({ ok: false, error: "Moderation update failed." });
+  }
+});
+
+/**
+ * Deletes personal cloud data belonging to the authenticated caller prior to Firebase Auth
+ * account deletion. Preserves anonymized inquiry records per published accounting/retention rules
+ * and does NOT cancel Apple App Store or Google Play subscriptions.
+ */
+export const deleteUserAccountData = onRequest({ cors: ALLOWED_ORIGINS }, async (req, res) => {
+  try {
+    if (req.method !== "POST") {
+      res.status(405).json({ ok: false, error: "Use POST" });
+      return;
+    }
+
+    const token = extractBearerToken(req.headers.authorization as string | string[] | undefined);
+    if (!token) {
+      res.status(401).json({ ok: false, code: "UNAUTHORIZED", error: "Missing Bearer token." });
+      return;
+    }
+
+    let uid: string;
+    let decoded: admin.auth.DecodedIdToken;
+    try {
+      decoded = await admin.auth().verifyIdToken(token);
+      uid = decoded.uid;
+    } catch {
+      res.status(401).json({ ok: false, code: "UNAUTHORIZED", error: "Invalid Bearer token." });
+      return;
+    }
+
+    // Server-side recent-login verification (<= 5 minutes) for non-anonymous accounts.
+    const recent = isAuthTimeRecent(decoded);
+    if (!recent.ok) {
+      res.status(401).json({
+        ok: false,
+        code: "REQUIRES_RECENT_LOGIN",
+        error: "For security, please sign out and sign in again before deleting your account.",
+      });
+      return;
+    }
+
+    const db = admin.firestore();
+    let bucket: ReturnType<admin.storage.Storage["bucket"]> | null = null;
+    try {
+      bucket = admin.storage().bucket();
+    } catch {
+      bucket = null;
+    }
+
+    const result = await executePaginatedAccountDeletion(
+      db,
+      uid,
+      () => admin.firestore.FieldValue.serverTimestamp(),
+      { bucket },
+    );
+
+    emitTelemetry({
+      name: "account_data_deleted",
+      ok: result.ok,
+      uidHash: hashUidForLogs(uid),
+    });
+
+    if (!result.ok) {
+      res.status(500).json({
+        ok: false,
+        status: result.status,
+        retryable: true,
+        deleted: result.counts,
+        failedStages: result.failedStages,
+        failedUploadPaths: result.failedUploadPaths,
+        error: "Account cleanup partially failed and was queued for safe retry.",
+      });
+      return;
+    }
+
+    res.json({
+      ok: true,
+      status: result.status,
+      deleted: result.counts,
+      retainedPolicy: MINIMAL_RETENTION_POLICY_LABEL,
+      subscriptionNotice:
+        "Deleting your Ceylon Royal Travels account does not automatically cancel an active Apple App Store or Google Play subscription. Manage or cancel subscriptions in your device store settings.",
+    });
+  } catch (error) {
+    console.error("deleteUserAccountData failed", error);
+    res.status(500).json({ ok: false, error: "Unable to delete account data right now." });
   }
 });
 

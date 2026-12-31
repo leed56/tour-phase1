@@ -228,19 +228,33 @@ function parseRestFields(fields: Record<string, unknown>): DocumentData {
 export async function createCrowdFeedPost(input: CreateCrowdPostInput): Promise<CrowdFeedPost | null> {
   if (!hasMobileFirebaseConfig() || !input.title.trim()) return null;
 
+  const contentCheck = validateCrowdContent(input.title);
+  if (!contentCheck.ok) {
+    console.warn('Crowd feed post rejected by content filter:', contentCheck.reason);
+    return null;
+  }
+
   try {
     const app = getMobileFirebaseApp();
     const firestore = getFirestore(app);
     const authed = getAuthenticatedCrowdUser();
-    const authorId = authed?.uid || `author_${safeFollowDocId(input.username || 'royal_traveler')}`;
+    if (!authed?.uid) {
+      console.warn('Crowd feed create requires authenticated Firebase UID');
+      return null;
+    }
+    const authorId = authed.uid;
+    const authorHash = await hashAuthorUid(authorId);
+    const cleanImage = input.imageUrl?.trim() || '';
+    const safeImageUrl = cleanImage.startsWith('https://') ? cleanImage.slice(0, 2000) : '';
     const payload = {
       authorId,
-      username: input.username.trim() || 'Royal Traveler',
-      location: input.location.trim() || 'Sri Lanka',
-      title: input.title.trim(),
-      tags: input.tags.trim().startsWith('#') ? input.tags.trim() : `#${input.tags.trim()}`,
-      imageUrl: input.imageUrl?.trim() || '',
-      coverAssetKey: input.coverAssetKey || 'mirissa',
+      authorHash,
+      username: (input.username.trim() || authed.displayName || 'Royal Traveler').slice(0, 60),
+      location: (input.location.trim() || 'Sri Lanka').slice(0, 120),
+      title: input.title.trim().slice(0, 500),
+      tags: (input.tags.trim().startsWith('#') ? input.tags.trim() : `#${input.tags.trim()}`).slice(0, 200),
+      imageUrl: safeImageUrl,
+      coverAssetKey: (input.coverAssetKey || 'mirissa').slice(0, 100),
       likes: 0,
       commentsCount: 0,
       commentsPreview: [],
@@ -268,6 +282,85 @@ export async function createCrowdFeedPost(input: CreateCrowdPostInput): Promise<
   } catch (error) {
     console.warn('Crowd feed create failed', error);
     return null;
+  }
+}
+
+export type CrowdReportReason = 'spam' | 'harassment' | 'inappropriate' | 'misleading' | 'scam' | 'other';
+
+const BLOCKED_SPAM_PATTERNS = [
+  /https?:\/\/\S+.*https?:\/\/\S+/i, // multiple raw links
+  /(.)\1{9,}/, // repeated character flood
+  /\b(crypto giveaway|free bitcoin|whatsapp me for money|casino bonus|telegram\.me)\b/i,
+];
+
+export function validateCrowdContent(text: string): { ok: boolean; reason?: string } {
+  const trimmed = (text || '').trim();
+  if (!trimmed) return { ok: false, reason: 'EMPTY_CONTENT' };
+  if (trimmed.length > 500) return { ok: false, reason: 'TOO_LONG' };
+  for (const pat of BLOCKED_SPAM_PATTERNS) {
+    if (pat.test(trimmed)) return { ok: false, reason: 'SPAM_FILTERED' };
+  }
+  return { ok: true };
+}
+
+/**
+ * Submits a real server-persisted UGC moderation report to `crowd_reports`.
+ */
+export async function reportCrowdContentRemote(input: {
+  targetType: 'post' | 'comment' | 'user';
+  targetId: string;
+  parentPostId?: string;
+  reason: CrowdReportReason;
+  details?: string;
+}): Promise<RemoteWriteResult> {
+  const authed = getAuthenticatedCrowdUser();
+  if (!authed) return { ok: false, error: 'Please sign in to submit a report.' };
+  try {
+    const firestore = getFirestore(getMobileFirebaseApp());
+    await addDoc(collection(firestore, 'crowd_reports'), {
+      reporterUid: authed.uid,
+      targetType: input.targetType,
+      targetId: safeFollowDocId(input.targetId),
+      parentPostId: input.parentPostId ? safeFollowDocId(input.parentPostId) : '',
+      reason: input.reason,
+      details: (input.details || '').trim().slice(0, 500),
+      status: 'open',
+      createdAt: serverTimestamp(),
+    });
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Unable to submit report' };
+  }
+}
+
+export async function fetchBlockedAuthorsRemote(): Promise<{ ok: boolean; targetIds: string[] }> {
+  const authed = getAuthenticatedCrowdUser();
+  if (!authed) return { ok: false, targetIds: [] };
+  try {
+    const firestore = getFirestore(getMobileFirebaseApp());
+    const snap = await getDocs(collection(firestore, 'crowd_blocks', authed.uid, 'blocked'));
+    return { ok: true, targetIds: snap.docs.map((d) => String(d.data()?.targetId || d.id || '')).filter(Boolean) };
+  } catch {
+    return { ok: false, targetIds: [] };
+  }
+}
+
+export async function toggleBlockAuthorRemote(targetId: string, block: boolean): Promise<RemoteWriteResult> {
+  const authed = getAuthenticatedCrowdUser();
+  if (!authed || !targetId.trim()) return { ok: false, error: 'Not signed in' };
+  const cleanTarget = safeFollowDocId(targetId);
+  if (cleanTarget === authed.uid) return { ok: false, error: 'Cannot block yourself' };
+  try {
+    const firestore = getFirestore(getMobileFirebaseApp());
+    const ref = doc(firestore, 'crowd_blocks', authed.uid, 'blocked', cleanTarget);
+    if (block) {
+      await setDoc(ref, { targetId: cleanTarget, createdAt: serverTimestamp() });
+    } else {
+      await deleteDoc(ref);
+    }
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'Unable to sync block' };
   }
 }
 

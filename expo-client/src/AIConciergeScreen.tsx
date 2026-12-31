@@ -1,3 +1,5 @@
+import { Image, KeyboardAvoidingView, Platform } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -5,9 +7,11 @@ import { MobileLanguage } from './mobileI18n';
 import { getAICopy } from './mobileScreenCopy';
 import { getExtraCopy } from './extraI18n';
 import { buildSavedPlanFromReply, parseAssistantSections } from './conciergeUtils';
-import { FREE_TIER_DAILY_LIMIT, getConciergeUsageCount, incrementConciergeUsageCount } from './freeTierLimits';
-import { ConciergeChatMessage, sendConciergeChatMessage } from './tourismApi';
+import { FREE_TIER_DAILY_LIMIT, getConciergeUsageCount, incrementConciergeUsageCount, setConciergeUsageCount } from './freeTierLimits';
+import { ConciergeChatMessage, sendConciergeChatMessageDetailed } from './tourismApi';
 import { saveGeneratedItinerary } from './savedItineraries';
+import { convertGeneratedItineraryToTrip, loadScopedTrips, saveScopedTrips, syncTripToCloud } from './tripPlannerService';
+import { getAuthenticatedCrowdUser } from './crowdFeedService';
 import { buildMobileWhatsAppUrl, loadMobileBookingSettings, type MobileBookingSettings } from './mobileBookingSettings';
 import { bookingAffiliateDisclosure, bookingAffiliateUrl, bookingCtaLabel, openBookingAffiliateUrl } from './ProductionConfig';
 import { royalFonts } from './theme/royalFonts';
@@ -191,7 +195,7 @@ export function AIConciergeScreen({
   const messagesRemaining = subStatus === 'royal' ? null : Math.max(0, FREE_TIER_DAILY_LIMIT - messageCount);
 
   useEffect(() => {
-    chatScrollRef.current?.scrollToEnd({ animated: true });
+    if (messages.length > 1) chatScrollRef.current?.scrollToEnd({ animated: true });
   }, [messages, isSending]);
 
   const sendPrompt = async (text: string) => {
@@ -221,23 +225,47 @@ export function AIConciergeScreen({
           : language === 'fr'
             ? ` (Préférence alimentaire : ${foodLabelsFr[foodPreference]})`
             : ` (Food preference: ${foodPreference})`;
-      const reply = await sendConciergeChatMessage({
+      const apiRes = await sendConciergeChatMessageDetailed({
         language,
         message: buildConciergeRequest(`${prompt}${foodTag}`, language),
         history: apiHistory,
       });
 
-      if (subStatus === 'free' && reply) {
-        const newCount = await incrementConciergeUsageCount();
-        setMessageCount(newCount);
+      if (!apiRes.ok) {
+        if (apiRes.code === 'QUOTA_EXCEEDED' || apiRes.code === 'ANON_QUOTA_EXCEEDED') {
+          if (apiRes.quota?.limit && apiRes.quota.limit > 0) setMessageCount(apiRes.quota.limit);
+          setShowPaywall(true);
+          return;
+        }
+        const localReply = buildConciergeLocalReply(prompt, language);
+        setReplyMode('local');
+        setMessages((current) => [
+          ...current,
+          { id: `assistant-${Date.now()}`, role: 'assistant', text: localReply, source: 'local' },
+        ]);
+        return;
       }
 
-      const finalReply = reply || buildConciergeLocalReply(prompt, language);
-      const source = reply ? 'live' : 'fallback';
+      // Preserve exact backend source: NEVER present curated_fallback as live Gemini AI.
+      const source: 'live' | 'fallback' = apiRes.source === 'gemini' ? 'live' : 'fallback';
+      const quotaConsumed = apiRes.quota?.consumed ?? (source === 'live');
+
+      // Trust server-authoritative quota count when available; never consume local live allowance on curated fallback.
+      if (subStatus === 'free') {
+        if (apiRes.quota && apiRes.quota.limit > 0 && apiRes.quota.remaining >= 0) {
+          const used = Math.max(0, apiRes.quota.limit - apiRes.quota.remaining);
+          setMessageCount(used);
+          await setConciergeUsageCount(used);
+        } else if (source === 'live' && quotaConsumed) {
+          const newCount = await incrementConciergeUsageCount();
+          setMessageCount(newCount);
+        }
+      }
+
       setReplyMode(source);
       setMessages((current) => [
         ...current,
-        { id: `assistant-${Date.now()}`, role: 'assistant', text: finalReply, source },
+        { id: `assistant-${Date.now()}`, role: 'assistant', text: apiRes.data, source },
       ]);
     } finally {
       setIsSending(false);
@@ -247,12 +275,21 @@ export function AIConciergeScreen({
   const saveReply = async (message: ChatMessage) => {
     if (message.role !== 'assistant' || message.id === 'welcome' || savingMessageId) return;
     setSavingMessageId(message.id);
+    const mappedSource = message.source === 'live' ? 'gemini' : message.source === 'fallback' ? 'curated_fallback' : 'local';
+    const plan = buildSavedPlanFromReply(message.text, language);
     const saved = await saveGeneratedItinerary({
-      itinerary: buildSavedPlanFromReply(message.text, language),
+      itinerary: plan,
       language,
       style: 'Royal Concierge Chat',
-      source: message.source === 'live' ? 'gemini' : message.source || 'fallback',
+      source: mappedSource,
     });
+    if (saved) {
+      const uid = getAuthenticatedCrowdUser()?.uid || 'guest';
+      const existing = await loadScopedTrips(uid);
+      const newTrip = convertGeneratedItineraryToTrip({ itinerary: plan, scopeId: uid, source: mappedSource });
+      await saveScopedTrips(uid, [newTrip, ...existing]);
+      if (uid !== 'guest') void syncTripToCloud(uid, newTrip);
+    }
     setSavingMessageId(null);
 
     Alert.alert(
@@ -314,24 +351,18 @@ export function AIConciergeScreen({
   const hasConversation = messages.length > 1;
 
   return (
-    <View style={styles.panel}>
+    <KeyboardAvoidingView style={styles.panel} behavior={Platform.OS==="ios"?"padding":undefined}>
+      <ScrollView ref={chatScrollRef} style={styles.chatScroll} contentContainerStyle={styles.chatBox} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
       {!hasConversation ? (
-        <RoyalCard variant="emerald" style={styles.heroCard} contentStyle={styles.heroContent}>
-          <View style={[styles.heroTop, { flexDirection: rowDirection }]}> 
-            <View style={styles.iconCircle}><Ionicons name="sparkles" size={24} color={royalTheme.colors.gold} /></View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.kicker, { textAlign }]}>{conciergeKicker(tConcierge, replyMode)}</Text>
-              <Text style={[styles.title, { textAlign }]}>{copy.title}</Text>
-            </View>
+        <View style={styles.welcome}>
+          <Image source={require('../assets/home/travel-concierge.png')} style={styles.portrait}/>
+          <LinearGradient colors={['#0c3a31','#0c3a31ef','#0b332a00']} start={{x:0,y:0}} end={{x:1,y:0}} locations={[0,.49,.78]} style={StyleSheet.absoluteFill}/>
+          <View style={{width:'59%',paddingVertical:18,paddingLeft:16,gap:7}}>
+            <Text style={styles.kicker}>{conciergeKicker(tConcierge,replyMode)}</Text>
+            <Text style={styles.title}>{language==='en'?'Where to next?':copy.title}</Text>
+            <Text style={styles.intro}>{language==='en'?'Tell me your dates, interests and budget. I’ll suggest a route.':copy.text}</Text>
           </View>
-          <Text style={[styles.text, { textAlign }]}>{copy.text}</Text>
-          <View style={[styles.intelRow, { flexDirection: rowDirection }]}> 
-            <IntelPill icon="map-outline" label={tConcierge('concierge.intel.route')} />
-            <IntelPill icon="bed-outline" label={tConcierge('concierge.intel.hotels')} />
-            <IntelPill icon="car-sport-outline" label={tConcierge('concierge.intel.vehicle')} />
-            <IntelPill icon="shield-checkmark-outline" label={tConcierge('concierge.intel.safety')} />
-          </View>
-        </RoyalCard>
+        </View>
       ) : null}
 
       {subStatus === 'free' && (
@@ -348,20 +379,21 @@ export function AIConciergeScreen({
 
       {!hasConversation ? (
         <View style={styles.quickSection}>
-          <Text style={[styles.sectionLabel, { textAlign }]}>{tConcierge('concierge.quickStarts')}</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.quickWrap, { flexDirection: rowDirection }]}> 
-            {suggested.map((prompt) => (
-              <Pressable key={prompt} style={styles.quickChip} onPress={() => sendPrompt(prompt)} disabled={isSending}>
-                <Ionicons name="flash" size={13} color={royalTheme.colors.gold} />
-                <Text style={[styles.quickText, { textAlign }]} numberOfLines={2}>{prompt}</Text>
+          <Text style={[styles.sectionLabel, { textAlign }]}>{language==='en'?'Start with an idea':tConcierge('concierge.quickStarts')}</Text>
+          <View style={styles.quickWrap}>
+            {suggested.map((prompt,index) => (
+              <Pressable key={prompt} accessibilityRole="button" style={[styles.quickChip,{flexDirection:rowDirection}]} onPress={() => sendPrompt(prompt)} disabled={isSending}>
+                <Ionicons name={(['sunny-outline','car-outline','map-outline','heart-outline'] as const)[index%4]} size={19} color={royalTheme.colors.goldSoft}/>
+                <Text style={[styles.quickText, { textAlign }]}>{prompt}</Text>
+                <Ionicons name="arrow-forward" size={16} color={royalTheme.colors.gold}/>
               </Pressable>
             ))}
-          </ScrollView>
+          </View>
         </View>
       ) : null}
 
-      <ScrollView ref={chatScrollRef} style={styles.chatScroll} contentContainerStyle={styles.chatBox} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        {messages.map((message) => {
+
+        {messages.filter(message=>message.id!=='welcome' || hasConversation).map((message) => {
           const userAlign = isRTL ? 'flex-start' : 'flex-end';
           const assistantAlign = isRTL ? 'flex-end' : 'flex-start';
           const isUser = message.role === 'user';
@@ -474,7 +506,7 @@ export function AIConciergeScreen({
           </Pressable>
         </View>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -483,7 +515,10 @@ function IntelPill({ icon, label }: { icon: keyof typeof Ionicons.glyphMap; labe
 }
 
 const styles = StyleSheet.create({
-  panel: { flex: 1, minHeight: 0, paddingHorizontal: 14, paddingBottom: 14, gap: 10 },
+  welcome:{borderRadius:22,overflow:'hidden',backgroundColor:'#0c3a31',minHeight:166,justifyContent:'center'},
+  portrait:{position:'absolute',top:0,bottom:0,right:0,height:'100%',width:'50%'},
+  intro:{fontSize:13,lineHeight:19,color:'#d5eae1',fontFamily:royalFonts.ui},
+  panel: { flex:1,alignSelf:'center',width:'100%',maxWidth:700, minHeight: 0, paddingHorizontal: 14, paddingBottom: 14, gap: 10 },
   heroCard: { borderRadius: 24 },
   heroContent: { padding: 14 },
   heroTop: { alignItems: 'center', gap: 12 },
@@ -494,11 +529,11 @@ const styles = StyleSheet.create({
   intelRow: { flexWrap: 'wrap', gap: 6, marginTop: 10 },
   intelPill: { borderRadius: 999, borderWidth: 1, borderColor: 'rgba(244,183,68,0.18)', backgroundColor: 'rgba(244,183,68,0.08)', paddingHorizontal: 9, paddingVertical: 5, flexDirection: 'row', alignItems: 'center', gap: 5 },
   intelText: { color: royalTheme.colors.goldSoft, fontSize: 10, fontFamily: royalFonts.uiBlack },
-  quickSection: { gap: 6 },
+  quickSection: { gap: 12,marginTop:8 },
   sectionLabel: { color: '#fff', fontSize: 14, fontFamily: royalFonts.uiBlack },
-  quickWrap: { gap: 8, paddingRight: 8 },
-  quickChip: { maxWidth: 235, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(212,175,55,0.22)', backgroundColor: 'rgba(212,175,55,0.08)', paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  quickText: { color: '#d4af37', fontSize: 11, fontFamily: royalFonts.uiBlack, flexShrink: 1 },
+  quickWrap: {gap:10},
+  quickChip: { minHeight:54,borderRadius:15, borderWidth: 1, borderColor: 'rgba(212,175,55,0.22)', backgroundColor: 'rgba(212,175,55,0.08)', paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  quickText: {color:royalTheme.colors.text,fontSize:13,lineHeight:19,fontFamily:royalFonts.uiSemiBold,flex:1},
   chatScroll: { flex: 1, minHeight: 0 },
   chatBox: { gap: 10, paddingVertical: 4, paddingBottom: 12 },
   composerDock: {
@@ -509,7 +544,7 @@ const styles = StyleSheet.create({
     backgroundColor: royalTheme.colors.background,
   },
   foodRow: { gap: 6, paddingVertical: 2 },
-  foodChip: {
+  foodChip: { minHeight:44,justifyContent:'center',
     borderRadius: 999,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.14)',

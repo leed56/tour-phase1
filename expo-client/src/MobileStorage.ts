@@ -35,17 +35,29 @@ function uniqueFavorites(items: MobileFavorite[]) {
 
 export async function loadMobileFavorites(userId?: string | null): Promise<MobileFavorite[]> {
   try {
+    const scope = normalizeUserKey(userId);
     const scopedKey = scopedFavoritesKey(userId);
     const scopedItems = parseFavorites(await AsyncStorage.getItem(scopedKey));
     const alreadyMigrated = await AsyncStorage.getItem(migrationKey(userId));
 
     if (alreadyMigrated) return scopedItems;
 
-    const legacyItems = parseFavorites(await AsyncStorage.getItem(LEGACY_FAVORITES_KEY));
-    const merged = uniqueFavorites([...scopedItems, ...legacyItems]);
-    await AsyncStorage.setItem(scopedKey, JSON.stringify(merged));
+    // Only migrate legacy unscoped favorites into the isolated guest scope — never into an
+    // arbitrary signed-in account — and delete the legacy global key immediately afterward.
+    if (scope === 'device_guest') {
+      const legacyRaw = await AsyncStorage.getItem(LEGACY_FAVORITES_KEY);
+      if (legacyRaw) {
+        const legacyItems = parseFavorites(legacyRaw);
+        const merged = uniqueFavorites([...scopedItems, ...legacyItems]);
+        await AsyncStorage.setItem(scopedKey, JSON.stringify(merged));
+        await AsyncStorage.removeItem(LEGACY_FAVORITES_KEY);
+        await AsyncStorage.setItem(migrationKey(userId), 'true');
+        return merged;
+      }
+    }
+
     await AsyncStorage.setItem(migrationKey(userId), 'true');
-    return merged;
+    return scopedItems;
   } catch (error) {
     console.warn('Failed to load mobile favorites', error);
     return [];

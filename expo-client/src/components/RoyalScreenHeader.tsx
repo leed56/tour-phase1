@@ -26,22 +26,22 @@ export function RoyalScreenHeader({ title, subtitle, onBack, rightSlot }: RoyalS
 
 const styles = StyleSheet.create({
   wrap: {
-    height: 44,
+    minHeight: 52, gap: 6,
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 12,
   },
-  spacer: { width: 38 },
+  spacer: { width: 44 },
   copy: { flex: 1, alignItems: 'center' },
   title: {
     color: royalTheme.colors.text,
-    fontSize: 17,
-    fontFamily: royalFonts.uiExtraBold,
+    fontSize: 20, textAlign: 'center',
+    fontFamily: royalFonts.uiBold,
   },
   subtitle: {
     color: royalTheme.colors.textMuted,
-    fontSize: 11,
+    fontSize: 12, textAlign: 'center',
     marginTop: 2,
-    fontFamily: royalFonts.uiSemiBold,
+    fontFamily: royalFonts.ui,
   },
 });

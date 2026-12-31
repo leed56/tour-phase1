@@ -14,7 +14,11 @@ expo-client/android/
 .firebase/
 functions/lib/
 
-# Accidental root lock files
-package-lock.json
-expo-client/package-lock.json
+# CI uses npm ci in all three workspaces.
+!/package-lock.json
+!/expo-client/package-lock.json
+!/functions/package-lock.json
+*firebase-adminsdk*.json
 .vercel
+
+firebase.traveler.local.json

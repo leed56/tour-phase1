@@ -29,6 +29,7 @@ jobs:
       - name: Build Expo web app
         working-directory: expo-client
         env:
+          EXPO_PUBLIC_APP_ENV: production
           EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY || 'AIzaSyAuqvpEw3Y8yccWKxePtg3DTfEk6D22xFw' }}
           EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: torism-8b895.firebaseapp.com
           EXPO_PUBLIC_FIREBASE_PROJECT_ID: torism-8b895
@@ -41,6 +42,7 @@ jobs:
 
       - name: Build Admin CMS into /admin
         env:
+          VITE_APP_ENV: production
           VITE_ADMIN_BACKEND: firebase
           VITE_IMAGE_STORAGE_BACKEND: firebase
           VITE_FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY || 'AIzaSyAuqvpEw3Y8yccWKxePtg3DTfEk6D22xFw' }}

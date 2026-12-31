@@ -447,12 +447,20 @@ async function main() {
     `delCmt=${bobDelAliceCmt.status}, readFollows=${bobReadAliceFollows.status}, writeFollow=${bobWriteAliceFollow.status}, writeLike=${bobWriteAliceLike.status}`,
   );
 
-  // 14. Non-admin delete of crowd_posts rejected
-  const aliceDelPost = await fetch(`${BASE}/crowd_posts/${postId}`, {
+  // 14. Non-owner (Bob) delete of Alice's post rejected (403); author (Alice) own-post delete allowed (200)
+  const bobDelAlicePost = await fetch(`${BASE}/crowd_posts/${postId}`, {
+    method: 'DELETE',
+    headers: headersFor(BOB_JWT),
+  });
+  const aliceDelOwnPost = await fetch(`${BASE}/crowd_posts/${postId}`, {
     method: 'DELETE',
     headers: headersFor(ALICE_JWT),
   });
-  record('14. Non-admin delete crowd_posts rejected', aliceDelPost.status === 403, `HTTP ${aliceDelPost.status} (expected 403)`);
+  record(
+    '14. Non-owner delete rejected (403); author own-post delete allowed (200)',
+    bobDelAlicePost.status === 403 && aliceDelOwnPost.ok,
+    `bobDel=${bobDelAlicePost.status} (expected 403), aliceDelOwn=${aliceDelOwnPost.status} (expected 200)`,
+  );
 
   const failed = results.filter((r) => !r.ok).length;
   console.log(`\nSummary: ${results.length - failed}/${results.length} passed.`);

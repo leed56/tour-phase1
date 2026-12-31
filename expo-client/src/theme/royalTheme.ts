@@ -2,24 +2,24 @@ import { royalFonts } from './royalFonts';
 
 export const royalTheme = {
   colors: {
-    background: '#00120f',
+    background: '#041c18',
     backgroundDeep: '#000b09',
     surface: 'rgba(255,255,255,0.055)',
     surfaceStrong: 'rgba(255,255,255,0.095)',
-    border: 'rgba(244,183,68,0.18)',
+    border: 'rgba(201,235,218,0.13)',
     borderStrong: 'rgba(244,183,68,0.38)',
-    gold: '#f4b744',
-    goldSoft: '#ffd275',
+    gold: '#f1c575',
+    goldSoft: '#ffdb96',
     goldDark: '#9a6a21',
     goldOnDark: '#130d05',
     goldSurface: 'rgba(244,183,68,0.08)',
     goldSurfaceStrong: 'rgba(244,183,68,0.16)',
     emerald: '#01392f',
     emeraldSoft: '#045848',
-    tealAccent: '#20efe3',
+    tealAccent: '#84d6be',
     text: '#ffffff',
-    textMuted: 'rgba(255,255,255,0.66)',
-    textFaint: 'rgba(255,255,255,0.42)',
+    textMuted: '#b5c9c0',
+    textFaint: '#96aea5',
     danger: '#ff6b6b',
     navBackground: 'rgba(0,22,18,0.94)',
   },
@@ -49,9 +49,9 @@ export const royalTheme = {
   shadow: {
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 18 },
-    shadowOpacity: 0.32,
+    shadowOpacity: 0.12,
     shadowRadius: 28,
-    elevation: 8,
+    elevation: 2,
   },
 } as const;
 

@@ -7,6 +7,7 @@ export type BookingInquirySource = 'whatsapp' | 'ai-concierge' | 'package-detail
 
 export interface BookingInquiry {
   id: string;
+  referenceNumber?: string;
   customerName: string;
   phone: string;
   email?: string;
@@ -98,6 +99,15 @@ export async function submitBookingInquiry(input: NewBookingInquiryInput): Promi
   return inquiry;
 }
 
+function toIsoString(raw: unknown): string {
+  if (typeof raw === 'string' && raw) return raw;
+  if (raw && typeof (raw as { toDate?: () => Date }).toDate === 'function') {
+    const dt = (raw as { toDate: () => Date }).toDate();
+    if (dt instanceof Date && !Number.isNaN(dt.getTime())) return dt.toISOString();
+  }
+  return new Date().toISOString();
+}
+
 export async function listBookingInquiries(): Promise<BookingInquiry[]> {
   if (getInquiryBackendMode() === 'firebase') {
     const db = getFirebaseDb();
@@ -108,6 +118,7 @@ export async function listBookingInquiries(): Promise<BookingInquiry[]> {
       const data = entry.data();
       return {
         id: entry.id,
+        referenceNumber: data.referenceNumber ? String(data.referenceNumber) : undefined,
         customerName: String(data.customerName || ''),
         phone: String(data.phone || ''),
         email: data.email ? String(data.email) : undefined,
@@ -115,12 +126,12 @@ export async function listBookingInquiries(): Promise<BookingInquiry[]> {
         source: (data.source || 'general') as BookingInquirySource,
         status: (data.status || 'new') as BookingInquiryStatus,
         preferredDate: data.preferredDate ? String(data.preferredDate) : undefined,
-        guestCount: typeof data.guestCount === 'number' ? data.guestCount : undefined,
+        guestCount: typeof data.guestCount === 'number' ? data.guestCount : typeof data.travelers === 'number' ? data.travelers : undefined,
         budget: data.budget ? String(data.budget) : undefined,
         itemId: data.itemId ? String(data.itemId) : undefined,
         itemTitle: data.itemTitle ? String(data.itemTitle) : undefined,
-        createdAt: typeof data.createdAt === 'string' ? data.createdAt : new Date().toISOString(),
-        updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : new Date().toISOString(),
+        createdAt: toIsoString(data.createdAt),
+        updatedAt: toIsoString(data.updatedAt),
       };
     });
   }

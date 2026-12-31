@@ -6,15 +6,10 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isAdminEmail() {
-      return signedIn() && request.auth.token.email in [
-        'admin@ceylonroyaltravels.com',
-        'qa-admin@ceylonroyaltravels.com',
-      ];
-    }
-
-    function isAdmin() {
-      return signedIn() && (request.auth.token.admin == true || isAdminEmail());
+    function isVerifiedAdmin() {
+      return signedIn()
+        && request.auth.token.admin == true
+        && request.auth.token.email_verified == true;
     }
 
     function isPublished() {
@@ -25,112 +20,141 @@ service cloud.firestore {
       return request.resource.data.keys().hasAny(['status', 'updatedAt']);
     }
 
-    function isValidBookingInquiry() {
-      let data = request.resource.data;
-      return data.status == 'new'
-        && data.keys().hasOnly([
-          'customerName', 'phone', 'email', 'message', 'note', 'source', 'status',
-          'preferredDate', 'guestCount', 'budget', 'itemId', 'itemTitle',
-          'createdAt', 'updatedAt', 'mobileBookingId', 'category', 'price',
-          'travelers', 'mobileStatus', 'userId', 'userEmail', 'sourceApp'
-        ])
-        && data.customerName is string && data.customerName.size() <= 200
-        && data.phone is string && data.phone.size() <= 40
-        && (!('email' in data) || (data.email is string && data.email.size() <= 200))
-        && (!('message' in data) || (data.message is string && data.message.size() <= 2000))
-        && (!('note' in data) || (data.note is string && data.note.size() <= 2000))
-        && (!('itemId' in data) || (data.itemId is string && data.itemId.size() <= 200))
-        && (!('itemTitle' in data) || (data.itemTitle is string && data.itemTitle.size() <= 300));
-    }
-
-    match /hotels/{docId} {
-      allow read: if isPublished() || isAdmin();
-      allow create, update: if isAdmin() && isValidAdminRecord();
-      allow delete: if isAdmin();
-    }
-
-    match /packages/{docId} {
-      allow read: if isPublished() || isAdmin();
-      allow create, update: if isAdmin() && isValidAdminRecord();
-      allow delete: if isAdmin();
-    }
-
-    match /pois/{docId} {
-      allow read: if isPublished() || isAdmin();
-      allow create, update: if isAdmin() && isValidAdminRecord();
-      allow delete: if isAdmin();
-    }
-
-    match /vehicles/{docId} {
-      allow read: if isPublished() || isAdmin();
-      allow create, update: if isAdmin() && isValidAdminRecord();
-      allow delete: if isAdmin();
-    }
-
-    match /affiliates/{docId} {
-      allow read, write: if isAdmin();
-    }
-
-    match /settings/{docId} {
-      allow read: if isAdmin() || docId == 'booking';
-      allow write: if isAdmin();
-    }
-
-    match /booking_inquiries/{docId} {
-      allow create: if isValidBookingInquiry();
-      allow read, update, delete: if isAdmin();
-    }
-
-    function isValidAuthorId(value) {
+    function isValidId(value) {
       return value is string && value.matches('^[A-Za-z0-9_-]{3,128}$');
     }
 
+    function isValidIsoOrTimestamp(value) {
+      return value is timestamp || (value is string && value.size() >= 10 && value.size() <= 40);
+    }
+
+    // CMS collections — public read only when published; writes strictly require verified admin custom claim.
+    match /hotels/{docId} {
+      allow read: if isPublished() || isVerifiedAdmin();
+      allow create, update: if isVerifiedAdmin() && isValidAdminRecord();
+      allow delete: if isVerifiedAdmin();
+    }
+
+    match /packages/{docId} {
+      allow read: if isPublished() || isVerifiedAdmin();
+      allow create, update: if isVerifiedAdmin() && isValidAdminRecord();
+      allow delete: if isVerifiedAdmin();
+    }
+
+    match /pois/{docId} {
+      allow read: if isPublished() || isVerifiedAdmin();
+      allow create, update: if isVerifiedAdmin() && isValidAdminRecord();
+      allow delete: if isVerifiedAdmin();
+    }
+
+    match /vehicles/{docId} {
+      allow read: if isPublished() || isVerifiedAdmin();
+      allow create, update: if isVerifiedAdmin() && isValidAdminRecord();
+      allow delete: if isVerifiedAdmin();
+    }
+
+    match /affiliates/{docId} {
+      allow read, write: if isVerifiedAdmin();
+    }
+
+    match /settings/{docId} {
+      allow read: if isVerifiedAdmin() || docId == 'booking';
+      allow write: if isVerifiedAdmin();
+    }
+
+    // Booking inquiries: direct client creates are DENIED to prevent forged userId/userEmail and spam.
+    // All inquiries are created server-side by the `createBookingInquiry` Cloud Function (Admin SDK).
+    // Authenticated owners may read their own server-verified inquiries; admins have full access.
+    match /booking_inquiries/{docId} {
+      allow create: if false;
+      allow read: if isVerifiedAdmin()
+        || (signedIn() && resource.data.userId == request.auth.uid);
+      allow update, delete: if isVerifiedAdmin();
+    }
+
+    // Private per-user profile & preferences. Users may never escalate role/admin privileges.
+    match /users/{userId} {
+      allow read, delete: if (signedIn() && request.auth.uid == userId) || isVerifiedAdmin();
+      allow create, update: if signedIn()
+        && request.auth.uid == userId
+        && !request.resource.data.keys().hasAny(['admin', 'role', 'roles', 'isAdmin', 'customClaims'])
+        && request.resource.data.keys().hasOnly([
+          'displayName', 'language', 'travelStyle', 'dietaryPref',
+          'analyticsConsent', 'guidelinesAcceptedAt', 'updatedAt', 'createdAt'
+        ]);
+    }
+
+    // UID-scoped private My Trip planner storage (cross-device sync + strict account isolation).
+    match /user_trips/{userId}/trips/{tripId} {
+      allow read, delete: if signedIn() && request.auth.uid == userId;
+      allow create, update: if signedIn()
+        && request.auth.uid == userId
+        && isValidId(tripId)
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 160
+        && request.resource.data.days is list
+        && request.resource.data.days.size() <= 21
+        && (!('updatedAt' in request.resource.data) || isValidIsoOrTimestamp(request.resource.data.updatedAt))
+        && (!('notes' in request.resource.data) || (request.resource.data.notes is string && request.resource.data.notes.size() <= 2000));
+    }
+
+    // Crowd Feed — strict verified UID binding, zero forged counters, moderation status hiding.
     function parentPostPublished(postId) {
       return exists(/databases/$(database)/documents/crowd_posts/$(postId))
         && get(/databases/$(database)/documents/crowd_posts/$(postId)).data.status == 'published';
     }
 
-    function isValidCrowdPost() {
+    function isValidCrowdPostCreate() {
       let data = request.resource.data;
-      return data.keys().hasAll(['username', 'location', 'title', 'tags', 'status', 'createdAt'])
+      return signedIn()
+        && data.keys().hasAll(['authorId', 'username', 'location', 'title', 'tags', 'status', 'createdAt'])
+        && data.keys().hasOnly([
+          'authorId', 'authorHash', 'username', 'location', 'title', 'tags',
+          'imageUrl', 'coverAssetKey', 'likes', 'commentsCount', 'commentsPreview',
+          'status', 'sourceApp', 'createdAt', 'updatedAt'
+        ])
+        && data.authorId == request.auth.uid
+        && (!('authorHash' in data) || data.authorHash == hashing.sha256(request.auth.uid.toUtf8()).toHexString().lower())
         && data.status == 'published'
         && data.createdAt == request.time
         && (!('updatedAt' in data) || data.updatedAt == request.time)
         && data.username is string && data.username.size() > 0 && data.username.size() <= 60
-        && (!('authorId' in data) || isValidAuthorId(data.authorId))
         && data.location is string && data.location.size() <= 120
         && data.title is string && data.title.size() > 0 && data.title.size() <= 500
         && data.tags is string && data.tags.size() <= 200
-        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 2000))
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 2000 && (data.imageUrl == '' || data.imageUrl.matches('^https://.*'))))
         && (!('coverAssetKey' in data) || (data.coverAssetKey is string && data.coverAssetKey.size() <= 100))
+        && (!('sourceApp' in data) || (data.sourceApp is string && data.sourceApp.size() <= 60))
         && (!('likes' in data) || data.likes == 0)
         && (!('commentsCount' in data) || data.commentsCount == 0)
         && (!('commentsPreview' in data) || data.commentsPreview.size() == 0);
     }
 
     match /crowd_posts/{postId} {
-      allow read: if resource.data.status == 'published' || isAdmin();
-      allow create: if isAdmin() || isValidCrowdPost();
-      allow update, delete: if isAdmin();
+      allow read: if resource.data.status == 'published' || isVerifiedAdmin();
+      allow create: if isVerifiedAdmin() || isValidCrowdPostCreate();
+      allow update: if isVerifiedAdmin();
+      allow delete: if isVerifiedAdmin()
+        || (signedIn() && resource.data.authorId == request.auth.uid);
 
-      // Likes: restricted to existing published parent posts; no public UID listing.
-      // Authenticated users can only get/create/delete their own like doc with server timestamp.
+      // Likes: owner-only get/create/delete on published parent posts; no public UID enumeration.
       match /likes/{userId} {
-        allow get: if (signedIn() && request.auth.uid == userId && parentPostPublished(postId)) || isAdmin();
-        allow list: if isAdmin();
+        allow get: if (signedIn() && request.auth.uid == userId && parentPostPublished(postId)) || isVerifiedAdmin();
+        allow list: if isVerifiedAdmin();
         allow create: if signedIn()
           && request.auth.uid == userId
           && parentPostPublished(postId)
           && request.resource.data.keys().hasOnly(['createdAt'])
           && request.resource.data.createdAt == request.time;
-        allow delete: if (signedIn() && request.auth.uid == userId && parentPostPublished(postId)) || isAdmin();
+        allow delete: if (signedIn() && request.auth.uid == userId && parentPostPublished(postId)) || isVerifiedAdmin();
         allow update: if false;
       }
 
-      // Comments: restricted to existing published parent posts; stores SHA-256 authorHash
-      // instead of raw Firebase UID to prevent public UID exposure.
+      // Comments: SHA-256 authorHash bound to verified caller UID (no raw UID stored publicly).
       match /comments/{commentId} {
-        allow read: if parentPostPublished(postId) || isAdmin();
+        allow read: if parentPostPublished(postId) || isVerifiedAdmin();
         allow create: if signedIn()
           && parentPostPublished(postId)
           && request.resource.data.keys().hasOnly(['authorHash', 'user', 'text', 'createdAt'])
@@ -142,7 +166,7 @@ service cloud.firestore {
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 500
           && request.resource.data.createdAt == request.time;
-        allow delete: if isAdmin()
+        allow delete: if isVerifiedAdmin()
           || (signedIn()
             && parentPostPublished(postId)
             && resource.data.authorHash == hashing.sha256(request.auth.uid.toUtf8()).toHexString().lower());
@@ -150,17 +174,74 @@ service cloud.firestore {
       }
     }
 
-    // Follows: keyed strictly by stable targetUid (never mutable usernames), owner-only access.
+    // Crowd Feed UGC Moderation Reports: authenticated submit, admin-only triage/audit.
+    match /crowd_reports/{reportId} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'reporterUid', 'targetType', 'targetId', 'parentPostId',
+          'reason', 'details', 'status', 'createdAt'
+        ])
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.targetType in ['post', 'comment', 'user']
+        && isValidId(request.resource.data.targetId)
+        && (!('parentPostId' in request.resource.data) || request.resource.data.parentPostId == '' || isValidId(request.resource.data.parentPostId))
+        && request.resource.data.reason in ['spam', 'harassment', 'inappropriate', 'misleading', 'scam', 'other']
+        && (!('details' in request.resource.data) || (request.resource.data.details is string && request.resource.data.details.size() <= 500))
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if isVerifiedAdmin();
+    }
+
+    // Persistent cross-device user blocks (owner-only).
+    match /crowd_blocks/{userId}/blocked/{targetId} {
+      allow read, delete: if signedIn() && request.auth.uid == userId;
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && isValidId(targetId)
+        && targetId != userId
+        && request.resource.data.keys().hasOnly(['targetId', 'createdAt'])
+        && request.resource.data.targetId == targetId
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+    }
+
+    // Follows: keyed strictly by stable targetUid, owner-only access.
     match /crowd_follows/{userId}/following/{targetUid} {
       allow read, delete: if signedIn() && request.auth.uid == userId;
       allow create: if signedIn()
         && request.auth.uid == userId
-        && isValidAuthorId(targetUid)
+        && isValidId(targetUid)
         && targetUid != userId
         && request.resource.data.keys().hasOnly(['targetUid', 'createdAt'])
         && request.resource.data.targetUid == targetUid
         && request.resource.data.createdAt == request.time;
       allow update: if false;
+    }
+
+    // Backend-only operational collections (Admin SDK bypasses rules).
+    match /user_entitlements/{docId} {
+      allow read: if (signedIn() && request.auth.uid == docId) || isVerifiedAdmin();
+      allow write: if false;
+    }
+
+    match /ai_usage_daily/{docId} {
+      allow read, write: if false;
+    }
+
+    match /ai_usage_ip_daily/{docId} {
+      allow read, write: if false;
+    }
+
+    match /inquiry_rate_limits/{docId} {
+      allow read, write: if false;
+    }
+
+    match /inquiry_idempotency/{docId} {
+      allow read, write: if false;
+    }
+
+    match /revenuecat_webhook_events/{docId} {
+      allow read, write: if false;
     }
 
     match /{document=**} {

@@ -8,7 +8,7 @@ import type { RegionalTourKey } from '../regionalToursData';
 import type { ProfileView, TabScreen } from './types';
 import type { OverlayScreen } from './useAppNavigation';
 
-export type AppScreen = TabScreen | 'ai' | 'itinerary' | 'antiscam' | 'pois';
+export type AppScreen = TabScreen | 'ai' | 'itinerary' | 'antiscam' | 'mytrip' | 'pois';
 
 type AppSessionValue = {
   language: MobileLanguage;
@@ -41,6 +41,9 @@ type AppSessionValue = {
   pendingPostId: string | null;
   openCrowdPost: (postId: string) => void;
   handlePostOpened: () => void;
+  pendingCatalogueItem: { screen: 'destinations' | 'hotels' | 'packages' | 'vehicles'; id: string } | null;
+  openFavoriteItem: (item: MobileFavorite) => void;
+  handleCatalogueItemOpened: () => void;
   handleViewOnMap: (poiId: string) => void;
   handleHomeSearch: (query: string) => void;
   setPendingConciergePrompt: (prompt: string | null) => void;

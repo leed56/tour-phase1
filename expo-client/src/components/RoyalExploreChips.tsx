@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, useWindowDimensions, StyleSheet, Text, View } from 'react-native';
 import { royalHaptics } from '../royalHaptics';
 import { useAppSession } from '../navigation/AppSessionContext';
 import { royalFonts } from '../theme/royalFonts';
@@ -19,10 +19,11 @@ const chips: { id: ExploreCatalogue; labelKey: 'explore.destinations' | 'explore
 ];
 
 export function RoyalExploreChips({ active, onChange }: Props) {
+  const { width, fontScale } = useWindowDimensions();
   const { tMain } = useAppSession();
 
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row} accessibilityRole="tablist">
+    <View style={styles.row} accessibilityRole="tablist">
       {chips.map((chip) => {
         const isActive = chip.id === active;
         const label = tMain(chip.labelKey);
@@ -39,56 +40,19 @@ export function RoyalExploreChips({ active, onChange }: Props) {
             }}
             style={[styles.chip, isActive && styles.chipActive]}
           >
-            <Ionicons name={chip.icon} size={15} color={isActive ? royalTheme.colors.goldOnDark : royalTheme.colors.gold} />
+            {width / fontScale >= 420 && <Ionicons name={chip.icon} size={15} color={isActive ? royalTheme.colors.gold : royalTheme.colors.textMuted} />}
             <Text style={[styles.label, isActive && styles.labelActive]}>{label}</Text>
           </Pressable>
         );
       })}
-      <View style={styles.hint}>
-        <Text style={styles.hintText}>{tMain('explore.hub')}</Text>
-      </View>
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { gap: 8, paddingBottom: 4, alignItems: 'center' },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: royalTheme.radius.pill,
-    borderWidth: 1,
-    borderColor: royalTheme.colors.border,
-    backgroundColor: royalTheme.colors.surface,
-  },
-  chipActive: {
-    backgroundColor: royalTheme.colors.gold,
-    borderColor: royalTheme.colors.goldSoft,
-  },
-  label: {
-    color: royalTheme.colors.text,
-    fontSize: 12,
-    fontFamily: royalFonts.uiBold,
-  },
-  labelActive: {
-    color: royalTheme.colors.goldOnDark,
-    fontFamily: royalFonts.uiBlack,
-  },
-  hint: {
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: royalTheme.radius.pill,
-    borderWidth: 1,
-    borderColor: 'rgba(244,183,68,0.12)',
-  },
-  hintText: {
-    color: royalTheme.colors.textFaint,
-    fontSize: 10,
-    fontFamily: royalFonts.uiBold,
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-  },
+  row: { flexDirection: 'row', marginBottom: 16, borderBottomWidth: 1, borderColor: royalTheme.colors.border },
+  chip: { flex: 1, minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, borderBottomWidth: 2, borderColor: 'transparent' },
+  chipActive: { borderColor: royalTheme.colors.gold },
+  label: { fontSize: 13, flexShrink: 1, fontFamily: royalFonts.uiSemiBold, color: royalTheme.colors.textMuted, textAlign: 'center' },
+  labelActive: { color: royalTheme.colors.gold },
 });

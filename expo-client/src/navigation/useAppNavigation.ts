@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import type { AppScreen } from './AppSessionContext';
 import type { ProfileView } from './types';
 
-export type OverlayScreen = 'ai' | 'itinerary' | 'antiscam';
+export type OverlayScreen = 'ai' | 'itinerary' | 'antiscam' | 'mytrip';
 
 const TAB_SCREENS: AppScreen[] = ['home', 'destinations', 'vehicles', 'feed', 'profile'];
 
@@ -26,7 +26,7 @@ export function useAppNavigation(initial: AppScreen = 'home') {
   const screen = stack[stack.length - 1] ?? 'home';
 
   const navigateTo = useCallback((next: AppScreen) => {
-    if (next === 'ai' || next === 'itinerary' || next === 'antiscam') {
+    if (next === 'ai' || next === 'itinerary' || next === 'antiscam' || next === 'mytrip') {
       setOverlay(next);
       return;
     }

@@ -35,16 +35,14 @@ export function RoyalSearchBar({ value, onChangeText, placeholder, onSubmit, com
         <Pressable onPress={onSubmit} hitSlop={8}>
           <Ionicons name="options-outline" size={compact ? 18 : 20} color={royalTheme.colors.gold} />
         </Pressable>
-      ) : (
-        <Ionicons name="options-outline" size={compact ? 18 : 20} color={royalTheme.colors.gold} />
-      )}
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: {
-    height: 52,
+    minHeight: 52,
     borderRadius: royalTheme.radius.md,
     borderWidth: 1,
     borderColor: royalTheme.colors.border,
@@ -56,12 +54,12 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   wrapCompact: {
-    height: 44,
+    minHeight: 48,
     borderRadius: royalTheme.radius.sm,
     marginBottom: 12,
   },
   input: {
-    flex: 1,
+    flex: 1, minWidth: 0,
     color: royalTheme.colors.text,
     fontSize: 15,
     fontFamily: royalFonts.ui,

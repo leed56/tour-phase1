@@ -2,6 +2,7 @@ import type { MapPoiPin } from '../mapTypes';
 
 export type RoyalNativeMapProps = {
   pois: MapPoiPin[];
+  route?: MapPoiPin[];
   activeId?: string | null;
   onSelect: (poi: MapPoiPin) => void;
 };
