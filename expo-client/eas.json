@@ -69,7 +69,9 @@
         "EXPO_PUBLIC_FUNCTIONS_BASE_URL": "https://us-central1-torism-8b895.cloudfunctions.net",
         "EXPO_PUBLIC_BOOKING_AFFILIATE_ID": "962717",
         "EXPO_PUBLIC_REVENUECAT_IOS_KEY": "appl_RclnkYQuYxDNSXuzXyLhdFxDkeG",
-        "EXPO_PUBLIC_REVENUECAT_ANDROID_KEY": "goog_eHCXpoasbEGPTobNlwrBTRqrcQI"
+        "EXPO_PUBLIC_REVENUECAT_ANDROID_KEY": "goog_eHCXpoasbEGPTobNlwrBTRqrcQI",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "571881226614-k9mphf5b2re7jtg5rij8u0rgcv7r606v.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "571881226614-bq5kbabu081ems70p3inpkb1phvdtvr0.apps.googleusercontent.com"
       }
     }
   },

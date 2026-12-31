@@ -7,7 +7,9 @@ import {
 } from 'react-native';
 import { MobileLanguage, MobileTranslationKey, getAppSupportedLanguages } from './mobileI18n';
 import { getMobileLoginContent, getMobileOnboardingSlides, getMobileSafetyContent } from './mobileOnboardingContent';
-import { continueAsPreview, hasMobileFirebaseConfig, mobileSendPasswordReset, mobileSignIn, mobileSignInWithGoogle, mobileSignUp } from './mobileFirebaseAuth';
+import { continueAsPreview, hasMobileFirebaseConfig, mobileSendPasswordReset, mobileSignIn, mobileSignUp } from './mobileFirebaseAuth';
+import { useSocialAuth } from './useSocialAuth';
+import { AppleSignInButton } from './components/AppleSignInButton';
 import { getExtraCopy } from './extraI18n';
 import { royalFonts as f } from './theme/royalFonts';
 import { royalTheme } from './theme/royalTheme';
@@ -128,6 +130,10 @@ export function LoginPreviewScreen({ language = 'en', onContinue }: { language?:
   const [isLoading, setIsLoading] = useState(false);
   const [status, setStatus] = useState('');
   const [notice, setNotice] = useState('');
+  const social = useSocialAuth(() => {
+    onContinue();
+  });
+  const anyBusy = isLoading || social.appleBusy || social.googleBusy;
 
   const handlePasswordReset = async () => {
     setStatus('');
@@ -151,14 +157,13 @@ export function LoginPreviewScreen({ language = 'en', onContinue }: { language?:
     }
   };
 
-  const authenticate = async (mode: 'google' | 'signin' | 'signup' | 'preview') => {
+  const authenticate = async (mode: 'signin' | 'signup' | 'preview') => {
     setIsLoading(true);
     setStatus('');
     setNotice('');
+    social.clearSocialError();
     try {
-      if (mode === 'google') {
-        await mobileSignInWithGoogle();
-      } else if (mode === 'preview') {
+      if (mode === 'preview') {
         await continueAsPreview(email || 'guest@ceylonroyaltravels.com');
       } else if (!email.trim() || password.length < 6) {
         setStatus(login.validation);
@@ -171,7 +176,7 @@ export function LoginPreviewScreen({ language = 'en', onContinue }: { language?:
       }
       onContinue();
     } catch (error) {
-      setStatus(login.failed);
+      setStatus(error instanceof Error && error.message ? error.message : login.failed);
     } finally {
       setIsLoading(false);
     }
@@ -203,21 +208,42 @@ export function LoginPreviewScreen({ language = 'en', onContinue }: { language?:
             </View>
           </View>
           {status ? <Text accessibilityRole="alert" style={{color:'#ffb1a8'}}>{status}</Text>:null}
+          {social.socialError ? <Text accessibilityRole="alert" style={{color:'#ffb1a8'}}>{social.socialError}</Text>:null}
           {notice ? <Text accessibilityLiveRegion="polite" style={{color:'#7ce8d8'}}>{notice}</Text>:null}
-          <Pressable accessibilityRole="button" disabled={isLoading} onPress={()=>authenticate('signin')} style={s.primary}>
+          <Pressable accessibilityRole="button" disabled={anyBusy} onPress={()=>authenticate('signin')} style={s.primary}>
             {isLoading?<ActivityIndicator color={c.background}/>:<Text style={s.primaryText}>{login.signIn}</Text>}
           </Pressable>
-          <Pressable accessibilityRole="button" disabled={isLoading} onPress={()=>void handlePasswordReset()} style={s.secondary}>
+          <Pressable accessibilityRole="button" disabled={anyBusy} onPress={()=>void handlePasswordReset()} style={s.secondary}>
             <Text style={[s.small,{color:c.textMuted,textDecorationLine:'underline'}]}>
               {language==='fr'?'Mot de passe oublié ?':'Forgot password?'}
             </Text>
           </Pressable>
-          {Platform.OS==='web' && <Pressable accessibilityRole="button" disabled={isLoading} onPress={()=>authenticate('google')} style={s.google}>
-            <Ionicons name="logo-google" size={19} color={c.background}/><Text style={s.primaryText}>{extra.continueWithGoogle}</Text>
-          </Pressable>}
-          <Pressable accessibilityRole="button" disabled={isLoading} onPress={()=>authenticate('signup')} style={s.secondary}><Text style={[s.label,{color:c.gold}]}>{login.createAccount}</Text></Pressable>
+          {social.showAppleButton ? (
+            <AppleSignInButton
+              disabled={anyBusy}
+              onPress={() => {
+                setStatus('');
+                void social.signInWithApple();
+              }}
+            />
+          ) : null}
+          {social.showGoogleButton ? (
+            <Pressable
+              accessibilityRole="button"
+              disabled={anyBusy}
+              onPress={() => {
+                setStatus('');
+                void social.signInWithGoogle();
+              }}
+              style={[s.google, anyBusy && { opacity: 0.65 }]}
+            >
+              <Ionicons name="logo-google" size={19} color={c.background} />
+              <Text style={s.primaryText}>{social.googleBusy ? extra.signingInGoogle : extra.continueWithGoogle}</Text>
+            </Pressable>
+          ) : null}
+          <Pressable accessibilityRole="button" disabled={anyBusy} onPress={()=>authenticate('signup')} style={s.secondary}><Text style={[s.label,{color:c.gold}]}>{login.createAccount}</Text></Pressable>
         </>}
-        <Pressable accessibilityRole="button" disabled={isLoading} onPress={()=>authenticate('preview')} style={[s.secondary,s.guest]}>
+        <Pressable accessibilityRole="button" disabled={anyBusy} onPress={()=>authenticate('preview')} style={[s.secondary,s.guest]}>
           <Text style={s.label}>{login.continue}</Text><Ionicons name={rtl?'arrow-back':'arrow-forward'} size={17} color={c.gold}/>
         </Pressable>
       </View>

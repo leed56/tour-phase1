@@ -8,7 +8,9 @@ import { loadMobileBookingSettings } from './mobileBookingSettings';
 import { MobileSkeletonProfile } from './MobileSkeleton';
 import { RoyalAvatar } from './components/RoyalAvatar';
 import { clearMobileUser, loadMobileUser, saveMobileUser, type MobileUser } from './AuthStorage';
-import { hasMobileFirebaseConfig, mobileDeleteAccount, mobileSendPasswordReset, mobileSignIn, mobileSignInWithGoogle, mobileSignOut, mobileSignUp } from './mobileFirebaseAuth';
+import { hasMobileFirebaseConfig, mobileDeleteAccount, mobileSendPasswordReset, mobileSignIn, mobileSignOut, mobileSignUp } from './mobileFirebaseAuth';
+import { useSocialAuth } from './useSocialAuth';
+import { AppleSignInButton } from './components/AppleSignInButton';
 import { getExtraCopy } from './extraI18n';
 import { BookingRequest, loadBookingRequests } from './BookingStorage';
 import { RoyalInquirySheet } from './components/RoyalInquirySheet';
@@ -57,8 +59,6 @@ export function ProfileBookingsScreen() {
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [showPaywall, setShowPaywall] = useState(false);
   const [tripInquiryOpen, setTripInquiryOpen] = useState(false);
-  const [googleBusy, setGoogleBusy] = useState(false);
-  const [googleError, setGoogleError] = useState<string | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [authEmail, setAuthEmail] = useState('');
@@ -204,18 +204,9 @@ export function ProfileBookingsScreen() {
     }
   };
 
-  const handleGoogleSignIn = async () => {
-    setGoogleBusy(true);
-    setGoogleError(null);
-    try {
-      await mobileSignInWithGoogle();
-      await loadData();
-    } catch (error) {
-      setGoogleError(error instanceof Error ? error.message : 'Google Sign-In failed');
-    } finally {
-      setGoogleBusy(false);
-    }
-  };
+  const social = useSocialAuth(async () => {
+    await loadData();
+  });
 
   const handleLogout = async () => {
     await mobileSignOut().catch(() => undefined);
@@ -787,15 +778,26 @@ export function ProfileBookingsScreen() {
               </View>
             </View>
           ) : null}
-          {Platform.OS === 'web' ? (
-            <>
-              <Pressable disabled={googleBusy} onPress={() => void handleGoogleSignIn()} style={[styles.googleBtn, googleBusy && { opacity: 0.6 }]}>
-                <Ionicons name="logo-google" size={18} color="#071512" />
-                <Text style={styles.googleBtnText}>{googleBusy ? getExtraCopy(language).signingInGoogle : getExtraCopy(language).continueWithGoogle}</Text>
-              </Pressable>
-              {googleError ? <Text style={styles.googleErrorText}>{googleError}</Text> : null}
-            </>
+          {social.showAppleButton ? (
+            <AppleSignInButton
+              cornerRadius={14}
+              height={48}
+              disabled={social.appleBusy || social.googleBusy || authBusy}
+              onPress={() => void social.signInWithApple()}
+            />
           ) : null}
+          {social.showGoogleButton ? (
+            <Pressable
+              disabled={social.googleBusy || social.appleBusy || authBusy}
+              onPress={() => void social.signInWithGoogle()}
+              style={[styles.googleBtn, (social.googleBusy || social.appleBusy) && { opacity: 0.6 }]}
+              accessibilityRole="button"
+            >
+              <Ionicons name="logo-google" size={18} color="#071512" />
+              <Text style={styles.googleBtnText}>{social.googleBusy ? getExtraCopy(language).signingInGoogle : getExtraCopy(language).continueWithGoogle}</Text>
+            </Pressable>
+          ) : null}
+          {social.socialError ? <Text style={styles.googleErrorText}>{social.socialError}</Text> : null}
         </View>
       ) : null}
       <View style={styles.stats}><Stat value={String(plans.length)} label={tMain('profile.stat.trips')} onPress={() => setScreen('mytrip')} textAlign={textAlign} /><Stat value={String(favorites.length)} label={tMain('profile.stat.favorites')} onPress={() => setView('favorites')} textAlign={textAlign} /><Stat value={String(savedTrips.length)} label={language==='fr'?'Itinéraires IA':'AI itineraries'} onPress={() => setView('trips')} textAlign={textAlign} /></View>

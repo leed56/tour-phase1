@@ -22,10 +22,19 @@
     },
     "ios": {
       "supportsTablet": false,
+      "usesAppleSignIn": true,
       "bundleIdentifier": "com.ceylonroyaltravels.mobile",
       "buildNumber": "1",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleURLTypes": [
+          {
+            "CFBundleURLSchemes": [
+              "ceylonroyaltravels",
+              "com.googleusercontent.apps.571881226614-bq5kbabu081ems70p3inpkb1phvdtvr0"
+            ]
+          }
+        ]
       }
     },
     "android": {
@@ -57,7 +66,9 @@
       }
     },
     "plugins": [
-      "expo-font"
+      "expo-font",
+      "expo-web-browser",
+      "expo-apple-authentication"
     ],
     "owner": "657886"
   }

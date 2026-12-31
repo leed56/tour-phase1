@@ -8,13 +8,17 @@ import {
   getRedirectResult,
   GoogleAuthProvider,
   linkWithCredential,
+  OAuthProvider,
   onAuthStateChanged,
   sendPasswordResetEmail,
   signInAnonymously,
+  signInWithCredential,
   signInWithEmailAndPassword,
   signInWithPopup,
   signInWithRedirect,
   signOut,
+  updateProfile,
+  type AuthCredential,
   type User,
 } from 'firebase/auth';
 import { saveMobileUser } from './AuthStorage';
@@ -75,6 +79,119 @@ export async function continueAsPreview(email = 'guest@ceylonroyaltravels.com') 
   };
   await AsyncStorage.setItem(PREVIEW_USER_KEY, JSON.stringify(user));
   return user;
+}
+
+export function getGoogleOAuthConfig() {
+  return {
+    iosClientId: (process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || '').trim() || undefined,
+    androidClientId: (process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID || '').trim() || undefined,
+    webClientId: (process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '').trim() || undefined,
+  };
+}
+
+export function isNativeGoogleSignInConfigured(): boolean {
+  if (!hasMobileFirebaseConfig()) return false;
+  if (Platform.OS === 'web') return true;
+  const cfg = getGoogleOAuthConfig();
+  if (Platform.OS === 'ios') return Boolean(cfg.iosClientId);
+  if (Platform.OS === 'android') return Boolean(cfg.androidClientId || cfg.webClientId);
+  return false;
+}
+
+async function signInOrLinkCredential(credential: AuthCredential, fallbackDisplayName?: string): Promise<MobileAuthUser> {
+  const auth = getFirebaseAuth();
+  let user: User;
+  if (auth.currentUser?.isAnonymous) {
+    try {
+      const linked = await linkWithCredential(auth.currentUser, credential);
+      user = linked.user;
+    } catch (error: any) {
+      const code = error?.code || '';
+      if (
+        code === 'auth/credential-already-in-use' ||
+        code === 'auth/email-already-in-use' ||
+        code === 'auth/provider-already-linked'
+      ) {
+        const signedIn = await signInWithCredential(auth, credential);
+        user = signedIn.user;
+      } else {
+        throw error;
+      }
+    }
+  } else {
+    const signedIn = await signInWithCredential(auth, credential);
+    user = signedIn.user;
+  }
+
+  if (fallbackDisplayName && !user.displayName) {
+    await updateProfile(user, { displayName: fallbackDisplayName }).catch(() => undefined);
+  }
+  await persistFirebaseUserProfile(user);
+  return toMobileUser(user);
+}
+
+export async function mobileSignInWithGoogleIdToken(idToken: string): Promise<MobileAuthUser> {
+  if (!hasMobileFirebaseConfig()) {
+    return continueAsPreview('guest@ceylonroyaltravels.com');
+  }
+  if (!idToken || !idToken.trim()) {
+    throw new Error('Google Sign-In did not return a valid identity token.');
+  }
+  const credential = GoogleAuthProvider.credential(idToken.trim());
+  return signInOrLinkCredential(credential);
+}
+
+export async function mobileSignInWithApple(): Promise<MobileAuthUser | null> {
+  if (!hasMobileFirebaseConfig()) {
+    return continueAsPreview('guest@ceylonroyaltravels.com');
+  }
+  if (Platform.OS !== 'ios') {
+    throw new Error('Sign in with Apple is only available on iOS devices.');
+  }
+
+  const AppleAuthentication = await import('expo-apple-authentication');
+  const Crypto = await import('expo-crypto');
+
+  const available = await AppleAuthentication.isAvailableAsync();
+  if (!available) {
+    throw new Error('Sign in with Apple is not available on this device.');
+  }
+
+  const randomBytes = await Crypto.getRandomBytesAsync(16);
+  const rawNonce = Array.from(randomBytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  const hashedNonce = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, rawNonce);
+
+  try {
+    const appleCred = await AppleAuthentication.signInAsync({
+      requestedScopes: [
+        AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+        AppleAuthentication.AppleAuthenticationScope.EMAIL,
+      ],
+      nonce: hashedNonce,
+    });
+
+    if (!appleCred.identityToken) {
+      throw new Error('Apple Sign-In did not return an identity token.');
+    }
+
+    const fullName = [appleCred.fullName?.givenName, appleCred.fullName?.familyName]
+      .filter(Boolean)
+      .join(' ')
+      .trim() || undefined;
+
+    const provider = new OAuthProvider('apple.com');
+    const firebaseCredential = provider.credential({
+      idToken: appleCred.identityToken,
+      rawNonce,
+    });
+
+    return await signInOrLinkCredential(firebaseCredential, fullName);
+  } catch (error: any) {
+    if (error?.code === 'ERR_REQUEST_CANCELED') {
+      return null;
+    }
+    throw error;
+  }
 }
 
 export async function mobileSignInWithGoogle(): Promise<MobileAuthUser> {
