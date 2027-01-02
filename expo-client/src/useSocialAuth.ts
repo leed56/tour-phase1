@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import * as Google from 'expo-auth-session/providers/google';
@@ -19,11 +19,17 @@ export function useSocialAuth(onAuthenticated?: (user: MobileAuthUser) => void |
   const [appleBusy, setAppleBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
   const [socialError, setSocialError] = useState<string | null>(null);
+  const onAuthRef = useRef(onAuthenticated);
+  const lastHandledTokenRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    onAuthRef.current = onAuthenticated;
+  }, [onAuthenticated]);
 
   const googleCfg = getGoogleOAuthConfig();
   const googleConfigured = isNativeGoogleSignInConfigured();
 
-  const [googleRequest, , promptGoogleAsync] = Google.useIdTokenAuthRequest({
+  const [googleRequest, googleResponse, promptGoogleAsync] = Google.useIdTokenAuthRequest({
     iosClientId: googleCfg.iosClientId,
     androidClientId: googleCfg.androidClientId,
     webClientId: googleCfg.webClientId,
@@ -48,13 +54,65 @@ export function useSocialAuth(onAuthenticated?: (user: MobileAuthUser) => void |
     };
   }, []);
 
+  // On native iOS/Android, expo-auth-session exchanges the OAuth authorization `code`
+  // asynchronously and delivers the resulting `idToken` / `accessToken` via `googleResponse`.
+  useEffect(() => {
+    if (Platform.OS === 'web' || !googleResponse) return;
+
+    if (googleResponse.type === 'cancel' || googleResponse.type === 'dismiss') {
+      setGoogleBusy(false);
+      return;
+    }
+
+    if (googleResponse.type === 'error') {
+      setSocialError(googleResponse.error?.message || 'Google Sign-In failed. Please try again.');
+      setGoogleBusy(false);
+      return;
+    }
+
+    if (googleResponse.type !== 'success') return;
+
+    const idToken = googleResponse.authentication?.idToken || googleResponse.params?.id_token || null;
+    const accessToken = googleResponse.authentication?.accessToken || googleResponse.params?.access_token || null;
+    if (!idToken && !accessToken) {
+      // Wait for the follow-up exchanged response when only `params.code` is present.
+      return;
+    }
+
+    const dedupeKey = idToken || accessToken || '';
+    if (dedupeKey && lastHandledTokenRef.current === dedupeKey) return;
+    lastHandledTokenRef.current = dedupeKey;
+
+    let active = true;
+    setGoogleBusy(true);
+    setSocialError(null);
+    mobileSignInWithGoogleIdToken(idToken, accessToken)
+      .then(async (user) => {
+        if (active && onAuthRef.current) {
+          await onAuthRef.current(user);
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          setSocialError(error instanceof Error ? error.message : 'Google Sign-In failed.');
+        }
+      })
+      .finally(() => {
+        if (active) setGoogleBusy(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [googleResponse]);
+
   const signInWithApple = async (): Promise<MobileAuthUser | null> => {
     setAppleBusy(true);
     setSocialError(null);
     try {
       const user = await mobileSignInWithApple();
-      if (user && onAuthenticated) {
-        await onAuthenticated(user);
+      if (user && onAuthRef.current) {
+        await onAuthRef.current(user);
       }
       return user;
     } catch (error) {
@@ -72,7 +130,8 @@ export function useSocialAuth(onAuthenticated?: (user: MobileAuthUser) => void |
     try {
       if (Platform.OS === 'web') {
         const user = await mobileSignInWithGoogle();
-        if (onAuthenticated) await onAuthenticated(user);
+        if (onAuthRef.current) await onAuthRef.current(user);
+        setGoogleBusy(false);
         return user;
       }
 
@@ -82,24 +141,20 @@ export function useSocialAuth(onAuthenticated?: (user: MobileAuthUser) => void |
 
       const result = await promptGoogleAsync();
       if (result.type === 'cancel' || result.type === 'dismiss') {
+        setGoogleBusy(false);
         return null;
       }
       if (result.type !== 'success') {
+        setGoogleBusy(false);
         throw new Error('Google Sign-In did not complete. Please try again.');
       }
-      const idToken = result.params?.id_token || result.authentication?.idToken;
-      if (!idToken) {
-        throw new Error('Google Sign-In did not return an identity token.');
-      }
-      const user = await mobileSignInWithGoogleIdToken(idToken);
-      if (onAuthenticated) await onAuthenticated(user);
-      return user;
+      // Native PKCE token exchange completes asynchronously in the `googleResponse` effect above.
+      return null;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Google Sign-In failed.';
       setSocialError(message);
-      return null;
-    } finally {
       setGoogleBusy(false);
+      return null;
     }
   };
 

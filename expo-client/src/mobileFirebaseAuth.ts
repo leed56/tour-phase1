@@ -130,14 +130,16 @@ async function signInOrLinkCredential(credential: AuthCredential, fallbackDispla
   return toMobileUser(user);
 }
 
-export async function mobileSignInWithGoogleIdToken(idToken: string): Promise<MobileAuthUser> {
+export async function mobileSignInWithGoogleIdToken(idToken?: string | null, accessToken?: string | null): Promise<MobileAuthUser> {
   if (!hasMobileFirebaseConfig()) {
     return continueAsPreview('guest@ceylonroyaltravels.com');
   }
-  if (!idToken || !idToken.trim()) {
+  const cleanIdToken = (idToken || '').trim() || null;
+  const cleanAccessToken = (accessToken || '').trim() || null;
+  if (!cleanIdToken && !cleanAccessToken) {
     throw new Error('Google Sign-In did not return a valid identity token.');
   }
-  const credential = GoogleAuthProvider.credential(idToken.trim());
+  const credential = GoogleAuthProvider.credential(cleanIdToken, cleanAccessToken);
   return signInOrLinkCredential(credential);
 }
 
